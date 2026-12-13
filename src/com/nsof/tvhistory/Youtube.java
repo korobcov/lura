@@ -24,7 +24,8 @@ final class Youtube {
         void onResult(String text);
     }
 
-    private static final Pattern ID = Pattern.compile("[?&]v=([A-Za-z0-9_-]{11})");
+    private static final Pattern ID = Pattern.compile(
+            "(?:[?&](?:v|video_id)=|youtu\\.be/|/(?:shorts|embed|live)/)([A-Za-z0-9_-]{11})");
 
     private Youtube() {}
 
@@ -35,7 +36,10 @@ final class Youtube {
 
     static String videoId(String intentUri) {
         if (intentUri == null) return null;
-        Matcher m = ID.matcher(intentUri);
+        String decoded = intentUri;
+        try { decoded = java.net.URLDecoder.decode(intentUri, "UTF-8"); }
+        catch (Exception ignored) {}
+        Matcher m = ID.matcher(decoded);
         return m.find() ? m.group(1) : null;
     }
 
@@ -47,14 +51,15 @@ final class Youtube {
         }
         final File cache = new File(new File(new File(host.getFilesDir(), "cache"), "yt"), id + ".txt");
         String cached = read(cache);
-        if (cached != null) {
+        if (cached != null && !cached.trim().isEmpty()) {
             cb.onResult(tidy(cached));
             return;
         }
+        if (cached != null) cache.delete();
         new Thread(new Runnable() {
             @Override public void run() {
                 final String text = tidy(fetch(id));
-                write(cache, text == null ? "" : text);
+                if (text != null) write(cache, text);
                 host.runOnUiThread(new Runnable() {
                     @Override public void run() {
                         if (!host.isFinishing()) cb.onResult(text);
@@ -65,28 +70,62 @@ final class Youtube {
     }
 
     private static String fetch(String id) {
-        HttpURLConnection c = null;
-        try {
-            c = (HttpURLConnection) new URL("https://www.youtube.com/watch?v=" + id).openConnection();
-            c.setConnectTimeout(8000);
-            c.setReadTimeout(8000);
-            c.setRequestProperty("User-Agent",
-                    "Mozilla/5.0 (Linux; Android 9) AppleWebKit/537.36 (KHTML, like Gecko) "
-                            + "Chrome/120.0 Mobile Safari/537.36");
-            c.setRequestProperty("Accept-Language", "ru,en;q=0.8");
-            if (c.getResponseCode() != 200) return null;
-            return parse(readAll(c.getInputStream()));
-        } catch (Exception e) {
-            return null;
-        } finally {
-            if (c != null) c.disconnect();
+        String[] pages = {
+                "https://www.youtube.com/watch?v=" + id + "&hl=ru",
+                "https://m.youtube.com/watch?v=" + id + "&hl=ru"
+        };
+        for (String page : pages) {
+            HttpURLConnection c = null;
+            try {
+                c = (HttpURLConnection) new URL(page).openConnection();
+                c.setConnectTimeout(8000);
+                c.setReadTimeout(10000);
+                c.setInstanceFollowRedirects(true);
+                c.setRequestProperty("User-Agent",
+                        "Mozilla/5.0 (Linux; Android 9) AppleWebKit/537.36 (KHTML, like Gecko) "
+                                + "Chrome/120.0 Mobile Safari/537.36");
+                c.setRequestProperty("Accept-Language", "ru,en;q=0.8");
+                c.setRequestProperty("Cookie", "CONSENT=YES+");
+                if (c.getResponseCode() != 200) continue;
+                String text = parse(readAll(c.getInputStream()));
+                if (text != null) return text;
+            } catch (Exception ignored) {
+            } finally {
+                if (c != null) c.disconnect();
+            }
         }
+        return null;
     }
 
-    /** Pulls "shortDescription" out of the player response embedded in the page. */
+    /** Player and page responses use different description fields; accept all of their string forms. */
     private static String parse(String body) {
         if (body == null) return null;
-        String marker = "\"shortDescription\":\"";
+        String[] markers = {
+                "\"shortDescription\":\"",
+                "\"attributedDescription\":{\"content\":\"",
+                "\"description\":{\"simpleText\":\"",
+                "\"descriptionSnippet\":{\"runs\":[{\"text\":\"",
+                "\"description\":{\"runs\":[{\"text\":\""
+        };
+        for (String marker : markers) {
+            String text = jsonString(body, marker);
+            if (text != null) return text;
+        }
+        String[] meta = {
+                "<meta[^>]+(?:name|property)=\"(?:description|og:description)\"[^>]+content=\"([^\"]*)\"",
+                "<meta[^>]+content=\"([^\"]*)\"[^>]+(?:name|property)=\"(?:description|og:description)\""
+        };
+        for (String expression : meta) {
+            Matcher match = Pattern.compile(expression, Pattern.CASE_INSENSITIVE).matcher(body);
+            if (match.find()) {
+                String text = android.text.Html.fromHtml(match.group(1)).toString().trim();
+                if (!text.isEmpty()) return text;
+            }
+        }
+        return null;
+    }
+
+    private static String jsonString(String body, String marker) {
         int at = body.indexOf(marker);
         if (at < 0) return null;
         StringBuilder sb = new StringBuilder();

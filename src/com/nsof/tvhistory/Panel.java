@@ -83,14 +83,14 @@ final class Panel {
         // Two layers: the whole screen dimmed a little, and the left edge darkened more so the
         // clock, the date and the app row always read over a bright frame.
         scrim = new View(host);
-        scrim.setBackgroundColor(0x4D0D1015);
+        scrim.setBackgroundColor(0x2E0D1015);
         scrim.setAlpha(0f);
         frame.addView(scrim, 1, new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
 
         leftScrim = new View(host);
         GradientDrawable leftFade = new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
-                new int[]{0xE60D1015, 0x800D1015, 0x000D1015});
+                new int[]{0x8C0D1015, 0x4D0D1015, 0x000D1015});
         leftScrim.setBackground(leftFade);
         leftScrim.setAlpha(0f);
         frame.addView(leftScrim, 2, new FrameLayout.LayoutParams(
@@ -98,7 +98,7 @@ final class Panel {
 
         topScrim = new View(host);
         GradientDrawable topFade = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-                new int[]{0x8C0D1015, 0x260D1015, 0x000D1015});
+                new int[]{0x590D1015, 0x1A0D1015, 0x000D1015});
         topScrim.setBackground(topFade);
         topScrim.setAlpha(0f);
         frame.addView(topScrim, 3, new FrameLayout.LayoutParams(
@@ -106,7 +106,7 @@ final class Panel {
 
         bottomScrim = new View(host);
         GradientDrawable bottomFade = new GradientDrawable(GradientDrawable.Orientation.BOTTOM_TOP,
-                new int[]{0xB30D1015, 0x330D1015, 0x000D1015});
+                new int[]{0x6E0D1015, 0x210D1015, 0x000D1015});
         bottomScrim.setBackground(bottomFade);
         bottomScrim.setAlpha(0f);
         frame.addView(bottomScrim, 4, new FrameLayout.LayoutParams(

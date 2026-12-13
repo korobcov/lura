@@ -149,7 +149,7 @@ final class Tmdb {
     static String backdropUrl(JSONObject item) {
         if (item == null) return null;
         String path = item.optString("backdrop_path", null);
-        return path == null || path.isEmpty() ? null : "https://image.tmdb.org/t/p/w1280" + path;
+        return path == null || path.isEmpty() ? null : "https://image.tmdb.org/t/p/original" + path;
     }
 
     static String posterUrl(JSONObject item) {

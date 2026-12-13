@@ -62,7 +62,7 @@ final class Card extends LinearLayout {
         artSlot.setLayoutParams(new LinearLayout.LayoutParams(widthPx, slotH));
         FrameLayout art = new FrameLayout(ctx);
         FrameLayout.LayoutParams artLp = new FrameLayout.LayoutParams(widthPx, artH);
-        artLp.gravity = Gravity.BOTTOM;
+        artLp.gravity = Gravity.TOP;
         art.setLayoutParams(artLp);
         GradientDrawable frame = new GradientDrawable();
         frame.setColor(0x00000000);

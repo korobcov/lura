@@ -27,7 +27,7 @@ final class Prefs {
 
     void posterSize(String v) { sp.edit().putString("poster_size", v).apply(); }
 
-    boolean showAppLabel() { return sp.getBoolean("show_app", true); }
+    boolean showAppLabel() { return sp.getBoolean("show_app", false); }
 
     void showAppLabel(boolean v) { sp.edit().putBoolean("show_app", v).apply(); }
 

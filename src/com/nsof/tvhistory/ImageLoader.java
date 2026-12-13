@@ -45,7 +45,7 @@ final class ImageLoader {
             };
 
     private static final LruCache<String, Bitmap> BACKDROPS =
-            new LruCache<String, Bitmap>(12 * 1024 * 1024) {
+            new LruCache<String, Bitmap>(24 * 1024 * 1024) {
                 @Override protected int sizeOf(String key, Bitmap value) { return value.getByteCount(); }
             };
 
@@ -267,7 +267,7 @@ final class ImageLoader {
         });
     }
 
-    /** Full-screen backdrop: scaled down and blurred, drawn behind the content. */
+    /** Full-screen backdrop: capped at Full HD and blurred off the UI thread. */
     static void loadBackdrop(final Context ctx, final String uri, final ImageView view) {
         if (uri == null || uri.isEmpty()) return;
         Bitmap cached = BACKDROPS.get(uri);
@@ -300,11 +300,11 @@ final class ImageLoader {
     }
 
     /**
-     * RenderScript blur. The source is scaled down only to about 720 px wide: a smaller canvas made the
-     * upscaled background look like big blocks, which is what "pixelated" was.
+     * RenderScript blur at up to Full HD. The former 720 px intermediate image looked blocky when the
+     * TV stretched it to 1920 px; larger sources are capped to keep memory use bounded.
      */
     private static Bitmap blur(Bitmap src) {
-        int target = 720;
+        int target = 1920;
         float scale = Math.min(1f, (float) target / Math.max(1, src.getWidth()));
         int w = Math.max(1, (int) (src.getWidth() * scale));
         int h = Math.max(1, (int) (src.getHeight() * scale));
