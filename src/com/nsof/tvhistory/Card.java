@@ -42,7 +42,7 @@ final class Card extends LinearLayout {
         this(ctx, item, click, longPress, prefs, landscape, widthFor(prefs, landscape));
     }
 
-    /** Landscape with an explicit pixel width, so the row fits exactly N whole posters. */
+    /** Explicit width and orientation: YouTube uses 16:9, films and series use a portrait 2:3 poster. */
     Card(Context ctx, Item item, View.OnClickListener click, final Runnable longPress, Prefs prefs,
          boolean landscape, int wPx) {
         super(ctx);
@@ -53,13 +53,17 @@ final class Card extends LinearLayout {
         setFocusable(true);
         setPadding(dp(6), dp(6), dp(6), dp(6));
 
-        // One frame for every card — a portrait 2:3 tile. Mixed 16:9 and 2:3 art made the row ragged,
-        // and a landscape still is centre-cropped rather than shrunk into a short, sad block.
+        // Portrait art keeps the full TMDB poster; YouTube thumbnails retain their native 16:9 shape.
         widthPx = W - dp(12);
         final int artH = landscape ? (int) (widthPx * 0.5625f) : (int) (widthPx * 1.5f);
+        final int slotH = (int) (widthPx * 1.5f);
 
+        FrameLayout artSlot = new FrameLayout(ctx);
+        artSlot.setLayoutParams(new LinearLayout.LayoutParams(widthPx, slotH));
         FrameLayout art = new FrameLayout(ctx);
-        art.setLayoutParams(new LinearLayout.LayoutParams(widthPx, artH));
+        FrameLayout.LayoutParams artLp = new FrameLayout.LayoutParams(widthPx, artH);
+        artLp.gravity = Gravity.BOTTOM;
+        art.setLayoutParams(artLp);
         GradientDrawable frame = new GradientDrawable();
         frame.setColor(0x00000000);
         frame.setCornerRadius(dp(10));
@@ -136,12 +140,13 @@ final class Card extends LinearLayout {
         title.setText(shortTitle(item.title));
         title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
         title.setTextColor(0xFFE6E1E6);
-        // Two lines keep the landscape row compact; long titles are ellipsized at a word boundary.
+        // Two lines keep the row compact; long titles are ellipsized at a word boundary.
         title.setMaxLines(2);
         title.setEllipsize(TextUtils.TruncateAt.END);
         title.setPadding(0, dp(7), 0, 0);
 
-        addView(art);
+        artSlot.addView(art);
+        addView(artSlot);
         addView(title);
 
         if (item.duration > 0 && item.position > 0) {
@@ -251,7 +256,7 @@ final class Card extends LinearLayout {
         }
     }
 
-    /** Three lines hold about this much; cutting at a space avoids "ЭКЗОТИЧЕСКИЕ К…" on the card. */
+    /** Two lines hold about this much; cutting at a space avoids a clipped word on the card. */
     static String shortTitle(String title) {
         if (title == null || title.length() <= 56) return title;
         int cut = title.lastIndexOf(' ', 56);

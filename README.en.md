@@ -217,8 +217,9 @@ adds an app shelf, signal sources, a clock, and weather:
 
 ## Layout notes
 
-- A card tile is always 2:3, so the rows keep a steady rhythm. A poster of another shape (some are
-  2:2.8 or 3:4) is shown whole over a blurred backdrop instead of being cropped.
+- Films and series use a portrait 2:3 frame, while YouTube videos keep a landscape 16:9 frame. In a
+  mixed shelf the images align at the bottom and their titles start at the same height. Art of another
+  shape (some are 2:2.8 or 3:4) is shown whole over a blurred backdrop instead of being cropped.
 - The title page's picture is sized by `adjustViewBounds`, so a horizontal still gets no grey bands
   above and below it.
 - Buttons are custom views: a dark plate at rest, an accent-tinted fill with a matching outline on

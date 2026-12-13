@@ -110,8 +110,8 @@ final class ImageLoader {
     }
 
     /**
-     * A card's art. A portrait still fills the 2:3 frame; a landscape one would lose its edges (and any
-     * text baked into it) when cropped, so it is shown whole over a blurred copy of itself.
+     * A card's art. A portrait poster fills its 2:3 frame; a landscape YouTube thumbnail keeps its
+     * 16:9 frame. Art of another shape is shown whole over a blurred copy instead of being cropped.
      */
     static void loadCard(final Context ctx, final String uri, final ImageView fg, final ImageView bg) {
         if (uri == null || uri.isEmpty()) return;
@@ -213,8 +213,7 @@ final class ImageLoader {
 
     private static void applyCard(Bitmap bmp, Bitmap rounded, Bitmap blurred, ImageView fg, ImageView bg) {
         boolean landscape = bmp.getWidth() > bmp.getHeight() * 1.2f;
-        // The tile is 2:3. A poster of another shape (some are 2:2.8 or 3:4) must not be cropped —
-        // it is shown whole over the blurred backdrop instead, or its title would be cut off.
+        // A portrait poster of another shape (some are 2:2.8 or 3:4) is shown whole, not cropped.
         float aspect = bmp.getWidth() / (float) Math.max(1, bmp.getHeight());
         boolean oddShape = Math.abs(aspect - 2f / 3f) > 0.06f;
         boolean fit = landscape || oddShape;

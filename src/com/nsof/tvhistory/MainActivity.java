@@ -1011,6 +1011,7 @@ public class MainActivity extends Activity {
             scroll.setClipChildren(true);
             LinearLayout line = new LinearLayout(this);
             line.setOrientation(LinearLayout.HORIZONTAL);
+            line.setGravity(Gravity.TOP);
             line.setClipChildren(false);
             line.setClipToPadding(false);
             line.setPadding(0, dp(4), 0, dp(4));
@@ -1023,7 +1024,7 @@ public class MainActivity extends Activity {
                     @Override public void onClick(View v) { open(item); }
                 }, new Runnable() {
                     @Override public void run() { askMenu(item, shelf); }
-                }, prefs, true, cardW);
+                }, prefs, Youtube.isYoutube(item.pkg), cardW);
                 card.setTag(shelf.id);
 
                 card.setFocusListener(new Card.FocusListener() {
