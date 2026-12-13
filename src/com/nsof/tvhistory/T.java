@@ -166,6 +166,50 @@ final class T {
                 "For example https://imagetmdb.com — the address an image path is appended to");
         EN.put("Например https://apitmdb.cub.red/3 — адрес, к которому дописывается путь запроса",
                 "For example https://apitmdb.cub.red/3 — the address a request path is appended to");
+        EN.put("Приложения", "Apps");
+        EN.put("Все приложения", "All apps");
+        EN.put("Приложений не найдено", "No apps found");
+        EN.put("ТВ и входы", "TV and inputs");
+        EN.put("Настройки ТВ", "TV settings");
+        EN.put("Продолжить просмотр в ", "Continue watching in ");
+        EN.put("Избранное из ", "Favourites from ");
+        EN.put("Переместить", "Move");
+        EN.put("Скрыть с полки", "Hide from shelf");
+        EN.put("Открыть", "Open");
+        EN.put("Добавить на полку", "Add to shelf");
+        EN.put("Удалить", "Uninstall");
+        EN.put("Добавлено на полку", "Added to shelf");
+        EN.put("Не удалось открыть", "Could not open");
+        EN.put("Входы и сигналы ТВ", "TV inputs and sources");
+        EN.put("Выберите источник сигнала или ТВ-каналы", "Select a source or TV channels");
+        EN.put("Входов не найдено", "No inputs found");
+        EN.put("Открыть приложения", "Open apps");
+        EN.put("Системные настройки", "System settings");
+        EN.put("Не удалось загрузить историю просмотра", "Could not load watch history");
+        EN.put("Продолжить просмотр · осталось ", "Continue watching · ");
+        EN.put(" мин", " min left");
+        EN.put("Фон", "Background");
+        EN.put("Обои", "Wallpaper");
+        EN.put("выбраны", "selected");
+        EN.put("нет", "none");
+        EN.put("Убрать обои", "Remove wallpaper");
+        EN.put("Не удалось открыть выбор файла", "Could not open the file picker");
+        EN.put("Обои сохранены", "Wallpaper saved");
+        EN.put("Не удалось сохранить", "Could not save");
+        EN.put("Погода", "Weather");
+        EN.put("Город", "City");
+        EN.put("по сети", "from network");
+        EN.put("Город сохранён", "City saved");
+        EN.put("Город не найден", "City not found");
+        EN.put("Город для погоды", "City for weather");
+        EN.put("Пусто — определяется по сети", "Empty — detect from network");
+        EN.put("Сделать главным экраном", "Set as home screen");
+        EN.put("Откройте «Настройки ТВ → Приложения → Главный экран»",
+                "Open TV settings → Apps → Home screen");
+        EN.put("Приложения на полке", "Apps on the shelf");
+        EN.put("▲▼ — порядок, переключатель — показывать приложение на полке",
+                "▲▼ — reorder, switch — show the app on the shelf");
+        EN.put("Москва", "Moscow");
     }
 
     static {
@@ -316,6 +360,50 @@ final class T {
                 "مثال https://imagetmdb.com — يُضاف مسار الصورة إلى هذا العنوان");
         AR.put("Например https://apitmdb.cub.red/3 — адрес, к которому дописывается путь запроса",
                 "مثال https://apitmdb.cub.red/3 — يُضاف مسار الطلب إلى هذا العنوان");
+        AR.put("Приложения", "التطبيقات");
+        AR.put("Все приложения", "كل التطبيقات");
+        AR.put("Приложений не найдено", "لم يتم العثور على تطبيقات");
+        AR.put("ТВ и входы", "التلفزيون والمداخل");
+        AR.put("Настройки ТВ", "إعدادات التلفزيون");
+        AR.put("Продолжить просмотр в ", "متابعة المشاهدة في ");
+        AR.put("Избранное из ", "المفضلة من ");
+        AR.put("Переместить", "نقل");
+        AR.put("Скрыть с полки", "إخفاء من الرف");
+        AR.put("Открыть", "فتح");
+        AR.put("Добавить на полку", "إضافة إلى الرف");
+        AR.put("Удалить", "إلغاء التثبيت");
+        AR.put("Добавлено на полку", "تمت الإضافة إلى الرف");
+        AR.put("Не удалось открыть", "تعذر الفتح");
+        AR.put("Входы и сигналы ТВ", "مداخل ومصادر التلفزيون");
+        AR.put("Выберите источник сигнала أو ТВ-каналы", "اختر مصدر الإشارة أو قنوات التلفزيون");
+        AR.put("Входов не найдено", "لم يتم العثور على مداخل");
+        AR.put("Открыть приложения", "فتح التطبيقات");
+        AR.put("Системные настройки", "إعدادات النظام");
+        AR.put("Не удалось загрузить историю просмотра", "تعذر تحميل سجل المشاهدة");
+        AR.put("Продолжить просмотр · осталось ", "متابعة المشاهدة · المتبقي ");
+        AR.put(" мин", " د");
+        AR.put("Фон", "الخلفية");
+        AR.put("Обои", "خلفية الشاشة");
+        AR.put("выбраны", "محددة");
+        AR.put("нет", "لا شيء");
+        AR.put("Убрать обои", "إزالة الخلفية");
+        AR.put("Не удалось открыть выбор файла", "تعذر فتح منتقي الملفات");
+        AR.put("Обои сохранены", "تم حفظ الخلفية");
+        AR.put("Не удалось сохранить", "تعذر الحفظ");
+        AR.put("Погода", "الطقس");
+        AR.put("Город", "المدينة");
+        AR.put("по сети", "عبر الشبكة");
+        AR.put("Город сохранён", "تم حفظ المدينة");
+        AR.put("Город не найден", "لم يتم العثور على المدينة");
+        AR.put("Город для погоды", "مدينة الطقس");
+        AR.put("Пусто — определяется по сети", "فارغ — يتم التحديد عبر الشبكة");
+        AR.put("Сделать главным экраном", "تعيين كشاشة رئيسية");
+        AR.put("Откройте «Настройки ТВ → Приложения → Главный экран»",
+                "افتح إعدادات التلفزيون ← التطبيقات ← الشاشة الرئيسية");
+        AR.put("Приложения на полке", "التطبيقات на الرف");
+        AR.put("▲▼ — порядок, переключатель — показывать приложение на полке",
+                "▲▼ — للترتيب، والمفتاح — لإظهار التطبيق على الرف");
+        AR.put("Москва", "موسكو");
     }
 
     private T() {}
@@ -366,6 +454,25 @@ final class T {
         if (isRussian()) return season + " сезон · " + episode + " серия";
         if (isArabic()) return "الموسم " + season + " · الحلقة " + episode;
         return "Season " + season + " · Episode " + episode;
+    }
+
+    static String timeLeft(long leftMin, long totalMin) {
+        return duration(leftMin) + of(" из ") + duration(totalMin);
+    }
+
+    private static String duration(long minutes) {
+        long h = minutes / 60;
+        long m = minutes % 60;
+        if (isArabic()) {
+            if (h == 0) return m + " د";
+            return m == 0 ? h + " س" : h + " س " + m + " د";
+        }
+        if (!isRussian()) {
+            if (h == 0) return m + " min";
+            return m == 0 ? h + " h" : h + " h " + m + " min";
+        }
+        if (h == 0) return m + " мин";
+        return m == 0 ? h + " ч" : h + " ч " + m + " мин";
     }
 
     static String hiddenCount(int count) {

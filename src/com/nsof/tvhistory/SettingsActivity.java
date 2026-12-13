@@ -37,6 +37,10 @@ public class SettingsActivity extends Activity {
     private Prefs prefs;
     private final java.util.Map<String, View> shelfUp = new java.util.HashMap<>();
     private final java.util.Map<String, View> shelfDown = new java.util.HashMap<>();
+    private final Map<String, View> appUp = new HashMap<>();
+    private final Map<String, View> appDown = new HashMap<>();
+    private String pendingAppFocus;
+    private boolean pendingAppFocusDown;
     private String pendingShelfFocus;
     private String orderMovingId;
     private final Map<String, View> orderRows = new HashMap<>();
@@ -223,6 +227,10 @@ public class SettingsActivity extends Activity {
         if (target == null && level == 0 && focusSectionItem >= 0) {
             target = rowViews.get(SECTIONS[focusSectionItem]);
         }
+        if (level == 4 && pendingAppFocus != null) {
+            target = (pendingAppFocusDown ? appDown : appUp).get(pendingAppFocus);
+            pendingAppFocus = null;
+        }
         focusSectionItem = -1;
         if (target == null) target = firstRow;
         if (level == 2 && !optionViews.isEmpty()) {
@@ -332,6 +340,12 @@ public class SettingsActivity extends Activity {
                         rebuild();
                     }
                 });
+                row(T.of("Приложения на полке"), null, new Runnable() {
+                    @Override public void run() {
+                        level = 4;
+                        rebuild();
+                    }
+                });
                 group(T.of("Какие полки показывать"));
                 for (final String[] shelf : orderedShelves()) {
                     switchRow(shelf[1], !prefs.shelfHidden(shelf[0]), new Setter() {
@@ -423,7 +437,7 @@ public class SettingsActivity extends Activity {
                 row(T.of("Город"), prefs.geoCity().isEmpty() ? T.of("по сети") : prefs.geoCity(),
                         new Runnable() {
                             @Override public void run() {
-                                askKey("Город для погоды", "Пусто — определяется по сети",
+                                askKey(T.of("Город для погоды"), T.of("Пусто — определяется по сети"),
                                         prefs.geoCity(), new KeySaver() {
                                             @Override public void save(final String city) {
                                                 final SettingsActivity host = SettingsActivity.this;
@@ -443,7 +457,7 @@ public class SettingsActivity extends Activity {
                                                     }
                                                 }).start();
                                             }
-                                        }, "Город");
+                                        }, T.of("Город"));
                             }
                         });
                 group(T.of("Кеш"));
@@ -645,6 +659,8 @@ public class SettingsActivity extends Activity {
 
     /** Which apps sit on the launcher shelf, and in what order. */
     private void buildAppsRows() {
+        appUp.clear();
+        appDown.clear();
         final List<AppList.App> apps = AppList.launchers(this, true, prefs.appOrder(), prefs.appHidden());
         for (final AppList.App app : apps) {
             final boolean shown = !prefs.appHidden().contains(app.pkg);
@@ -675,11 +691,18 @@ public class SettingsActivity extends Activity {
             });
             line.addView(up);
             line.addView(down, chipParams(dp(6)));
+            appUp.put(app.pkg, up);
+            appDown.put(app.pkg, down);
 
             final Switch sw = new Switch(this);
             sw.setChecked(shown);
-            sw.setFocusable(false);
-            sw.setClickable(false);
+            sw.setFocusable(true);
+            sw.setClickable(true);
+            sw.setOnFocusChangeListener(new View.OnFocusChangeListener() {
+                @Override public void onFocusChange(View v, boolean focused) {
+                    v.setBackground(face(focused));
+                }
+            });
             int accent = Ui.accent(prefs);
             sw.setThumbTintList(new ColorStateList(
                     new int[][]{{android.R.attr.state_checked}, {}},
@@ -693,11 +716,9 @@ public class SettingsActivity extends Activity {
             sw.setLayoutParams(slp);
             line.addView(sw);
 
-            line.setOnClickListener(new View.OnClickListener() {
+            sw.setOnClickListener(new View.OnClickListener() {
                 @Override public void onClick(View v) {
-                    boolean next = !sw.isChecked();
-                    sw.setChecked(next);
-                    prefs.appHide(app.pkg, !next);
+                    prefs.appHide(app.pkg, !sw.isChecked());
                 }
             });
 
@@ -706,6 +727,7 @@ public class SettingsActivity extends Activity {
             lp.bottomMargin = dp(6);
             line.setLayoutParams(lp);
             rows.addView(line);
+            if (firstRow == null) firstRow = up;
         }
         hint(T.of("▲▼ — порядок, переключатель — показывать приложение на полке"));
     }
@@ -719,6 +741,8 @@ public class SettingsActivity extends Activity {
         if (from < 0 || to < 0 || to >= order.size()) return;
         java.util.Collections.swap(order, from, to);
         prefs.appOrder(order);
+        pendingAppFocus = pkg;
+        pendingAppFocusDown = delta > 0;
         rebuild();
     }
 

@@ -56,12 +56,13 @@ public class MainActivity extends Activity {
     private final Map<String, View> blocks = new HashMap<>();
     private final Map<String, List<View>> shelfCards = new HashMap<>();
     private View gearView;
+    private View tvInputsView;
+    private View systemSettingsView;
     private TextView clockView;
     private TextView dateView;
     private TextView weatherView;
     private boolean weatherAsked;
     private Panel details;
-    private FrameLayout inputsHost;
     private View headerView;
     private TextView appBadge;
     private ImageView wallpaperView;
@@ -80,10 +81,13 @@ public class MainActivity extends Activity {
     private boolean suppressAppSelect;
     /** Quick passes over the tiles must not rebuild the shelves on every step. */
     private Runnable pendingSelect;
+    private int verticalScrollVersion;
+    private int appScrollVersion;
     private final android.os.Handler clockHandler = new android.os.Handler(android.os.Looper.getMainLooper());
     private final Runnable tick = new Runnable() {
         @Override public void run() {
             updateClock();
+            showWeather();
             clockHandler.postDelayed(this, 20_000);
         }
     };
@@ -101,6 +105,10 @@ public class MainActivity extends Activity {
     private final Map<String, ApplicationInfo> appCache = new LinkedHashMap<>();
 
     private View focusAfterRebuild;
+    private View allAppsView;
+    private Row allAppsRow;
+    private boolean returnToAllApps;
+    private String lastFocusedAppPkg;
 
     /** A shelf: stable id for storage, the title the viewer reads, and its cards. */
     private static final class Shelf {
@@ -117,6 +125,31 @@ public class MainActivity extends Activity {
         }
     }
 
+    private static final class ShelfScrollView extends ScrollView {
+        ShelfScrollView(Context context) {
+            super(context);
+        }
+
+        @Override protected void onLayout(boolean changed, int l, int t, int r, int b) {
+            int fromY = getScrollY();
+            super.onLayout(changed, l, t, r, b);
+            if (findFocus() instanceof Card) {
+                // ScrollView may defer its automatic focus scroll until this layout pass.
+                scrollTo(0, fromY);
+            }
+        }
+
+        @Override public void requestChildFocus(View child, View focused) {
+            int fromY = getScrollY();
+            super.requestChildFocus(child, focused);
+            if (focused instanceof Card) {
+                // Card focus owns the final centered position. Cancel the system's preliminary jump;
+                // the pending smooth scroll then starts from the position currently on screen.
+                scrollTo(0, fromY);
+            }
+        }
+    }
+
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
         prefs = new Prefs(this);
@@ -126,17 +159,17 @@ public class MainActivity extends Activity {
 
         root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setPadding(dp(48), 0, dp(48), dp(36));
+        root.setPadding(dp(48), 0, dp(48), getResources().getDisplayMetrics().heightPixels / 2);
         root.setClipChildren(false);       // a focused card grows, the frame must not be cut
         root.setClipToPadding(false);
 
-        scroller = new ScrollView(this);
+        scroller = new ShelfScrollView(this);
         // Transparent: the backdrop of the focused title is painted behind the shelves.
         scroller.setBackgroundColor(0x00000000);
         scroller.setFocusable(false);
         // The list must not paint over the header when it scrolls under it.
         scroller.setClipChildren(true);
-        scroller.setClipToPadding(false);
+        scroller.setClipToPadding(true);
         scroller.addView(root, new ScrollView.LayoutParams(
                 ScrollView.LayoutParams.MATCH_PARENT, ScrollView.LayoutParams.WRAP_CONTENT));
 
@@ -148,8 +181,10 @@ public class MainActivity extends Activity {
         frame.setBackground(base);
         // The header is painted over the list and keeps an opaque background: a scrolled shelf goes
         // under it instead of showing through, and the list starts below it.
-        frame.addView(scroller, new FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        final FrameLayout.LayoutParams scrollerLp = new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT);
+        scrollerLp.topMargin = dp(150);
+        frame.addView(scroller, scrollerLp);
         // The wallpaper sits under everything; the detail backdrop covers it while a card is in focus.
         wallpaperView = new ImageView(this);
         wallpaperView.setScaleType(ImageView.ScaleType.CENTER_CROP);
@@ -166,6 +201,7 @@ public class MainActivity extends Activity {
             @Override public void onPanelVisible(final boolean visible) {
             }
         });
+        details.placeAbove(scroller);
         final View header = buildHeader();
         headerView = header;
         GradientDrawable fade = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
@@ -173,11 +209,12 @@ public class MainActivity extends Activity {
         header.setBackground(fade);
         frame.addView(header, new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT));
-        final int topPad = (int) (150 * getResources().getDisplayMetrics().density);
-        scroller.setPadding(0, topPad, 0, 0);
         header.post(new Runnable() {
             @Override public void run() {
-                if (header.getHeight() > 0) scroller.setPadding(0, header.getHeight(), 0, 0);
+                if (header.getHeight() > 0) {
+                    scrollerLp.topMargin = header.getHeight();
+                    scroller.setLayoutParams(scrollerLp);
+                }
             }
         });
         setContentView(frame);
@@ -333,18 +370,30 @@ public class MainActivity extends Activity {
             }
         }
         if (event.getAction() == android.view.KeyEvent.ACTION_DOWN
+                && event.getKeyCode() == android.view.KeyEvent.KEYCODE_DPAD_DOWN
+                && (getCurrentFocus() == tvInputsView || getCurrentFocus() == systemSettingsView
+                        || getCurrentFocus() == gearView)) {
+            View tile = lastFocusedAppPkg == null ? null : appTiles.get(lastFocusedAppPkg);
+            if (tile != null) {
+                tile.requestFocus();
+                centerAppTile(lastFocusedAppPkg);
+                return true;
+            }
+        }
+        if (event.getAction() == android.view.KeyEvent.ACTION_DOWN
                 && event.getKeyCode() == android.view.KeyEvent.KEYCODE_DPAD_UP) {
             View focus = getCurrentFocus();
-            if (focus instanceof Card && CONTINUE_ID.equals(focus.getTag())) {
-                // Only from the top "continue" shelf Up goes to the app tile. From "Favourites"
-                // below it, Up stays in the shelves and lands on "Continue watching".
-                String pkg = ((Card) focus).pkg();
+            if (focus instanceof Card && isTopShelf(focus)) {
+                // Up from the first poster shelf returns to the app that was left, whichever poster
+                // was selected afterwards. Lower shelves keep their normal vertical navigation.
+                String pkg = lastFocusedAppPkg;
+                if (pkg == null) pkg = selectedPkg;
+                if (pkg == null) pkg = ((Card) focus).pkg();
                 View tile = pkg == null ? null : appTiles.get(pkg);
-                if (tile == null) tile = selectedPkg == null ? null : appTiles.get(selectedPkg);
                 if (tile != null) {
                     // Coming up from the shelves: bring the app back into the middle of the row.
-                    centerAppTile(pkg != null ? pkg : selectedPkg);
                     tile.requestFocus();
+                    centerAppTile(pkg);
                     return true;
                 }
             }
@@ -352,7 +401,15 @@ public class MainActivity extends Activity {
         return super.dispatchKeyEvent(event);
     }
 
+    private boolean isTopShelf(View card) {
+        return root.getChildCount() > 1 && blocks.get(card.getTag()) == root.getChildAt(1);
+    }
+
     @Override public void onBackPressed() {
+        if (movePkg != null) {
+            endMove();
+            return;
+        }
         if (menuOpen) {
             closeShelfMenu(true);
             return;
@@ -429,7 +486,7 @@ public class MainActivity extends Activity {
 
     private void rebuildInner() {
         loadRows();
-        renderShelves(null, 0);
+        renderShelves(null, 0, false);
         getWindow().getDecorView().postDelayed(new Runnable() {
             @Override public void run() {
                 if (prefs.checkUpdates()) checkUpdates(false);
@@ -605,22 +662,34 @@ public class MainActivity extends Activity {
 
     // — rendering —
 
-    private void renderShelves(String animateId, int shiftPx) {
+    private void renderShelves(String animateId, int shiftPx, boolean keepApps) {
         int oldTop = -1;
         if (animateId != null && blocks.containsKey(animateId)) oldTop = blocks.get(animateId).getTop();
 
-        root.removeAllViews();
-        blocks.clear();
-        shelfCards.clear();
-        firstCard = null;
-        focusAfterRebuild = null;
+        if (keepApps && root.getChildCount() > 0) {
+            while (root.getChildCount() > 1) root.removeViewAt(1);
+            blocks.clear();
+            shelfCards.clear();
+            firstCard = null;
+            focusAfterRebuild = null;
+        } else {
+            root.removeAllViews();
+            blocks.clear();
+            shelfCards.clear();
+            firstCard = null;
+            focusAfterRebuild = null;
 
+            building = true;
+            try {
+                addAppsRow();
+            } finally {
+                building = false;
+            }
+        }
 
-        building = true;
-        try {
-            addAppsRow();
-        } finally {
-            building = false;
+        if (returnToAllApps) {
+            returnToAllApps = false;
+            focusAfterRebuild = allAppsView;
         }
 
         if (shelves.isEmpty() || allEmpty()) {
@@ -632,10 +701,12 @@ public class MainActivity extends Activity {
             none.setLineSpacing(dp(6), 1f);
             none.setPadding(dp(8), dp(40), dp(40), 0);
             root.addView(none);
+            focusPendingApp();
             return;
         }
 
         List<Shelf> shown = shelvesFor(selectedPkg);
+        updateBadge(selectedPkg);
         if (shown.isEmpty()) {
             TextView none = new TextView(this);
             none.setText(T.of("Пока пусто. Запустите фильм — он появится здесь."));
@@ -643,10 +714,10 @@ public class MainActivity extends Activity {
             none.setTextColor(0xFF7C7C85);
             none.setPadding(dp(8), dp(24), dp(40), dp(24));
             root.addView(none);
+            focusPendingApp();
             return;
         }
         for (int i = 0; i < shown.size(); i++) addShelfBlock(shown.get(i), i);
-        updateBadge(selectedPkg);
 
         // The atmosphere is there from the start, not only once a poster is focused.
         if (details != null) {
@@ -735,7 +806,25 @@ public class MainActivity extends Activity {
                     suppressAppSelect = false;
                 }
             });
+            keepAllAppsVisible(f);
         }
+    }
+
+    private void focusPendingApp() {
+        final View target = focusAfterRebuild;
+        focusAfterRebuild = null;
+        if (target == null) return;
+        target.post(new Runnable() {
+            @Override public void run() { target.requestFocus(); }
+        });
+        keepAllAppsVisible(target);
+    }
+
+    private void keepAllAppsVisible(final View target) {
+        if (target != allAppsView || allAppsRow == null) return;
+        allAppsRow.post(new Runnable() {
+            @Override public void run() { allAppsRow.fullScroll(View.FOCUS_RIGHT); }
+        });
     }
 
     /** Every shelf, or only the two that belong to the app in focus. */
@@ -803,51 +892,61 @@ public class MainActivity extends Activity {
     /** Keeps the chosen app in the middle of the row, so it sits above its posters. */
     /** The focused poster sits in the middle of the screen, not under the header or at the edge. */
     private void centerCardVertically(final View card) {
+        final int mine = ++verticalScrollVersion;
         card.post(new Runnable() {
             @Override public void run() {
-                if (scroller == null) return;
+                if (mine != verticalScrollVersion || !card.hasFocus() || scroller == null) return;
                 View content = scroller.getChildCount() > 0 ? scroller.getChildAt(0) : null;
                 if (content == null) return;
 
-                // getTop() is relative to the card's immediate parent; walk up to the scroller's
-                // content so the vertical position is measured from the top of the whole list.
                 int cardTop = card.getTop();
                 View parent = (View) card.getParent();
                 while (parent != null && parent != scroller) {
                     cardTop += parent.getTop();
                     parent = (View) parent.getParent();
                 }
+                if (parent == null) return;
 
                 int viewport = scroller.getHeight();
                 int maxScroll = Math.max(0, content.getHeight() - viewport);
                 int target = cardTop + card.getHeight() / 2 - viewport / 2;
                 int y = Math.max(0, Math.min(target, maxScroll));
-                scroller.scrollTo(0, y);
+                if (Math.abs(y - scroller.getScrollY()) > dp(2)) scroller.smoothScrollTo(0, y);
             }
         });
     }
 
     private void centerAppTile(String pkg) {
-        if (movePkg != null) return;   // never slide the row while a tile is being moved
+        if (movePkg != null) return;
         final View tile = pkg == null ? null : appTiles.get(pkg);
         if (tile == null) return;
-        tile.postDelayed(new Runnable() {
+        final int mine = ++appScrollVersion;
+        tile.post(new Runnable() {
             @Override public void run() {
+                if (mine != appScrollVersion) return;
                 View line = tile.getParent() instanceof View ? (View) tile.getParent() : null;
                 View row = line != null && line.getParent() instanceof View ? (View) line.getParent() : null;
                 if (!(row instanceof HorizontalScrollView)) return;
                 HorizontalScrollView strip = (HorizontalScrollView) row;
+                View content = strip.getChildCount() > 0 ? strip.getChildAt(0) : null;
+                int max = content == null ? 0 : Math.max(0, content.getWidth() - strip.getWidth());
                 int target = tile.getLeft() + tile.getWidth() / 2 - strip.getWidth() / 2;
-                strip.scrollTo(Math.max(0, target), 0);
+                int x = Math.max(0, Math.min(target, max));
+                if (Math.abs(x - strip.getScrollX()) > dp(2)) strip.smoothScrollTo(x, 0);
             }
-        }, 400);
+        });
     }
 
     private void selectApp(String pkg) {
         if (pkg == null ? selectedPkg == null : pkg.equals(selectedPkg)) return;
         selectedPkg = pkg;
         focusAppPkg = pkg;
-        rebuild();
+        try {
+            renderShelves(null, 0, true);
+        } catch (Throwable e) {
+            android.util.Log.w("TVHISTORY", "shelf selection failed", e);
+            showFallback();
+        }
     }
 
     private void addShelfBlock(final Shelf shelf, int index) {
@@ -931,7 +1030,6 @@ public class MainActivity extends Activity {
                     @Override public void onFocusChange(boolean focused) {
                         if (focused) {
                             details.show(item);
-                            centerAppTile(selectedPkg);
                             centerCardVertically(card);
                         }
                     }
@@ -983,9 +1081,9 @@ public class MainActivity extends Activity {
                 }
             }
             scroll.addView(line);
-            // The row is capped at ~58% of the screen width: posters can never reach the panel,
-            // even when scrolled.
-            int rowW = (int) (getResources().getDisplayMetrics().widthPixels * 0.58f);
+            // Exactly three whole posters fit to the left of the detail panel. A wider viewport
+            // exposes a misleading sliver of the fourth card at the panel's edge.
+            int rowW = count * cardW + (count - 1) * margin;
             block.addView(scroll, new LinearLayout.LayoutParams(rowW,
                     LinearLayout.LayoutParams.WRAP_CONTENT));
             // At the end of a row the scroll stops a few pixels short of a card boundary, which
@@ -1128,7 +1226,7 @@ public class MainActivity extends Activity {
                         num(c, "last_playback_position_millis"), duration,
                         ai == null ? T.of("Другое") : label(ai), series,
                         (int) num(c, "season_display_number"), (int) num(c, "episode_display_number"),
-                        str(c, "episode_title"), ai.packageName);
+                        str(c, "episode_title"), pkg);
                 if (groupByApp && prefs.hideKinopoiskAds() && isPromo(intent)) continue;
                 item.engagement = num(c, "last_engagement_time_utc_millis");
                 if (hideStore.isHidden(item, fromContinue)) continue;
@@ -1260,8 +1358,7 @@ public class MainActivity extends Activity {
         block.setOrientation(LinearLayout.VERTICAL);
         block.setClipChildren(false);
         block.setClipToPadding(false);
-        // Fixed right inset for the detail panel: the posters never slide under it.
-        block.setPadding(0, 0, details != null ? details.width() + dp(44) : dp(384), 0);
+        // Apps use the full screen width; the three-card limit belongs only to the movie shelves.
         LinearLayout.LayoutParams blockLp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
         blockLp.topMargin = dp(18);
@@ -1282,7 +1379,7 @@ public class MainActivity extends Activity {
         block.addView(title);
 
         Row row = new Row(this);
-        // The step must equal the tile width plus its margin, exactly as in the history shelves,
+        allAppsRow = row;
         // or align() snaps the row to the wrong boundaries and the tiles jump.
         row.setStep(dp(196) + dp(10));
         row.setHorizontalScrollBarEnabled(false);
@@ -1300,7 +1397,6 @@ public class MainActivity extends Activity {
         block.addView(row);
 
         for (AppList.App app : apps) {
-            if (!shelfCards.containsKey("app:" + app.pkg) && false) continue;
             line.addView(appTile(app.pkg, app.label, app.icon,
                     new Runnable() {
                         @Override public void run() {
@@ -1309,8 +1405,12 @@ public class MainActivity extends Activity {
                     }));
         }
         line.addView(appTile(null, T.of("Все приложения"), null, new Runnable() {
-            @Override public void run() { startActivity(new Intent(MainActivity.this, AppsActivity.class)); }
+            @Override public void run() {
+                returnToAllApps = true;
+                startActivity(new Intent(MainActivity.this, AppsActivity.class));
+            }
         }));
+        allAppsView = line.getChildAt(line.getChildCount() - 1);
         row.setPadding(0, 0, dp(2), 0);
 
         appBadge = new TextView(this);
@@ -1334,7 +1434,8 @@ public class MainActivity extends Activity {
             box.setBackground(glass);
             box.setElevation(dp(16));
 
-            String[] items = {T.of("Переместить"), T.of("Скрыть с полки")};
+            String[] items = {T.of("Переместить"), T.of("Скрыть с полки"),
+                    T.of("О приложении"), T.of("Удалить")};
             final android.widget.PopupWindow window = new android.widget.PopupWindow(
                     box, dp(210), android.view.ViewGroup.LayoutParams.WRAP_CONTENT, true);
             window.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(0x00000000));
@@ -1365,7 +1466,8 @@ public class MainActivity extends Activity {
                     @Override public void onClick(View v) {
                         window.dismiss();
                         if (item.equals(T.of("Переместить"))) beginMove(pkg);
-                        else hideApp(pkg);
+                        else if (item.equals(T.of("Скрыть с полки"))) hideApp(pkg);
+                        else openAppSettings(pkg, item.equals(T.of("Удалить")));
                     }
                 });
                 box.addView(row);
@@ -1424,6 +1526,7 @@ public class MainActivity extends Activity {
         int from = line.indexOfChild(tile);
         int to = from + delta;
         if (from < 0 || to < 0 || to >= line.getChildCount()) return;
+        if (!(line.getChildAt(to).getTag() instanceof String)) return;
         line.removeViewAt(from);
         line.addView(tile, to);
 
@@ -1453,6 +1556,19 @@ public class MainActivity extends Activity {
     private void hideApp(String pkg) {
         prefs.appHide(pkg, true);
         rebuild();
+    }
+
+    private void openAppSettings(String pkg, boolean uninstall) {
+        Intent intent = uninstall
+                ? new Intent(Intent.ACTION_UNINSTALL_PACKAGE, Uri.parse("package:" + pkg))
+                : new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                        Uri.parse("package:" + pkg));
+        try {
+            startActivity(intent);
+        } catch (Throwable e) {
+            android.widget.Toast.makeText(this, T.of("Не удалось открыть"),
+                    android.widget.Toast.LENGTH_SHORT).show();
+        }
     }
 
     private View appTile(final String pkg, String label, android.graphics.drawable.Drawable icon,
@@ -1519,6 +1635,7 @@ public class MainActivity extends Activity {
         box.setOnFocusChangeListener(new View.OnFocusChangeListener() {
             @Override public void onFocusChange(View v, boolean focused) {
                 v.setBackground(face(focused));
+                if (focused && pkg != null) lastFocusedAppPkg = pkg;
                 if (focused && details != null) details.hide();
                 if (pendingSelect != null) clockHandler.removeCallbacks(pendingSelect);
                 if (focused && !building && !suppressAppSelect && pkg != null) {
@@ -1550,8 +1667,9 @@ public class MainActivity extends Activity {
                     if (keyCode != android.view.KeyEvent.KEYCODE_DPAD_CENTER
                             && keyCode != android.view.KeyEvent.KEYCODE_ENTER) return false;
                     if (event.getAction() == android.view.KeyEvent.ACTION_DOWN) {
-                        downAt = android.os.SystemClock.elapsedRealtime();
+                        if (event.getRepeatCount() == 0) downAt = android.os.SystemClock.elapsedRealtime();
                         if ((event.getFlags() & android.view.KeyEvent.FLAG_LONG_PRESS) != 0) {
+                            downAt = 0;
                             showAppMenu(pkg, label, v);
                             return true;
                         }
@@ -1631,12 +1749,16 @@ public class MainActivity extends Activity {
         LinearLayout buttons = new LinearLayout(this);
         buttons.setOrientation(LinearLayout.HORIZONTAL);
         buttons.setGravity(Gravity.TOP);
-        if (hasTuner()) buttons.addView(pill("▣", T.of("ТВ и входы"), new Runnable() {
-            @Override public void run() { openLiveTv(); }
-        }, false));
-        buttons.addView(pill("⚙", T.of("Настройки ТВ"), new Runnable() {
+        if (hasTuner()) {
+            tvInputsView = pill("▣", T.of("ТВ и входы"), new Runnable() {
+                @Override public void run() { openLiveTv(); }
+            }, false);
+            buttons.addView(tvInputsView);
+        }
+        systemSettingsView = pill("⚙", T.of("Настройки ТВ"), new Runnable() {
             @Override public void run() { openSystemSettings(); }
-        }, buttons.getChildCount() > 0));
+        }, buttons.getChildCount() > 0);
+        buttons.addView(systemSettingsView);
         TextView gear = pill("◆", "tvhistory", new Runnable() {
             @Override public void run() {
                 returnToGear = true;
@@ -1734,159 +1856,7 @@ public class MainActivity extends Activity {
     }
 
     private void openLiveTv() {
-        showInputs();
-    }
-
-    /** The inputs panel: a glass card in the middle of the screen, as the reference shows it. */
-    private void showInputs() {
-        if (inputsHost != null) return;
-        try {
-            android.media.tv.TvInputManager manager =
-                    (android.media.tv.TvInputManager) getSystemService(TV_INPUT_SERVICE);
-            java.util.List<android.media.tv.TvInputInfo> list = new java.util.ArrayList<>();
-            if (manager != null) list.addAll(manager.getTvInputList());
-            java.util.Collections.sort(list, new java.util.Comparator<android.media.tv.TvInputInfo>() {
-                @Override public int compare(android.media.tv.TvInputInfo a, android.media.tv.TvInputInfo b) {
-                    int ra = inputRank(a);
-                    int rb = inputRank(b);
-                    if (ra != rb) return ra - rb;
-                    return String.valueOf(a.loadLabel(MainActivity.this))
-                            .compareToIgnoreCase(String.valueOf(b.loadLabel(MainActivity.this)));
-                }
-            });
-            if (list.isEmpty()) {
-                startActivity(new Intent(this, TvInputsActivity.class));
-                return;
-            }
-
-            inputsHost = new FrameLayout(this);
-            View dim = new View(this);
-            dim.setBackgroundColor(0xCC0D1015);
-            dim.setOnClickListener(new View.OnClickListener() {
-                @Override public void onClick(View v) { closeInputs(); }
-            });
-            inputsHost.addView(dim, new FrameLayout.LayoutParams(
-                    FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
-
-            LinearLayout box = new LinearLayout(this);
-            box.setOrientation(LinearLayout.VERTICAL);
-            box.setPadding(dp(28), dp(24), dp(28), dp(24));
-            GradientDrawable glass = new GradientDrawable();
-            glass.setColor(0xE60D1015);
-            glass.setCornerRadius(dp(20));
-            glass.setStroke(dp(1), 0x1FFFFFFF);
-            box.setBackground(glass);
-
-            TextView title = new TextView(this);
-            title.setText("▣  " + T.of("Входы и сигналы ТВ"));
-            title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 22);
-            title.setTextColor(0xFFF2F5F8);
-            title.setTypeface(android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.BOLD));
-            box.addView(title);
-
-            TextView sub = new TextView(this);
-            sub.setText(T.of("Выберите источник сигнала или ТВ-каналы"));
-            sub.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
-            sub.setTextColor(0xFF94A3B8);
-            sub.setPadding(0, dp(6), 0, dp(16));
-            box.addView(sub);
-
-            LinearLayout row = new LinearLayout(this);
-            row.setOrientation(LinearLayout.HORIZONTAL);
-            java.util.Set<String> seen = new java.util.HashSet<>();
-            for (final android.media.tv.TvInputInfo input : list) {
-                String label = String.valueOf(input.loadLabel(this));
-                if (!seen.add(label)) continue;   // the firmware reports some ports twice
-                row.addView(inputTile(input));
-            }
-            HorizontalScrollView strip = new HorizontalScrollView(this);
-            strip.setHorizontalScrollBarEnabled(false);
-            strip.setClipChildren(false);
-            strip.addView(row);
-            box.addView(strip);
-
-            FrameLayout.LayoutParams blp = new FrameLayout.LayoutParams(
-                    FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT);
-            blp.gravity = Gravity.CENTER;
-            blp.leftMargin = dp(110);
-            blp.rightMargin = dp(110);
-            inputsHost.addView(box, blp);
-            frame.addView(inputsHost, new FrameLayout.LayoutParams(
-                    FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
-            frame.bringChildToFront(headerView);
-            View first = row.getChildAt(0);
-            if (first != null) first.requestFocus();
-        } catch (Throwable e) {
-            startActivity(new Intent(this, TvInputsActivity.class));
-        }
-    }
-
-    private int inputRank(android.media.tv.TvInputInfo input) {
-        int type = input.getType();
-        if (type == android.media.tv.TvInputInfo.TYPE_TUNER) return 0;
-        if (type == android.media.tv.TvInputInfo.TYPE_HDMI) return 1;
-        if (type == android.media.tv.TvInputInfo.TYPE_COMPOSITE
-                || type == android.media.tv.TvInputInfo.TYPE_SVIDEO) return 2;
-        return 3;
-    }
-
-    private View inputTile(final android.media.tv.TvInputInfo input) {
-        LinearLayout tile = new LinearLayout(this);
-        tile.setOrientation(LinearLayout.VERTICAL);
-        tile.setGravity(Gravity.CENTER);
-        tile.setFocusable(true);
-        tile.setClickable(true);
-        tile.setPadding(dp(12), dp(16), dp(12), dp(14));
-        GradientDrawable bg = new GradientDrawable();
-        bg.setColor(0x1AFFFFFF);
-        bg.setCornerRadius(dp(14));
-        bg.setStroke(dp(1), 0x1FFFFFFF);
-        tile.setBackground(bg);
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(190), dp(150));
-        lp.rightMargin = dp(12);
-        tile.setLayoutParams(lp);
-
-        ImageView icon = new ImageView(this);
-        android.graphics.drawable.Drawable d = input.loadIcon(this);
-        if (d != null) tile.addView(icon, new LinearLayout.LayoutParams(dp(34), dp(34)));
-
-        TextView name = new TextView(this);
-        CharSequence label = input.loadLabel(this);
-        name.setText(label == null ? input.getId() : label.toString());
-        name.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
-        name.setTextColor(0xFFEDF1F6);
-        name.setGravity(Gravity.CENTER);
-        name.setMaxLines(2);
-        name.setPadding(0, dp(10), 0, 0);
-        tile.addView(name);
-
-        tile.setOnFocusChangeListener(new View.OnFocusChangeListener() {
-            @Override public void onFocusChange(View v, boolean focused) {
-                GradientDrawable shape = new GradientDrawable();
-                shape.setCornerRadius(dp(14));
-                shape.setColor(focused ? 0x33FFFFFF : 0x1AFFFFFF);
-                shape.setStroke(dp(2), focused ? 0xFF5CE1E6 : 0x1FFFFFFF);
-                v.setBackground(shape);
-                if (focused) v.animate().scaleX(1.05f).scaleY(1.05f).setDuration(110).start();
-                else v.animate().scaleX(1f).scaleY(1f).setDuration(110).start();
-            }
-        });
-        tile.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) {
-                closeInputs();
-                Intent i = new Intent(MainActivity.this, TvInputsActivity.class);
-                i.putExtra("inputId", input.getId());
-                startActivity(i);
-            }
-        });
-        return tile;
-    }
-
-    private void closeInputs() {
-        if (inputsHost == null) return;
-        frame.removeView(inputsHost);
-        inputsHost = null;
-        if (gearView != null) gearView.requestFocus();
+        startActivity(new Intent(this, TvInputsActivity.class));
     }
 
     private void openSystemSettings() {
@@ -1937,6 +1907,7 @@ public class MainActivity extends Activity {
         weatherAsked = true;
         Weather.load(this, new Weather.Callback() {
             @Override public void onResult(String line) {
+                weatherAsked = false;
                 if (line != null && weatherView != null) weatherView.setText(line);
             }
         });

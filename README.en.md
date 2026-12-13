@@ -201,8 +201,19 @@ adb install -r out/app.apk
 adb shell settings put global verifier_verify_adb_installs 1
 ```
 
-The app is a normal leanback-launcher app, so it shows up in any launcher; it does not try to be
-the home screen.
+## Launcher mode
+
+The app shows up in any launcher and can also be selected as the home screen. The `launcher` branch
+adds an app shelf, signal sources, a clock, and weather:
+
+- **The app shelf** shows the selected programs and is not limited by the media-card limit. “All apps”
+  lists every installed program. Hold OK to add a program to the shelf if it is not there yet, open
+  its system information, or uninstall it through Android.
+- **“TV & inputs”** opens a full-screen list of the broadcast tuner, HDMI and AV sources. The tuner
+  opens through the system's TV app, so broadcast channels remain available.
+- **Focus is preserved** between the app shelf, media shelves, the top menu and the all-apps list;
+  returning never jumps to a neighbouring program.
+- App order and visibility are configured under “Apps on the shelf”.
 
 ## Layout notes
 

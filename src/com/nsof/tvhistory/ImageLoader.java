@@ -44,11 +44,19 @@ final class ImageLoader {
                 @Override protected int sizeOf(String key, Bitmap value) { return value.getByteCount(); }
             };
 
+    private static final LruCache<String, Bitmap> BACKDROPS =
+            new LruCache<String, Bitmap>(12 * 1024 * 1024) {
+                @Override protected int sizeOf(String key, Bitmap value) { return value.getByteCount(); }
+            };
+
     private ImageLoader() {}
 
     /** Called after the user clears the cache on the settings screen. */
     static void clearMemory() {
         CACHE.evictAll();
+        ROUNDED.evictAll();
+        BLUR.evictAll();
+        BACKDROPS.evictAll();
     }
 
     static void load(final Context ctx, final String uri, final ImageView view, final int widthPx) {
@@ -263,6 +271,14 @@ final class ImageLoader {
     /** Full-screen backdrop: scaled down and blurred, drawn behind the content. */
     static void loadBackdrop(final Context ctx, final String uri, final ImageView view) {
         if (uri == null || uri.isEmpty()) return;
+        Bitmap cached = BACKDROPS.get(uri);
+        if (cached != null) {
+            view.setTag(TOKEN.incrementAndGet());
+            view.setImageBitmap(cached);
+            return;
+        }
+        final int token = TOKEN.incrementAndGet();
+        view.setTag(token);
         POOL.execute(new Runnable() {
             @Override public void run() {
                 Bitmap bmp = DiskCache.readBitmap(ctx, uri);
@@ -272,9 +288,12 @@ final class ImageLoader {
                 }
                 if (bmp == null) return;
                 final Bitmap ready = blur(bmp);
+                BACKDROPS.put(uri, ready);
                 MAIN.post(new Runnable() {
                     @Override public void run() {
-                        view.setImageBitmap(ready);
+                        if (view.getTag() instanceof Integer && ((Integer) view.getTag()) == token) {
+                            view.setImageBitmap(ready);
+                        }
                     }
                 });
             }

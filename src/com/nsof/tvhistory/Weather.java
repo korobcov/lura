@@ -59,12 +59,13 @@ final class Weather {
     static boolean setCity(Context ctx, String name) {
         if (name == null || name.trim().isEmpty()) {
             new Prefs(ctx).geoPlace("", "", "");
+            file(ctx).delete();
             return true;
         }
         HttpURLConnection c = null;
         try {
-            String url = "https://geocoding-api.open-meteo.com/v1/search?count=1&language=ru&format=json&name="
-                    + java.net.URLEncoder.encode(name.trim(), "UTF-8");
+            String url = "https://geocoding-api.open-meteo.com/v1/search?count=1&language=" + T.code()
+                    + "&format=json&name=" + java.net.URLEncoder.encode(name.trim(), "UTF-8");
             c = (HttpURLConnection) new URL(url).openConnection();
             c.setConnectTimeout(6000);
             c.setReadTimeout(6000);
@@ -76,6 +77,7 @@ final class Weather {
             new Prefs(ctx).geoPlace(first.optString("name", name),
                     String.valueOf(first.optDouble("latitude", DEFAULT_LAT)),
                     String.valueOf(first.optDouble("longitude", DEFAULT_LON)));
+            file(ctx).delete();
             return true;
         } catch (Exception e) {
             return false;
@@ -87,7 +89,7 @@ final class Weather {
     private static String fetch(Context ctx) {
         double lat = DEFAULT_LAT;
         double lon = DEFAULT_LON;
-        String city = DEFAULT_CITY;
+        String city = T.of(DEFAULT_CITY);
 
         String latS = new Prefs(ctx).geoLat();
         String lonS = new Prefs(ctx).geoLon();
@@ -128,7 +130,7 @@ final class Weather {
             String lon = o.optString("longitude", "");
             String city = o.optString("city", "");
             if (lat.isEmpty() || lon.isEmpty()) return null;
-            if (city.isEmpty()) city = DEFAULT_CITY;
+            if (city.isEmpty()) city = T.of(DEFAULT_CITY);
             return new String[]{lat, lon, city};
         } catch (Exception e) {
             return null;

@@ -109,25 +109,6 @@ final class Card extends LinearLayout {
             art.addView(fill);
         }
 
-        if (item.progress() > 0f && item.progress() < 1f) {
-            TextView percent = new TextView(ctx);
-            percent.setText(Math.round(item.progress() * 100) + "%");
-            percent.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
-            percent.setTextColor(0xFF0D1015);
-            percent.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
-            percent.setPadding(dp(6), dp(2), dp(6), dp(2));
-            GradientDrawable badge = new GradientDrawable();
-            badge.setColor(0xE65CE1E6);
-            badge.setCornerRadius(dp(6));
-            percent.setBackground(badge);
-            FrameLayout.LayoutParams plp = new FrameLayout.LayoutParams(
-                    LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT);
-            plp.gravity = Gravity.TOP | Gravity.END;
-            plp.setMargins(0, dp(8), dp(8), 0);
-            percent.setLayoutParams(plp);
-            art.addView(percent);
-        }
-
         if (!landscape && prefs.showAppLabel() && item.app != null && !item.app.isEmpty()) {
             TextView app = new TextView(ctx);
             app.setText(item.app);
@@ -155,7 +136,7 @@ final class Card extends LinearLayout {
         title.setText(shortTitle(item.title));
         title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
         title.setTextColor(0xFFE6E1E6);
-        // Three lines at a slightly smaller size: a long YouTube title keeps its last, telling word.
+        // Two lines keep the landscape row compact; long titles are ellipsized at a word boundary.
         title.setMaxLines(2);
         title.setEllipsize(TextUtils.TruncateAt.END);
         title.setPadding(0, dp(7), 0, 0);
@@ -202,6 +183,7 @@ final class Card extends LinearLayout {
                     downAt = android.os.SystemClock.elapsedRealtime();
                     // A remote that reports the hold through the flag instead of the timing.
                     if ((event.getFlags() & android.view.KeyEvent.FLAG_LONG_PRESS) != 0 && longPress != null) {
+                        downAt = 0;
                         longPress.run();
                         return true;
                     }
@@ -252,14 +234,7 @@ final class Card extends LinearLayout {
     private String timeLeft(Item item) {
         long leftMin = Math.max(0, (item.duration - item.position) / 60000L);
         long totalMin = Math.max(1, item.duration / 60000L);
-        return shortTime(leftMin) + " из " + shortTime(totalMin);
-    }
-
-    private String shortTime(long minutes) {
-        if (minutes < 60) return minutes + " мин";
-        long h = minutes / 60;
-        long m = minutes % 60;
-        return m == 0 ? h + " ч" : h + " ч " + m + " мин";
+        return T.timeLeft(leftMin, totalMin);
     }
 
     /** TMDB knows the title in the chosen language; the provider's own may be in another one. */

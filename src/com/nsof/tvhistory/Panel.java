@@ -7,7 +7,6 @@ import android.os.Looper;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
-import android.view.ViewGroup;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
@@ -33,6 +32,8 @@ final class Panel {
     private final TextView meta;
     private final TextView overview;
     private final TextView progress;
+    private final View divider;
+    private final FrameLayout barTrack;
     private final View bar;
     private final ScrollView overviewScroll;
     private final Handler ui = new Handler(Looper.getMainLooper());
@@ -55,7 +56,18 @@ final class Panel {
         return panelWidth;
     }
 
+    void placeAbove(View content) {
+        backdrop.bringToFront();
+        scrim.bringToFront();
+        leftScrim.bringToFront();
+        topScrim.bringToFront();
+        bottomScrim.bringToFront();
+        content.bringToFront();
+        panel.bringToFront();
+    }
+
     private String shownKey;
+    private String backdropKey;
     private int token;
 
     Panel(Activity host, FrameLayout frame) {
@@ -131,13 +143,13 @@ final class Panel {
         overview.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
         overview.setTextColor(0xFFCBD5E1);
         overview.setLineSpacing(dp(2), 1f);
-        overview.setMaxLines(3);
+        overview.setMaxLines(6);
         overview.setEllipsize(android.text.TextUtils.TruncateAt.END);
         overviewScroll.addView(overview);
         panel.addView(overviewScroll, new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
 
-        View divider = new View(host);
+        divider = new View(host);
         GradientDrawable line = new GradientDrawable();
         line.setColor(0x33FFFFFF);
         divider.setBackground(line);
@@ -152,18 +164,22 @@ final class Panel {
         progress.setPadding(0, dp(14), 0, dp(4));
         panel.addView(progress);
 
-        bar = new View(host);
+        barTrack = new FrameLayout(host);
         GradientDrawable track = new GradientDrawable();
         track.setCornerRadius(dp(2));
         track.setColor(0x55FFFFFF);
-        bar.setBackground(track);
-        panel.addView(bar, new LinearLayout.LayoutParams(
+        barTrack.setBackground(track);
+        bar = new View(host);
+        bar.setBackgroundColor(0xFF7FD8C9);
+        barTrack.addView(bar, new FrameLayout.LayoutParams(0, FrameLayout.LayoutParams.MATCH_PARENT));
+        panel.addView(barTrack, new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, dp(3)));
 
-        // A fixed column on the right: it never covers the posters, which get the same width back
-        // as padding, and it never slides over the shelf below.
+        // Only reserve the height that the available facts actually use. An empty overview must not
+        // leave a tall blank card over the shelf below.
         panelWidth = dp(300);
-        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(panelWidth, dp(240));
+        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
+                panelWidth, FrameLayout.LayoutParams.WRAP_CONTENT);
         lp.gravity = Gravity.END | Gravity.BOTTOM;
         lp.rightMargin = dp(48);
         lp.bottomMargin = dp(48);
@@ -176,9 +192,9 @@ final class Panel {
     /** Only the picture behind the shelves: shown at start and while the focus is on an app. */
     void showBackdrop(final Card.Item item) {
         if (item == null) return;
-        final String key = item.title + "|" + item.app;
-        if (key.equals(shownKey)) return;
-        shownKey = key;
+        final String key = itemKey(item);
+        if (key.equals(backdropKey) && backdrop.getVisibility() == View.VISIBLE) return;
+        backdropKey = key;
         final int mine = ++token;
         revealBackdrop();
         loadPicture(item, mine);
@@ -186,54 +202,92 @@ final class Panel {
 
     /** Facts for the focused card; TMDB fills in the rest when it answers. */
     void show(final Card.Item item) {
-        final String key = item.title + "|" + item.app;
-        if (key.equals(shownKey)) return;
+        final String key = itemKey(item);
+        if (key.equals(shownKey) && panel.getVisibility() == View.VISIBLE) return;
         shownKey = key;
+        backdropKey = key;
         final int mine = ++token;
 
         title.setText(item.title);
-        meta.setText(join(item.app, item.series ? T.of("сериал") : T.of("фильм")));
+        String kind = Youtube.isYoutube(item.pkg) ? null : item.series ? T.of("сериал") : T.of("фильм");
+        meta.setText(RatingLine.make(host, null, kind,
+                item.season, item.episode, item.app, 0, null));
         overview.setText("");
         overviewScroll.setVisibility(View.GONE);
-        progress.setText(progressLine(item));
-        if (item.duration > 0) {
+        String progressText = progressLine(item);
+        boolean hasProgress = !progressText.isEmpty();
+        progress.setText(progressText);
+        progress.setVisibility(hasProgress ? View.VISIBLE : View.GONE);
+        divider.setVisibility(hasProgress ? View.VISIBLE : View.GONE);
+        if (hasProgress) {
             final int percent = Math.max(0, Math.min(100,
                     Math.round(100f * item.position / item.duration)));
-            bar.post(new Runnable() {
+            barTrack.setVisibility(View.VISIBLE);
+            barTrack.post(new Runnable() {
                 @Override public void run() {
-                    ViewGroup.LayoutParams lp = bar.getLayoutParams();
-                    lp.height = dp(3);
+                    if (mine != token) return;
+                    int width = barTrack.getWidth();
+                    if (width <= 0) width = panelWidth - panel.getPaddingLeft() - panel.getPaddingRight();
+                    FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) bar.getLayoutParams();
+                    lp.width = Math.max(percent == 0 ? 0 : 1, width * percent / 100);
+                    lp.height = FrameLayout.LayoutParams.MATCH_PARENT;
                     bar.setLayoutParams(lp);
-                    bar.setTag(percent);
                 }
             });
-            bar.setBackgroundColor(0xFF7FD8C9);
-            bar.setLayoutParams(new LinearLayout.LayoutParams(
-                    Math.max(1, dp(430 - 52) * percent / 100), dp(3)));
+        } else {
+            barTrack.setVisibility(View.GONE);
         }
 
         reveal(true);
-        loadPicture(item, mine);
+        if (item.poster != null && !item.poster.isEmpty()) paintBackdrop(item.poster);
 
         Tmdb.find(host, item.title, item.series, new Tmdb.Callback() {
             @Override public void onResult(JSONObject json) {
-                if (mine != token) return;
-                if (json == null) return;
+                if (mine != token || host.isFinishing()) return;
+                if (json == null) {
+                    loadYoutubeOverview(item, mine);
+                    return;
+                }
                 String name = Tmdb.localizedTitle(json);
                 if (name != null && !name.isEmpty()) title.setText(name);
-                meta.setText(join(Tmdb.year(json), Tmdb.kind(json),
-                        Tmdb.rating(json) > 0
-                                ? String.format(java.util.Locale.ROOT, "%.1f", Tmdb.rating(json)) + " TMDB"
-                                : null));
+                showMeta(item, json, null);
+                if (!Youtube.isYoutube(item.pkg)) {
+                    String omdbTitle = Tmdb.text(json, "original_title");
+                    if (omdbTitle == null) omdbTitle = Tmdb.text(json, "original_name");
+                    if (omdbTitle == null) omdbTitle = Tmdb.text(json, "title");
+                    if (omdbTitle == null) omdbTitle = Tmdb.text(json, "name");
+                    Omdb.ratings(host, omdbTitle, Tmdb.year(json), item.series, new Omdb.Callback() {
+                        @Override public void onResult(String ratings) {
+                            if (mine == token && !host.isFinishing()) showMeta(item, json, ratings);
+                        }
+                    });
+                }
                 String text = Tmdb.text(json, "overview");
                 if (text != null && !text.isEmpty()) {
                     overview.setText(text);
                     overviewScroll.setVisibility(View.VISIBLE);
                 }
+                loadYoutubeOverview(item, mine);
                 String bg = Tmdb.backdropUrl(json);
-                if (bg != null) {
-                    ImageLoader.loadBackdrop(host, bg, backdrop);
-                    fadeScrims(1f, 220);
+                if (bg != null) paintBackdrop(bg);
+            }
+        });
+    }
+
+    private void showMeta(Card.Item item, JSONObject json, String ratings) {
+        double tmdb = new Prefs(host).showTmdb() ? Tmdb.rating(json) : 0;
+        String kind = Youtube.isYoutube(item.pkg) ? null : Tmdb.kind(json);
+        meta.setText(RatingLine.make(host, Tmdb.year(json), kind,
+                item.season, item.episode, item.app, tmdb, ratings));
+    }
+
+    private void loadYoutubeOverview(Card.Item item, final int mine) {
+        if (!Youtube.isYoutube(item.pkg)) return;
+        Youtube.overview(host, item.intentUri, new Youtube.Callback() {
+            @Override public void onResult(String text) {
+                if (mine == token && !host.isFinishing() && text != null && !text.isEmpty()) {
+                    overview.setText(text);
+                    overviewScroll.setVisibility(View.VISIBLE);
                 }
             }
         });
@@ -303,21 +357,16 @@ final class Panel {
         }
     }
 
+    private String itemKey(Card.Item item) {
+        return item.title + "|" + item.app + "|" + item.intentUri + "|"
+                + item.season + "|" + item.episode + "|" + item.position + "|" + item.duration;
+    }
+
     private String progressLine(Card.Item item) {
         if (item.duration <= 0 || item.position <= 0) return "";
         int done = (int) (item.position / 60000L);
         int total = (int) (item.duration / 60000L);
         return T.of("Продолжить просмотр · осталось ") + Math.max(0, total - done) + T.of(" мин");
-    }
-
-    private String join(String... parts) {
-        StringBuilder sb = new StringBuilder();
-        for (String part : parts) {
-            if (part == null || part.isEmpty()) continue;
-            if (sb.length() > 0) sb.append("  •  ");
-            sb.append(part);
-        }
-        return sb.toString();
     }
 
     private int dp(int v) {

@@ -26,6 +26,11 @@ final class Row extends HorizontalScrollView {
         step = px;
     }
 
+    @Override protected void onSizeChanged(int w, int h, int oldw, int oldh) {
+        super.onSizeChanged(w, h, oldw, oldh);
+        setClipBounds(new android.graphics.Rect(0, 0, w, h));
+    }
+
     /** The last card of the row: Right must not jump into the shelf below. */
     @Override public boolean dispatchKeyEvent(android.view.KeyEvent e) {
         if (e.getAction() == android.view.KeyEvent.ACTION_DOWN
@@ -40,18 +45,17 @@ final class Row extends HorizontalScrollView {
     }
 
     @Override public void requestChildFocus(View child, View focused) {
+        int fromX = getScrollX();
         super.requestChildFocus(child, focused);
-        // The system may scroll once more after this callback, inside the same key event, so the
-        // row is aligned on the next frame — by then every scroll of this event has been applied.
-        final View card = focused;
-        post(new Runnable() {
-            @Override public void run() {
-                align(card);
-            }
-        });
+        if (focused == null) return;
+        // HorizontalScrollView first jumps just far enough to expose the card. Undo that internal
+        // jump and apply the card-boundary position now, before the frame is drawn, not in a later
+        // runnable where it becomes a visible second movement.
+        scrollTo(fromX, 0);
+        align(focused, fromX);
     }
 
-    private void align(View focused) {
+    private void align(View focused, int fromX) {
         if (step <= 0) return;
         int width = getWidth();
         if (width <= 0) return;
@@ -65,7 +69,7 @@ final class Row extends HorizontalScrollView {
         if (lo > hi) return;
 
         // Nearest such boundary to where the system left the row.
-        int target = Math.min(Math.max(getScrollX(), lo), hi);
+        int target = Math.min(Math.max(fromX, lo), hi);
         target = (target / step) * step;
         if (target < lo) target += step;
         if (target > hi) target -= step;

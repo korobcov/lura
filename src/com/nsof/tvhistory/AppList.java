@@ -56,8 +56,8 @@ final class AppList {
             if (ctx.getPackageName().equals(pkg)) continue;
             ResolveInfo ri = e.getValue();
             CharSequence label = ri.loadLabel(pm);
-            Intent launch = pm.getLaunchIntentForPackage(pkg);
-            if (launch == null) launch = pm.getLeanbackLaunchIntentForPackage(pkg);
+            Intent launch = pm.getLeanbackLaunchIntentForPackage(pkg);
+            if (launch == null) launch = pm.getLaunchIntentForPackage(pkg);
             if (launch == null) continue;
             apps.add(new App(pkg, label == null ? pkg : label.toString().trim(), ri.loadIcon(pm), launch));
         }
