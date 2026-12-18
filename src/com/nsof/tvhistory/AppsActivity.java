@@ -3,11 +3,13 @@ package com.nsof.tvhistory;
 import android.app.Activity;
 import android.content.Intent;
 import android.graphics.Bitmap;
+import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
 import android.os.Bundle;
 import android.provider.Settings;
+import android.text.TextUtils;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
@@ -21,7 +23,7 @@ import android.widget.Toast;
 
 import java.util.List;
 
-/** Every app installed on the box, in a grid: the card at the end of the apps row opens this. */
+/** Every app installed on the box, in a centered 6-column frosted-glass grid. */
 public class AppsActivity extends Activity {
 
     private static final int COLUMNS = 6;
@@ -36,24 +38,56 @@ public class AppsActivity extends Activity {
         T.init(prefs);
 
         screen = new FrameLayout(this);
-        screen.setBackgroundColor(0xFF0E0E10);
+        screen.setBackgroundColor(0xC2090C11);
 
         ScrollView scroller = new ScrollView(this);
+        scroller.setFocusable(false);
+        scroller.setVerticalScrollBarEnabled(false);
         scroller.setClipChildren(false);
         scroller.setClipToPadding(false);
 
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setPadding(dp(48), dp(24), dp(48), dp(36));
+        root.setPadding(dp(48), dp(28), dp(48), dp(44));
         root.setClipChildren(false);
         root.setClipToPadding(false);
+
+        int screenW = getResources().getDisplayMetrics().widthPixels;
+        int gap = dp(12);
+        int availW = screenW - dp(96);
+        int tileW = Math.max(dp(110), (availW - (COLUMNS - 1) * gap) / COLUMNS);
+        int rowW = COLUMNS * tileW + (COLUMNS - 1) * gap;
+
+        LinearLayout header = new LinearLayout(this);
+        header.setOrientation(LinearLayout.HORIZONTAL);
+        header.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout.LayoutParams hlp = new LinearLayout.LayoutParams(
+                rowW, LinearLayout.LayoutParams.WRAP_CONTENT);
+        hlp.gravity = Gravity.CENTER_HORIZONTAL;
 
         TextView title = new TextView(this);
         title.setText(T.of("Все приложения"));
         title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 26);
-        title.setTextColor(0xFFF2F2F5);
-        title.setPadding(0, 0, 0, dp(16));
-        root.addView(title);
+        title.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        title.setTextColor(0xFFFFFFFF);
+        title.setLayoutParams(new LinearLayout.LayoutParams(
+                0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        header.addView(title);
+
+        TextView hint = new TextView(this);
+        hint.setText(T.of("ОК — открыть   •   Долгое ОК — меню   •   Назад — закрыть"));
+        hint.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+        hint.setTextColor(0xFF8F98A6);
+        header.addView(hint);
+        root.addView(header, hlp);
+
+        View divider = new View(this);
+        divider.setBackgroundColor(0x1FFFFFFF);
+        LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(rowW, dp(1));
+        dlp.gravity = Gravity.CENTER_HORIZONTAL;
+        dlp.topMargin = dp(14);
+        dlp.bottomMargin = dp(18);
+        root.addView(divider, dlp);
 
         List<AppList.App> apps = AppList.launchers(this);
         LinearLayout row = null;
@@ -63,15 +97,26 @@ public class AppsActivity extends Activity {
                 row.setOrientation(LinearLayout.HORIZONTAL);
                 row.setClipChildren(false);
                 row.setClipToPadding(false);
-                root.addView(row);
+                LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(
+                        rowW, LinearLayout.LayoutParams.WRAP_CONTENT);
+                rlp.gravity = Gravity.CENTER_HORIZONTAL;
+                rlp.bottomMargin = gap;
+                root.addView(row, rlp);
             }
-            row.addView(tile(apps.get(i)));
+            View card = tile(apps.get(i));
+            LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(tileW, dp(124));
+            if (i % COLUMNS != COLUMNS - 1) clp.setMarginEnd(gap);
+            row.addView(card, clp);
         }
         if (apps.isEmpty()) {
             TextView none = new TextView(this);
             none.setText(T.of("Приложений не найдено"));
+            none.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
             none.setTextColor(0xFF9C9CA6);
-            root.addView(none);
+            LinearLayout.LayoutParams nlp = new LinearLayout.LayoutParams(
+                    rowW, LinearLayout.LayoutParams.WRAP_CONTENT);
+            nlp.gravity = Gravity.CENTER_HORIZONTAL;
+            root.addView(none, nlp);
         }
 
         scroller.addView(root, new ScrollView.LayoutParams(
@@ -81,42 +126,47 @@ public class AppsActivity extends Activity {
         Ui.rtl(screen);
         setContentView(screen);
 
-        if (!tiles.isEmpty()) tiles.get(0).requestFocus();
+        if (!tiles.isEmpty()) {
+            final View first = tiles.get(0);
+            first.post(new Runnable() {
+                @Override public void run() { first.requestFocus(); }
+            });
+        }
     }
 
     private View tile(final AppList.App app) {
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
-        box.setGravity(Gravity.CENTER_HORIZONTAL);
+        box.setGravity(Gravity.CENTER);
         box.setFocusable(true);
         box.setClickable(true);
         box.setLongClickable(true);
-        box.setPadding(dp(8), dp(10), dp(8), dp(10));
+        box.setPadding(dp(10), dp(12), dp(10), dp(12));
         box.setBackground(face(false));
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(150),
-                LinearLayout.LayoutParams.WRAP_CONTENT);
-        lp.setMargins(0, 0, dp(6), dp(10));
-        box.setLayoutParams(lp);
 
         ImageView icon = new ImageView(this);
-        Bitmap bmp = toBitmap(app.icon, dp(64));
+        Bitmap bmp = toBitmap(app.icon, dp(52));
         if (bmp != null) icon.setImageBitmap(bmp);
-        LinearLayout.LayoutParams ilp = new LinearLayout.LayoutParams(dp(64), dp(64));
-        ilp.bottomMargin = dp(8);
+        LinearLayout.LayoutParams ilp = new LinearLayout.LayoutParams(dp(52), dp(52));
+        ilp.bottomMargin = dp(10);
         box.addView(icon, ilp);
 
-        TextView label = new TextView(this);
+        final TextView label = new TextView(this);
         label.setText(app.label);
-        label.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
-        label.setTextColor(0xFFCAC4CE);
+        label.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f);
+        label.setTextColor(0xFFDCE2EA);
         label.setGravity(Gravity.CENTER);
         label.setMaxLines(2);
-        label.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        label.setEllipsize(TextUtils.TruncateAt.END);
         box.addView(label, new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
 
         box.setOnFocusChangeListener(new View.OnFocusChangeListener() {
-            @Override public void onFocusChange(View v, boolean focused) { v.setBackground(face(focused)); }
+            @Override public void onFocusChange(View v, boolean focused) {
+                v.setBackground(face(focused));
+                v.setElevation(focused ? dp(8) : 0);
+                label.setTextColor(focused ? 0xFFFFFFFF : 0xFFDCE2EA);
+            }
         });
         box.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
@@ -126,32 +176,34 @@ public class AppsActivity extends Activity {
                 }
             }
         });
+        final long[] downAt = {0};
         box.setOnLongClickListener(new View.OnLongClickListener() {
             @Override public boolean onLongClick(View v) {
+                downAt[0] = 0;
                 showAppMenu(app, v);
                 return true;
             }
         });
         box.setOnKeyListener(new View.OnKeyListener() {
-            private long downAt;
-
             @Override public boolean onKey(View v, int keyCode, android.view.KeyEvent event) {
                 if (keyCode != android.view.KeyEvent.KEYCODE_DPAD_CENTER
                         && keyCode != android.view.KeyEvent.KEYCODE_ENTER) return false;
                 if (event.getAction() == android.view.KeyEvent.ACTION_DOWN) {
-                    if (event.getRepeatCount() == 0) downAt = android.os.SystemClock.elapsedRealtime();
+                    if (event.getRepeatCount() == 0) downAt[0] = android.os.SystemClock.elapsedRealtime();
                     if ((event.getFlags() & android.view.KeyEvent.FLAG_LONG_PRESS) != 0) {
-                        downAt = 0;
+                        downAt[0] = 0;
                         showAppMenu(app, v);
                         return true;
                     }
                     return false;
                 }
-                if (event.getAction() == android.view.KeyEvent.ACTION_UP && downAt != 0
-                        && android.os.SystemClock.elapsedRealtime() - downAt > 600) {
-                    downAt = 0;
-                    showAppMenu(app, v);
-                    return true;
+                if (event.getAction() == android.view.KeyEvent.ACTION_UP) {
+                    long started = downAt[0];
+                    downAt[0] = 0;
+                    if (started != 0 && android.os.SystemClock.elapsedRealtime() - started > 600) {
+                        showAppMenu(app, v);
+                        return true;
+                    }
                 }
                 return false;
             }
@@ -196,7 +248,7 @@ public class AppsActivity extends Activity {
                 @Override public void onFocusChange(View v, boolean focused) {
                     GradientDrawable shape = new GradientDrawable();
                     shape.setCornerRadius(dp(10));
-                    shape.setColor(focused ? 0x552E8B9E : 0x00000000);
+                    shape.setColor(focused ? 0xFF232F3D : 0x00000000);
                     shape.setStroke(dp(focused ? 2 : 1), focused ? Ui.accent(prefs) : 0x00000000);
                     v.setBackground(shape);
                 }
@@ -254,9 +306,9 @@ public class AppsActivity extends Activity {
 
     private GradientDrawable face(boolean focused) {
         GradientDrawable d = new GradientDrawable();
-        d.setCornerRadius(dp(12));
-        d.setColor(focused ? 0x1AFFFFFF : 0x00000000);
-        d.setStroke(dp(focused ? 2 : 1), focused ? Ui.accent(prefs) : 0x333F3E46);
+        d.setCornerRadius(dp(14));
+        d.setColor(focused ? 0xF224303D : 0xCC1E2430);
+        d.setStroke(dp(focused ? 2 : 1), focused ? Ui.accent(prefs) : 0x22FFFFFF);
         return d;
     }
 
