@@ -2,12 +2,18 @@ package com.nsof.tvhistory;
 
 import android.app.Activity;
 import android.content.Intent;
-import android.graphics.Color;
+import android.graphics.ColorMatrix;
+import android.graphics.ColorMatrixColorFilter;
+import android.graphics.Outline;
+import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
+import android.text.TextUtils;
 import android.util.TypedValue;
 import android.view.Gravity;
+import android.view.KeyEvent;
 import android.view.View;
+import android.view.ViewOutlineProvider;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
@@ -17,22 +23,33 @@ import android.widget.Toast;
 
 import org.json.JSONObject;
 
-/** A title's own page: poster and description from TMDB, and only then a button into the service. */
+/**
+ * Full-screen title page in the launcher's frosted-glass aesthetic: backdrop + directional scrims,
+ * rounded poster on the left, scrollable TMDB/YouTube details + progress on the right, and clear
+ * remote-friendly action buttons.
+ */
 public class DetailActivity extends Activity {
 
+    private Prefs prefs;
     private ImageView poster;
     private ImageView backdrop;
     private TextView meta;
     private TextView overview;
+    private ScrollView description;
+    private View openButton;
     private String intentUri;
     private String appName;
     private int season, episode;
+    private long position, duration;
     private String providerPoster;
     private String appPackage;
+    private boolean hasOverview;
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
-        T.init(new Prefs(this));
+        prefs = new Prefs(this);
+        T.init(prefs);
+
         final String title = getIntent().getStringExtra("title");
         intentUri = getIntent().getStringExtra("intent");
         appName = getIntent().getStringExtra("app");
@@ -40,151 +57,59 @@ public class DetailActivity extends Activity {
         appPackage = getIntent().getStringExtra("pkg");
         season = getIntent().getIntExtra("season", 0);
         episode = getIntent().getIntExtra("episode", 0);
+        position = getIntent().getLongExtra("position", 0L);
+        duration = getIntent().getLongExtra("duration", 0L);
 
         FrameLayout screen = new FrameLayout(this);
-        screen.setBackgroundColor(0xFF0E0E10);
+        screen.setBackgroundColor(0xFF0D1015);
 
         backdrop = new ImageView(this);
         backdrop.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        ColorMatrix brighten = new ColorMatrix();
+        brighten.setScale(1.08f, 1.08f, 1.08f, 1f);
+        backdrop.setColorFilter(new ColorMatrixColorFilter(brighten));
+        if (!prefs.showBackdrop()) backdrop.setVisibility(View.GONE);
         screen.addView(backdrop, new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
 
         View scrim = new View(this);
-        scrim.setBackgroundColor(0xE60E0E10);
+        String dim = prefs.backdropDim();
+        int baseScrim = Prefs.DIM_LOW.equals(dim) ? 0x4D0D1015
+                : Prefs.DIM_HIGH.equals(dim) ? 0x990D1015 : 0x730D1015;
+        scrim.setBackgroundColor(baseScrim);
         screen.addView(scrim, new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+
+        View leftScrim = new View(this);
+        leftScrim.setBackground(new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
+                new int[]{0xC80D1015, 0x550D1015, 0x180D1015}));
+        screen.addView(leftScrim, new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+
+        View bottomScrim = new View(this);
+        bottomScrim.setBackground(new GradientDrawable(GradientDrawable.Orientation.BOTTOM_TOP,
+                new int[]{0xB80D1015, 0x000D1015}));
+        screen.addView(bottomScrim, new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
 
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.HORIZONTAL);
-        // Tighter vertical padding so the poster can stay big, while still keeping a margin.
-        root.setPadding(dp(48), dp(20), dp(48), dp(24));
-        root.setClipChildren(false);      // a focused button grows: its frame must not be cut
+        root.setGravity(Gravity.CENTER_VERTICAL);
+        root.setPadding(dp(48), dp(36), dp(48), dp(36));
 
-        // The picture alone decides the box: adjustViewBounds makes the view take the poster's own
-        // aspect ratio, so a horizontal still gets no bands above and below it.
-        FrameLayout posterBox = new FrameLayout(this);
-        // Width follows the picture, height is capped: a 2:3 poster otherwise ran off the bottom
-        // edge of the screen with no margin at all.
-        LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        plp.rightMargin = dp(36);
-        plp.gravity = Gravity.TOP;
-        posterBox.setLayoutParams(plp);
-
-        poster = new ImageView(this);
-        poster.setAdjustViewBounds(true);
-        poster.setMaxHeight(dp(496));
-        poster.setMaxWidth(dp(340));
-        poster.setScaleType(ImageView.ScaleType.FIT_CENTER);
-        poster.setLayoutParams(new FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT));
-        posterBox.addView(poster);
+        FrameLayout posterBox = buildPosterBox();
         root.addView(posterBox);
         ImageLoader.loadFill(this, providerPoster, poster);
 
-        LinearLayout right = new LinearLayout(this);
-        right.setOrientation(LinearLayout.VERTICAL);
-        if (T.isArabic()) {
-            right.setGravity(Gravity.END);
-            right.setLayoutDirection(LinearLayout.LAYOUT_DIRECTION_RTL);
-        }
-        right.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f));
-        right.setClipChildren(false);
-        right.setClipToPadding(false);
+        LinearLayout card = buildDetailsCard(title);
+        root.addView(card);
 
-        TextView name = new TextView(this);
-        name.setText(title == null ? "" : title);
-        if (T.isArabic()) name.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
-        name.setTextSize(TypedValue.COMPLEX_UNIT_SP, 26);
-        name.setTextColor(0xFFF2F2F5);
-        right.addView(name);
-
-        meta = new TextView(this);
-        meta.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
-        meta.setTextColor(0xFF9C9CA6);
-        meta.setPadding(0, dp(8), 0, dp(14));
-        right.addView(meta);
-
-        overview = new TextView(this);
-        overview.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
-        overview.setTextColor(0xFFCFCFD6);
-        overview.setGravity(T.isArabic() ? Gravity.END : Gravity.START);
-        overview.setLineSpacing(dp(4), 1f);
-        // The inset is always there: adding it on focus shifted the text down a few pixels.
-        overview.setPadding(dp(16), dp(12), dp(16), dp(12));
-        right.addView(overview);
-
-        LinearLayout buttons = new LinearLayout(this);
-        buttons.setOrientation(LinearLayout.HORIZONTAL);
-        // One action, centred: Back lives on the remote, so it needs no button here.
-        buttons.setGravity(Gravity.CENTER);
-        buttons.setPadding(0, dp(24), 0, dp(20));
-        buttons.setClipChildren(false);
-
-        View open = makeButton(appName == null ? T.of("Перейти в приложение") : T.of("Перейти в ") + appName, true);
-        open.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) { openService(); }
-        });
-        buttons.addView(open);
-
-        // Actions under the metadata, then the description: only the description scrolls, the poster
-        // and the buttons stay put.
-        right.addView(buttons);
-
-        right.removeView(overview);
-        final ScrollView description = new ScrollView(this);
-        // The description is its own focus stop: the viewer reaches it with ↓ from the buttons and
-        // scrolls it with ↑↓, while the poster and buttons stay where they are.
-        description.setFocusable(true);
-        description.setClickable(true);
-        description.setOnFocusChangeListener(new View.OnFocusChangeListener() {
-            @Override public void onFocusChange(View v, boolean focused) {
-                // The frame hugs the text, not the empty rest of the column.
-                GradientDrawable bg = new GradientDrawable();
-                bg.setCornerRadius(dp(10));
-                bg.setColor(focused ? Ui.focusSurface(new Prefs(DetailActivity.this)) : 0x00000000);
-                bg.setStroke(dp(2), focused ? Ui.accent(new Prefs(DetailActivity.this)) : 0x00000000);
-                overview.setBackground(bg);
-            }
-        });
-        description.setOnKeyListener(new View.OnKeyListener() {
-            @Override public boolean onKey(View v, int code, android.view.KeyEvent e) {
-                if (e.getAction() != android.view.KeyEvent.ACTION_DOWN) return false;
-                int step = dp(140);
-                if (code == android.view.KeyEvent.KEYCODE_DPAD_DOWN) {
-                    if (description.canScrollVertically(1)) {
-                        description.smoothScrollBy(0, step);
-                        return true;
-                    }
-                    return false;
-                }
-                if (code == android.view.KeyEvent.KEYCODE_DPAD_UP) {
-                    if (description.canScrollVertically(-1)) {
-                        description.smoothScrollBy(0, -step);
-                        return true;
-                    }
-                    // At the top of the text go back to the first action, not to "Назад": the focus
-                    // search picks the nearest button by position and lands on the last one.
-                    open.requestFocus();
-                    return true;
-                }
-                return false;
-            }
-        });
-        description.setLayoutParams(new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
-        // Full width regardless of how long the text is: a short YouTube description used to sit in a
-        // narrow box of its own and looked different from a film's.
-        description.addView(overview, new ScrollView.LayoutParams(
-                ScrollView.LayoutParams.MATCH_PARENT, ScrollView.LayoutParams.WRAP_CONTENT));
-        right.addView(description);
-
-        root.addView(right);
         screen.addView(root, new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
         Ui.rtl(screen);
         setContentView(screen);
-        open.requestFocus();
+        openButton.requestFocus();
+
         if (getIntent().getBooleanExtra("openNow", false)) {
             getWindow().getDecorView().postDelayed(new Runnable() {
                 @Override public void run() {
@@ -194,23 +119,236 @@ public class DetailActivity extends Activity {
             }, 350);
         }
 
+        loadMetadata(title, card.findViewById(android.R.id.text1));
+    }
+
+    private FrameLayout buildPosterBox() {
+        FrameLayout posterBox = new FrameLayout(this);
+        LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        plp.setMarginEnd(dp(32));
+        plp.gravity = Gravity.CENTER_VERTICAL;
+        posterBox.setLayoutParams(plp);
+
+        GradientDrawable border = new GradientDrawable();
+        border.setColor(0x66161A22);
+        border.setCornerRadius(dp(14));
+        border.setStroke(dp(1), 0x2EFFFFFF);
+        posterBox.setBackground(border);
+        posterBox.setPadding(dp(1), dp(1), dp(1), dp(1));
+        posterBox.setElevation(dp(12));
+
+        poster = new ImageView(this);
+        poster.setAdjustViewBounds(true);
+        poster.setMaxWidth(dp(300));
+        poster.setMaxHeight(dp(460));
+        poster.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        final int r = dp(13);
+        poster.setOutlineProvider(new ViewOutlineProvider() {
+            @Override public void getOutline(View v, Outline out) {
+                out.setRoundRect(0, 0, v.getWidth(), v.getHeight(), r);
+            }
+        });
+        poster.setClipToOutline(true);
+        posterBox.addView(poster, new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT));
+        return posterBox;
+    }
+
+    private LinearLayout buildDetailsCard(String title) {
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setPadding(dp(28), dp(24), dp(28), dp(24));
+        card.setElevation(dp(12));
+        GradientDrawable glass = new GradientDrawable();
+        glass.setColor(0xDE161A22);
+        glass.setCornerRadius(dp(16));
+        glass.setStroke(dp(1), 0x29FFFFFF);
+        card.setBackground(glass);
+        if (T.isArabic()) {
+            card.setGravity(Gravity.END);
+            card.setLayoutDirection(LinearLayout.LAYOUT_DIRECTION_RTL);
+        }
+        LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(0,
+                LinearLayout.LayoutParams.MATCH_PARENT, 1f);
+        card.setLayoutParams(clp);
+
+        TextView name = new TextView(this);
+        name.setId(android.R.id.text1);
+        name.setText(title == null ? "" : title);
+        if (T.isArabic()) name.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
+        name.setTextSize(TypedValue.COMPLEX_UNIT_SP, 28);
+        name.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        name.setTextColor(0xFFFFFFFF);
+        name.setMaxLines(2);
+        name.setEllipsize(TextUtils.TruncateAt.END);
+        card.addView(name);
+
+        meta = new TextView(this);
+        meta.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
+        meta.setTextColor(0xFFB8C0CC);
+        meta.setPadding(0, dp(8), 0, dp(14));
+        card.addView(meta);
+
+        card.addView(dividerLine(0x1FFFFFFF, 0, 0));
+
+        overview = new TextView(this);
+        overview.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
+        overview.setTextColor(0xFFD4DBE5);
+        overview.setGravity(T.isArabic() ? Gravity.END : Gravity.START);
+        overview.setLineSpacing(dp(5), 1f);
+
+        description = new ScrollView(this);
+        description.setFocusable(true);
+        description.setClickable(true);
+        description.setClipChildren(true);
+        description.setClipToPadding(true);
+        description.setVerticalScrollBarEnabled(true);
+        description.setScrollbarFadingEnabled(false);
+        description.setPadding(dp(14), dp(10), dp(14), dp(10));
+        description.setBackground(descriptionFace(false));
+        description.setOnFocusChangeListener(new View.OnFocusChangeListener() {
+            @Override public void onFocusChange(View v, boolean focused) {
+                v.setBackground(descriptionFace(focused));
+            }
+        });
+        description.setOnKeyListener(new View.OnKeyListener() {
+            @Override public boolean onKey(View v, int code, KeyEvent e) {
+                if (e.getAction() != KeyEvent.ACTION_DOWN) return false;
+                int step = dp(140);
+                if (code == KeyEvent.KEYCODE_DPAD_DOWN) {
+                    if (description.canScrollVertically(1)) {
+                        description.smoothScrollBy(0, step);
+                    } else {
+                        openButton.requestFocus();
+                    }
+                    return true;
+                }
+                if (code == KeyEvent.KEYCODE_DPAD_UP) {
+                    if (description.canScrollVertically(-1)) {
+                        description.smoothScrollBy(0, -step);
+                    }
+                    return true;
+                }
+                return false;
+            }
+        });
+        LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f);
+        dlp.topMargin = dp(12);
+        dlp.bottomMargin = dp(12);
+        description.setLayoutParams(dlp);
+        description.addView(overview, new ScrollView.LayoutParams(
+                ScrollView.LayoutParams.MATCH_PARENT, ScrollView.LayoutParams.WRAP_CONTENT));
+        card.addView(description);
+
+        addProgressBlock(card);
+
+        LinearLayout buttons = new LinearLayout(this);
+        buttons.setOrientation(LinearLayout.HORIZONTAL);
+        buttons.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
+        buttons.setPadding(0, dp(14), 0, 0);
+        buttons.setClipChildren(false);
+        buttons.setClipToPadding(false);
+
+        String openLabel = "▶  " + (appName == null
+                ? T.of("Перейти в приложение") : T.of("Перейти в ") + appName);
+        openButton = makeButton(openLabel, new Runnable() {
+            @Override public void run() { openService(); }
+        });
+        buttons.addView(openButton);
+
+        View backButton = makeButton(T.of("Назад"), new Runnable() {
+            @Override public void run() { finish(); }
+        });
+        LinearLayout.LayoutParams blp = (LinearLayout.LayoutParams) backButton.getLayoutParams();
+        blp.setMarginStart(dp(12));
+        backButton.setLayoutParams(blp);
+        buttons.addView(backButton);
+
+        card.addView(buttons);
+        return card;
+    }
+
+    private void addProgressBlock(LinearLayout card) {
+        if (duration <= 0 || position <= 0) return;
+        card.addView(dividerLine(0x1AFFFFFF, 0, dp(10)));
+
+        long leftMin = Math.max(1, (duration - position) / 60_000L);
+        TextView status = new TextView(this);
+        status.setText(T.of("Продолжить просмотр · осталось ") + leftMin + T.of(" мин"));
+        status.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f);
+        status.setTextColor(0xFFC4CCD6);
+        status.setSingleLine(true);
+        status.setEllipsize(TextUtils.TruncateAt.END);
+        status.setPadding(0, 0, 0, dp(8));
+        card.addView(status);
+
+        final FrameLayout track = new FrameLayout(this);
+        GradientDrawable trackBg = new GradientDrawable();
+        trackBg.setColor(0x33FFFFFF);
+        trackBg.setCornerRadius(dp(2));
+        track.setBackground(trackBg);
+        LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(4));
+        track.setLayoutParams(tlp);
+
+        final View bar = new View(this);
+        GradientDrawable fillBg = new GradientDrawable();
+        fillBg.setColor(Ui.accent(prefs));
+        fillBg.setCornerRadius(dp(2));
+        bar.setBackground(fillBg);
+        track.addView(bar, new FrameLayout.LayoutParams(0, FrameLayout.LayoutParams.MATCH_PARENT));
+        card.addView(track);
+
+        final int percent = Math.max(0, Math.min(100, Math.round(100f * position / duration)));
+        track.post(new Runnable() {
+            @Override public void run() {
+                int width = track.getWidth();
+                if (width <= 0) return;
+                FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) bar.getLayoutParams();
+                lp.width = Math.max(percent == 0 ? 0 : 1, width * percent / 100);
+                bar.setLayoutParams(lp);
+            }
+        });
+    }
+
+    private GradientDrawable descriptionFace(boolean focused) {
+        GradientDrawable bg = new GradientDrawable();
+        bg.setCornerRadius(dp(10));
+        bg.setColor(focused ? 0x551E2936 : 0x3310141C);
+        bg.setStroke(dp(focused ? 2 : 1), focused ? Ui.accent(prefs) : 0x1AFFFFFF);
+        return bg;
+    }
+
+    private View dividerLine(int color, int topMargin, int bottomMargin) {
+        View line = new View(this);
+        line.setBackgroundColor(color);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(1));
+        lp.topMargin = topMargin;
+        lp.bottomMargin = bottomMargin;
+        line.setLayoutParams(lp);
+        return line;
+    }
+
+    private void loadMetadata(final String title, final View titleView) {
+        final TextView name = (TextView) titleView;
         Tmdb.find(this, title, getIntent().getBooleanExtra("series", false), new Tmdb.Callback() {
             @Override public void onResult(JSONObject item) {
                 if (item == null) {
-                    // No TMDB match: the service's own still, blurred, still beats a black page.
-                    ImageLoader.loadBackdrop(DetailActivity.this, providerPoster, backdrop);
+                    if (prefs.showBackdrop()) ImageLoader.loadBackdrop(DetailActivity.this, providerPoster, backdrop);
                     meta.setText(metaLine(null, null, 0, null));
-                    overview.setText(T.of("Описание не найдено."));
+                    setOverview(T.of("Описание не найдено."));
                     loadYoutubeOverview();
                     return;
                 }
-                // The provider's name may be in another language than the poster and the description.
                 String localized = Tmdb.localizedTitle(item);
                 if (localized != null) name.setText(localized);
                 if (T.isArabic() && localized != null && !Tmdb.hasArabic(localized)) {
                     Tmdb.findIn(DetailActivity.this, title, getIntent().getBooleanExtra("series", false),
                             "en-US", new android.os.Handler(getMainLooper()), new Tmdb.Callback() {
-                                @Override public void onResult(org.json.JSONObject en) {
+                                @Override public void onResult(JSONObject en) {
                                     String english = Tmdb.localizedTitle(en);
                                     if (english != null) name.setText(english);
                                 }
@@ -218,15 +356,15 @@ public class DetailActivity extends Activity {
                 }
                 String url = Tmdb.posterUrl(item);
                 if (url != null) ImageLoader.loadFill(DetailActivity.this, url, poster);
-                String bg = Tmdb.backdropUrl(item);
-                if (bg != null) ImageLoader.loadBackdrop(DetailActivity.this, bg, backdrop);
+                if (prefs.showBackdrop()) {
+                    String bg = Tmdb.backdropUrl(item);
+                    ImageLoader.loadBackdrop(DetailActivity.this, bg != null ? bg : providerPoster, backdrop);
+                }
                 final String year = Tmdb.year(item);
                 final String kind = Youtube.isYoutube(appPackage) ? null : Tmdb.kind(item);
-                final double tmdb = new Prefs(DetailActivity.this).showTmdb() ? Tmdb.rating(item) : 0;
+                final double tmdb = prefs.showTmdb() ? Tmdb.rating(item) : 0;
                 meta.setText(metaLine(year, kind, tmdb, null));
                 if (!Youtube.isYoutube(appPackage)) {
-                    // Series carry original_name, films original_title; the localised title rarely
-                    // matches what OMDb knows.
                     String omdbTitle = Tmdb.text(item, "original_title");
                     if (omdbTitle == null) omdbTitle = Tmdb.text(item, "original_name");
                     if (omdbTitle == null) omdbTitle = Tmdb.text(item, "title");
@@ -239,9 +377,19 @@ public class DetailActivity extends Activity {
                             });
                 }
                 String text = Tmdb.text(item, "overview");
-                overview.setText(text == null ? T.of("Описание не найдено.") : text);
+                setOverview(text == null || text.trim().isEmpty() ? T.of("Описание не найдено.") : text);
                 loadYoutubeOverview();
             }
+        });
+    }
+
+    private void setOverview(String text) {
+        String clean = text == null ? "" : text.trim();
+        hasOverview = !clean.isEmpty();
+        overview.setText(clean);
+        description.setFocusable(hasOverview);
+        description.post(new Runnable() {
+            @Override public void run() { description.scrollTo(0, 0); }
         });
     }
 
@@ -250,69 +398,67 @@ public class DetailActivity extends Activity {
         if (!Youtube.isYoutube(appPackage)) return;
         Youtube.overview(this, intentUri, new Youtube.Callback() {
             @Override public void onResult(String text) {
-                if (text != null && !isFinishing()) overview.setText(text);
+                if (text != null && !text.trim().isEmpty() && !isFinishing()) setOverview(text);
             }
         });
     }
 
-    /**
-     * Hands over to the service, but at the title's page: Plex resume links carry viewOffset and
-     * playbackOrigin, which start the video, so they are dropped; Kinopoisk's seasons link is reduced
-     * to the series (no episodeId) so it opens the series page instead of resuming an episode.
-     */
-    /**
-     * A TV button: unfocused is a quiet dark chip, focused turns white with dark text, so the focus is
-     * obvious from across the room.
-     */
-    private View makeButton(String label, final boolean primary) {
+    private View makeButton(String label, final Runnable action) {
         final TextView b = new TextView(this);
         b.setText(label);
-        b.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
+        b.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15.5f);
+        b.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         b.setGravity(Gravity.CENTER);
-        b.setPadding(dp(30), dp(15), dp(30), dp(15));
+        b.setPadding(dp(24), dp(12), dp(24), dp(12));
         b.setFocusable(true);
         b.setClickable(true);
         b.setTextColor(0xFFE6E1E6);
         b.setBackground(buttonFace(false));
+        b.setLayoutParams(new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT));
         b.setOnFocusChangeListener(new View.OnFocusChangeListener() {
             @Override public void onFocusChange(View v, boolean focused) {
-                // No scale and no shadow on TV buttons: both get clipped by the row and the frame
-                // then reads as broken. The tinted fill with an accent outline is enough.
                 b.setBackground(buttonFace(focused));
-                b.setTextColor(0xFFE6E1E6);
+                b.setTextColor(focused ? 0xFFFFFFFF : 0xFFCBD5E1);
+            }
+        });
+        b.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { action.run(); }
+        });
+        b.setOnKeyListener(new View.OnKeyListener() {
+            @Override public boolean onKey(View v, int code, KeyEvent e) {
+                if (e.getAction() == KeyEvent.ACTION_DOWN
+                        && code == KeyEvent.KEYCODE_DPAD_UP && hasOverview) {
+                    description.requestFocus();
+                    return true;
+                }
+                return false;
             }
         });
         return b;
     }
 
-    /** Material dark roles: focus is an accent-tinted surface with an outline, text stays light. */
     private GradientDrawable buttonFace(boolean focused) {
         GradientDrawable d = new GradientDrawable();
         d.setCornerRadius(dp(12));
         if (focused) {
-            d.setColor(Ui.focusSurface(new Prefs(this)));
-            d.setStroke(dp(2), Ui.accent(new Prefs(this)));
+            d.setColor(0xCC223344);
+            d.setStroke(dp(2), Ui.accent(prefs));
         } else {
-            d.setColor(0xFF232227);
-            d.setStroke(dp(2), 0xFF33323A);
+            d.setColor(0x99232934);
+            d.setStroke(dp(1), 0x33FFFFFF);
         }
         return d;
     }
 
-    /** "2010 • сериал • 8.5 TMDB • 9 сезон, 1 серия • Plex" — the parts that are known. */
-    /**
-     * The line under the title: year, kind, the app's own icon, the episode, then every rating in
-     * order. The icon stands where the service name used to be — it is recognised faster than a word.
-     */
     private CharSequence metaLine(String year, String kind, double rating, String ratings) {
         return RatingLine.make(this, year, kind, season, episode, appName, rating, ratings);
     }
 
-    /** True for services whose link leads to the title's page; the rest only get their app opened. */
     private boolean pageSupported() {
         if (intentUri == null) return false;
-        if (intentUri.contains("/library/metadata/")) return false;   // Plex
-        return intentUri.contains("kpatv");                            // Kinopoisk
+        if (intentUri.contains("/library/metadata/")) return false;
+        return intentUri.contains("kpatv");
     }
 
     private void openService() {
@@ -322,8 +468,6 @@ public class DetailActivity extends Activity {
         }
         Intent intent;
         try {
-            // Always the exact media: the service's own deep link, only stripped of the playback
-            // parameters where the service has a page for it.
             intent = pageSupported() ? pageIntent(intentUri)
                     : Intent.parseUri(intentUri, Intent.URI_INTENT_SCHEME);
         } catch (Exception e) {

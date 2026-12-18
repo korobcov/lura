@@ -1345,6 +1345,8 @@ public class MainActivity extends Activity {
         detail.putExtra("episode", item.episode);
         detail.putExtra("episodeTitle", item.episodeTitle);
         detail.putExtra("pkg", item.pkg);
+        detail.putExtra("position", item.position);
+        detail.putExtra("duration", item.duration);
         if (prefs.clickOpensService()) detail.putExtra("openNow", true);
         // Coming back from a title page changes nothing on the shelves: rebuilding them made every
         // poster blink while it was fetched again.

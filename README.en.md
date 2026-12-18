@@ -36,9 +36,9 @@ Built for TVs and boxes whose stock launcher is cluttered with banners or hides 
 
 ## Title page & deep links
 
-Pressing `OK` on a card (unless "Open service directly" is enabled) opens a full title page with poster, ratings, overview, and **Open in Kinopoisk / Plex** (preserving Kinopoisk `kpatv://…?filmId=…` series-page links and Plex resume deep links).
+Pressing `OK` on a card (unless "Open service directly" is enabled) opens a full-screen title page in the launcher's frosted-glass aesthetic over the TMDB backdrop: a rounded poster on the left, year and ratings, D-pad scrollable overview, watch-progress bar, and **▶ Open in …** / **Back** buttons (preserving Kinopoisk `kpatv://…?filmId=…` series-page links and Plex resume deep links).
 
-![Title page](docs/screenshots/title-page-en.png)
+![Title page](docs/screenshots/title-page.png)
 
 - **Works without direct TMDB access**: automatically falls back through mirrors (`apitmdb.cub.red`, `imagetmdb.com`, etc.), or uses custom API/image proxies from Settings.
 - **Full localisation**: Russian, English, and Arabic (RTL) for both UI and TMDB metadata.
@@ -61,7 +61,7 @@ Behind **`◆ tvhistory`** in the top-right corner. A frosted-glass drawer slide
 
 ## Updates
 
-The app checks GitHub releases itself and offers in-app updates with release notes from [CHANGELOG.md](CHANGELOG.md).
+The app checks GitHub releases itself and offers a frosted-glass update dialog with release notes from [CHANGELOG.md](CHANGELOG.md) (scrollable with the remote D-pad) and an **Install** button.
 
 ![Update offered](docs/screenshots/update-offer.png)
 
