@@ -53,4 +53,8 @@ final class PosterStore {
     boolean known(String key) {
         return sp.contains(key);
     }
+
+    void clear() {
+        sp.edit().clear().apply();
+    }
 }

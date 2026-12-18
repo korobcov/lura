@@ -30,7 +30,7 @@ import java.util.Map;
 
 /**
  * Launcher settings in a unified frosted-glass drawer on the right.
- * Top level lists the 6 launcher sections with short summaries; each drills into uniform rows,
+ * Top level lists the 4 launcher sections with short summaries; each drills into uniform rows,
  * and Back steps up one level at a time.
  */
 public class SettingsActivity extends Activity {
@@ -72,9 +72,7 @@ public class SettingsActivity extends Activity {
         return new String[]{
                 T.of("Главный экран"),
                 T.of("Приложения и полки"),
-                T.of("Пульт"),
                 T.of("Метаданные и сеть"),
-                T.of("Скрытое"),
                 T.of("Система")
         };
     }
@@ -83,9 +81,7 @@ public class SettingsActivity extends Activity {
         return new String[]{
                 T.of("Фон, шапка, тема, постеры"),
                 T.of("Порядок приложений, история, избранное"),
-                T.of("Нажатие ОК и быстрые действия"),
                 T.of("TMDB, рейтинги, прокси, кеш"),
-                T.of("Убранные фильмы и сериалы"),
                 T.of("Главный экран ТВ, обновления, о приложении")
         };
     }
@@ -333,7 +329,7 @@ public class SettingsActivity extends Activity {
                         new Runnable() {
                             @Override public void run() {
                                 askKey(T.of("Город для погоды"), T.of("Пусто — определяется по сети"),
-                                        prefs.geoCity(), new KeySaver() {
+                                        prefs.geoCity(), T.of("Москва"), new KeySaver() {
                                             @Override public void save(final String city) {
                                                 final SettingsActivity host = SettingsActivity.this;
                                                 new Thread(new Runnable() {
@@ -433,17 +429,6 @@ public class SettingsActivity extends Activity {
                 break;
 
             case 2:
-                choice(T.of("ОК на карточке"),
-                        new String[]{T.of("Страница фильма"), T.of("Сразу в сервис")},
-                        prefs.clickOpensService() ? 1 : 0, new Picker() {
-                            @Override public void pick(int i) { prefs.clickOpensService(i == 1); }
-                        });
-                switchRow(T.of("Долгое ОК: меню «Скрыть»"), prefs.longPressHide(), new Setter() {
-                    @Override public void set(boolean v) { prefs.longPressHide(v); }
-                });
-                break;
-
-            case 3:
                 group(T.of("TMDB и прокси"));
                 choice(T.of("Язык данных TMDB"),
                         new String[]{T.of("Как в системе"), LANG_RU, LANG_EN, LANG_AR},
@@ -469,6 +454,7 @@ public class SettingsActivity extends Activity {
                     @Override public void run() {
                         askKey("Ключ TMDB API", "Пусто — используется встроенный из сборки",
                                 prefs.hasOwnKey() ? prefs.sp.getString("tmdb_key", "") : "",
+                                "0123456789abcdef0123456789abcdef",
                                 new KeySaver() {
                                     @Override public void save(String key) { prefs.tmdbKey(key); }
                                 }, "Ключ TMDB");
@@ -478,7 +464,8 @@ public class SettingsActivity extends Activity {
                         new Runnable() {
                             @Override public void run() {
                                 askKey("Ключ OMDb API", "Пусто — рейтинги IMDb и Rotten Tomatoes не показываются",
-                                        prefs.omdbKey(), new KeySaver() {
+                                        prefs.omdbKey(), "0123456789abcdef0123456789abcdef",
+                                        new KeySaver() {
                                             @Override public void save(String key) { prefs.omdbKey(key); }
                                         }, "Ключ OMDb");
                             }
@@ -521,23 +508,25 @@ public class SettingsActivity extends Activity {
                                 prefs.metaTtlDays(i == 0 ? 7 : i == 1 ? 14 : i == 2 ? 30 : 0);
                             }
                         });
-                row(T.of("Кеш картинок"), T.cacheSize(usedCacheMb(), prefs.imageCacheMb()),
+                row(T.of("Кеш картинок"),
+                        T.cacheSizeBytes(DiskCache.imagesBytes(this), prefs.imageCacheMb()),
                         new Runnable() {
                             @Override public void run() { askClearCache(); }
                         });
-                break;
-
-            case 4:
-                final HideStore hiddenStore = new HideStore(this);
-                if (hiddenStore.countAll() == 0) {
-                    hint(T.of("Ничего не скрыто: всё, что нашли сервисы, показывается на полках"));
-                } else {
-                    hiddenGroup(hiddenStore, true, T.of("Скрытое из истории"),
-                            T.of("Вернуть всё из истории"));
-                    hiddenGroup(hiddenStore, false, T.of("Скрытое из избранного"),
-                            T.of("Вернуть всё из избранного"));
-                    hint(T.of("Скрытые позиции остаются в сервисе, но не показываются на полках"));
-                }
+                choice(T.of("Лимит кеша картинок"),
+                        new String[]{"128 " + T.of("МБ"), "256 " + T.of("МБ"),
+                                "512 " + T.of("МБ"), "1024 " + T.of("МБ")},
+                        cacheLimitIndex(), new Picker() {
+                            @Override public void pick(int i) {
+                                int[] limits = {128, 256, 512, 1024};
+                                prefs.imageCacheMb(limits[Math.max(0, Math.min(i, limits.length - 1))]);
+                            }
+                        });
+                row(T.of("Кеш описаний"),
+                        T.metaCacheSize(DiskCache.metaBytes(this), DiskCache.metaCount(this)),
+                        new Runnable() {
+                            @Override public void run() { askClearMetaCache(); }
+                        });
                 break;
 
             default:
@@ -591,27 +580,6 @@ public class SettingsActivity extends Activity {
     }
 
     // — sub-screens —
-
-    private void hiddenGroup(final HideStore store, final boolean fromContinue,
-                             String title, String restoreAll) {
-        int count = store.count(fromContinue);
-        if (count == 0) return;
-        group(title);
-        row(restoreAll, String.valueOf(count), new Runnable() {
-            @Override public void run() {
-                store.clear(fromContinue);
-                rebuild();
-            }
-        });
-        for (final String key : store.hiddenKeys(fromContinue)) {
-            row(store.label(key, fromContinue), T.of("вернуть"), new Runnable() {
-                @Override public void run() {
-                    store.unhide(key, fromContinue);
-                    rebuild();
-                }
-            });
-        }
-    }
 
     private void buildAppsRows() {
         final List<AppList.App> apps = AppList.launchers(this, true, prefs.appOrder(), prefs.appHidden());
@@ -1081,8 +1049,8 @@ public class SettingsActivity extends Activity {
         input.requestFocus();
     }
 
-    private void askKey(final String heading, String hintText, String current, final KeySaver saver,
-                        final String focusLabel) {
+    private void askKey(final String heading, String hintText, String current, String placeholder,
+                        final KeySaver saver, final String focusLabel) {
         final Dialog d = new Dialog(this);
         LinearLayout box = dialogBox();
 
@@ -1104,7 +1072,7 @@ public class SettingsActivity extends Activity {
         input.setInputType(InputType.TYPE_CLASS_TEXT);
         input.setText(current == null ? "" : current);
         input.setSelection(input.getText().length());
-        input.setHint("0123456789abcdef0123456789abcdef");
+        input.setHint(placeholder == null ? "" : placeholder);
         input.setTextColor(0xFFE8E8EA);
         input.setHintTextColor(0xFF6E7685);
         styleInput(input);
@@ -1161,17 +1129,42 @@ public class SettingsActivity extends Activity {
     }
 
     private void askClearCache() {
+        askConfirm(T.of("Очистить кеш картинок?"),
+                T.of("Постеры загрузятся заново при следующем запуске"),
+                T.of("Кеш картинок"),
+                new Runnable() {
+                    @Override public void run() {
+                        DiskCache.clearImages(SettingsActivity.this);
+                        ImageLoader.clearMemory();
+                    }
+                });
+    }
+
+    private void askClearMetaCache() {
+        askConfirm(T.of("Очистить кеш описаний?"),
+                T.of("Описания и метаданные TMDB загрузятся заново"),
+                T.of("Кеш описаний"),
+                new Runnable() {
+                    @Override public void run() {
+                        DiskCache.clearMeta(SettingsActivity.this);
+                        new PosterStore(SettingsActivity.this).clear();
+                    }
+                });
+    }
+
+    private void askConfirm(String titleText, String subtitleText, final String focusLabel,
+                            final Runnable onConfirm) {
         final Dialog d = new Dialog(this);
         LinearLayout box = dialogBox();
 
         TextView t = new TextView(this);
-        t.setText(T.of("Очистить кеш картинок?"));
+        t.setText(titleText);
         t.setTextSize(TypedValue.COMPLEX_UNIT_SP, 19);
         t.setTextColor(0xFFF2F2F5);
         box.addView(t);
 
         TextView sub = new TextView(this);
-        sub.setText(T.of("Постеры загрузятся заново при следующем запуске"));
+        sub.setText(subtitleText);
         sub.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
         sub.setTextColor(0xFF9C9CA6);
         sub.setPadding(0, dp(8), 0, dp(16));
@@ -1183,9 +1176,9 @@ public class SettingsActivity extends Activity {
         View ok = dialogButton(T.of("Очистить"));
         ok.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
-                clearImageCache();
+                onConfirm.run();
                 d.dismiss();
-                focusRow = T.of("Кеш картинок");
+                focusRow = focusLabel;
                 rebuild();
             }
         });
@@ -1245,14 +1238,9 @@ public class SettingsActivity extends Activity {
 
     // — helpers —
 
-    private void clearImageCache() {
-        File dir = new File(getCacheDir(), "img");
-        File[] files = dir.listFiles();
-        if (files != null) for (File f : files) {
-            //noinspection ResultOfMethodCallIgnored
-            f.delete();
-        }
-        ImageLoader.clearMemory();
+    private int cacheLimitIndex() {
+        int mb = prefs.imageCacheMb();
+        return mb <= 128 ? 0 : mb <= 256 ? 1 : mb <= 512 ? 2 : 3;
     }
 
     private int countRows(String uri) {
@@ -1274,14 +1262,6 @@ public class SettingsActivity extends Activity {
         } catch (Exception e) {
             return "?";
         }
-    }
-
-    private long usedCacheMb() {
-        File dir = new File(getCacheDir(), "img");
-        File[] files = dir.listFiles();
-        long total = 0;
-        if (files != null) for (File f : files) total += f.length();
-        return total / (1024 * 1024);
     }
 
     private int dimIndex() {

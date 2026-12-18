@@ -249,6 +249,12 @@ final class T {
         EN.put("TMDB и прокси", "TMDB & proxy");
         EN.put("Рейтинги", "Ratings");
         EN.put("Кеш", "Cache");
+        EN.put("Лимит кеша картинок", "Image cache limit");
+        EN.put("Кеш описаний", "Descriptions cache");
+        EN.put("Очистить кеш описаний?", "Clear descriptions cache?");
+        EN.put("Описания и метаданные TMDB загрузятся заново", "TMDB descriptions and metadata will be fetched again");
+        EN.put("пусто", "empty");
+        EN.put("Москва", "Moscow");
         EN.put("GitHub", "GitHub");
     }
 
@@ -483,6 +489,11 @@ final class T {
         AR.put("TMDB и прокси", "TMDB والبروكسي");
         AR.put("Рейтинги", "التقييمات");
         AR.put("Кеш", "الذاكرة المؤقتة");
+        AR.put("Лимит кеша картинок", "حد ذاكرة الصور");
+        AR.put("Кеш описаний", "ذاكرة الأوصاف");
+        AR.put("Очистить кеш описаний?", "مسح ذاكرة الأوصاف؟");
+        AR.put("Описания и метаданные TMDB загрузятся заново", "سيتم تحميل الأوصاف وبيانات TMDB من جديد");
+        AR.put("пусто", "فارغة");
         AR.put("GitHub", "GitHub");
     }
 
@@ -565,5 +576,34 @@ final class T {
         if (isRussian()) return mb + " МБ из " + limitMb + " МБ";
         if (isArabic()) return mb + " ميجابايت من " + limitMb + " ميجابايت";
         return mb + " MB of " + limitMb + " MB";
+    }
+
+    static String cacheSizeBytes(long bytes, int limitMb) {
+        if (bytes <= 0) return cacheSize(0, limitMb);
+        double mb = bytes / (1024.0 * 1024.0);
+        if (mb < 10.0) {
+            String val = String.format(java.util.Locale.US, "%.1f", Math.max(0.1, mb));
+            if (isRussian()) return val + " МБ из " + limitMb + " МБ";
+            if (isArabic()) return val + " ميجابايت من " + limitMb + " ميجابايت";
+            return val + " MB of " + limitMb + " MB";
+        }
+        return cacheSize(Math.round(mb), limitMb);
+    }
+
+    static String metaCacheSize(long bytes, int files) {
+        if (files <= 0 || bytes <= 0) return of("пусто");
+        if (bytes < 1024L * 1024L) {
+            long kb = Math.max(1, Math.round(bytes / 1024.0));
+            if (isRussian()) return files + " · " + kb + " КБ";
+            if (isArabic()) return files + " · " + kb + " كيلوبايت";
+            return files + " · " + kb + " KB";
+        }
+        double mb = bytes / (1024.0 * 1024.0);
+        String val = mb < 10.0
+                ? String.format(java.util.Locale.US, "%.1f", mb)
+                : String.valueOf(Math.round(mb));
+        if (isRussian()) return files + " · " + val + " МБ";
+        if (isArabic()) return files + " · " + val + " ميجابايت";
+        return files + " · " + val + " MB";
     }
 }

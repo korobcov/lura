@@ -25,11 +25,56 @@ final class DiskCache {
     private DiskCache() {}
 
     private static File dir(Context ctx, String name) {
+        return dir(ctx, name, true);
+    }
+
+    private static File dir(Context ctx, String name, boolean create) {
         // Kept in the app's files, not its cache: everything is cached here on purpose, and a cache
         // wipe by the system would send every poster to the network again on the next launch.
         File d = new File(new File(ctx.getFilesDir(), "cache"), name);
-        if (!d.exists() && !d.mkdirs()) return null;
+        if (create && !d.exists() && !d.mkdirs()) return null;
         return d;
+    }
+
+    static long imagesBytes(Context ctx) {
+        return dirBytes(dir(ctx, "img", false));
+    }
+
+    static long metaBytes(Context ctx) {
+        return dirBytes(dir(ctx, "meta", false));
+    }
+
+    static int metaCount(Context ctx) {
+        File d = dir(ctx, "meta", false);
+        File[] files = d.listFiles();
+        return files == null ? 0 : files.length;
+    }
+
+    static void clearImages(Context ctx) {
+        deleteChildren(dir(ctx, "img", false));
+        deleteChildren(new File(ctx.getCacheDir(), "img"));
+    }
+
+    static void clearMeta(Context ctx) {
+        deleteChildren(dir(ctx, "meta", false));
+    }
+
+    private static long dirBytes(File d) {
+        if (d == null || !d.exists()) return 0;
+        File[] files = d.listFiles();
+        long total = 0;
+        if (files != null) for (File f : files) total += f.length();
+        return total;
+    }
+
+    private static void deleteChildren(File d) {
+        if (d == null || !d.exists()) return;
+        File[] files = d.listFiles();
+        if (files == null) return;
+        for (File f : files) {
+            //noinspection ResultOfMethodCallIgnored
+            f.delete();
+        }
     }
 
     private static String name(String key) {
