@@ -29,6 +29,7 @@ final class Card extends LinearLayout {
     private final ImageView poster;
     private final String pkg;
     private TextView titleView;
+    private int titleToken;
     private final int widthPx;
     private View ring;
 
@@ -147,7 +148,6 @@ final class Card extends LinearLayout {
 
         final TextView title = new TextView(ctx);
         titleView = title;
-        title.setText(shortTitle(item.title));
         title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
         title.setTextColor(0xFFE6E1E6);
         title.setLineSpacing(dp(1), 1f);
@@ -155,6 +155,7 @@ final class Card extends LinearLayout {
         title.setMaxLines(2);
         title.setEllipsize(TextUtils.TruncateAt.END);
         title.setPadding(0, dp(7), 0, 0);
+        setCardTitle(item.title);
 
         artSlot.addView(art);
         addView(artSlot);
@@ -257,7 +258,36 @@ final class Card extends LinearLayout {
 
     /** TMDB knows the title in the chosen language; the provider's own may be in another one. */
     void setTitle(String name) {
-        if (name != null && !name.isEmpty() && titleView != null) titleView.setText(name);
+        if (name != null && !name.isEmpty() && titleView != null) setCardTitle(name);
+    }
+
+    /** Trims a card title strictly at a word boundary once TextView lays out its two lines. */
+    private void setCardTitle(String raw) {
+        if (titleView == null) return;
+        final String clean = raw == null ? "" : raw.replaceAll("\\s+", " ").trim();
+        final int mine = ++titleToken;
+        titleView.setText(clean);
+        titleView.post(new Runnable() {
+            @Override public void run() {
+                if (mine != titleToken || titleView == null) return;
+                android.text.Layout layout = titleView.getLayout();
+                if (layout == null || layout.getLineCount() == 0) return;
+                int maxLines = 2;
+                int lines = layout.getLineCount();
+                int last = Math.min(maxLines, lines) - 1;
+                if (lines <= maxLines && layout.getEllipsisCount(last) == 0) return;
+                int cut = layout.getEllipsisCount(last) > 0
+                        ? layout.getLineStart(last) + layout.getEllipsisStart(last)
+                        : layout.getLineVisibleEnd(last);
+                cut = Math.max(0, Math.min(cut, clean.length()));
+                if (cut < clean.length()) {
+                    int sp = clean.lastIndexOf(' ', Math.max(0, cut - 1));
+                    if (sp > 0) cut = sp;
+                }
+                String trimmed = clean.substring(0, cut).replaceAll("[,;:\\-—–(\\[\\s]+$", "");
+                if (!trimmed.isEmpty()) titleView.setText(trimmed + "…");
+            }
+        });
     }
 
     void setPoster(String uri) {

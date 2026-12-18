@@ -77,6 +77,7 @@ public class MainActivity extends Activity {
     private boolean building;
     /** The tile picked up for reordering: arrows move it, OK puts it down. */
     private String movePkg;
+    private boolean swallowNextOkUp;
     /** A focus given by the code is not the viewer choosing an app. */
     private boolean suppressAppSelect;
     /** Quick passes over the tiles must not rebuild the shelves on every step. */
@@ -358,18 +359,26 @@ public class MainActivity extends Activity {
     }
 
     @Override public boolean dispatchKeyEvent(android.view.KeyEvent event) {
-        if (movePkg != null && event.getAction() == android.view.KeyEvent.ACTION_DOWN) {
+        if (swallowNextOkUp
+                && (event.getKeyCode() == android.view.KeyEvent.KEYCODE_DPAD_CENTER
+                        || event.getKeyCode() == android.view.KeyEvent.KEYCODE_ENTER)) {
+            if (event.getAction() == android.view.KeyEvent.ACTION_UP) swallowNextOkUp = false;
+            return true;
+        }
+        if (movePkg != null) {
             int code = event.getKeyCode();
-            if (code == android.view.KeyEvent.KEYCODE_DPAD_LEFT) {
-                moveApp(movePkg, -1);
-                return true;
-            }
-            if (code == android.view.KeyEvent.KEYCODE_DPAD_RIGHT) {
-                moveApp(movePkg, 1);
-                return true;
-            }
-            if (code == android.view.KeyEvent.KEYCODE_DPAD_CENTER || code == android.view.KeyEvent.KEYCODE_ENTER) {
-                endMove();
+            if (code == android.view.KeyEvent.KEYCODE_DPAD_LEFT
+                    || code == android.view.KeyEvent.KEYCODE_DPAD_RIGHT
+                    || code == android.view.KeyEvent.KEYCODE_DPAD_CENTER
+                    || code == android.view.KeyEvent.KEYCODE_ENTER) {
+                if (event.getAction() == android.view.KeyEvent.ACTION_DOWN) {
+                    if (code == android.view.KeyEvent.KEYCODE_DPAD_LEFT) moveApp(movePkg, -1);
+                    else if (code == android.view.KeyEvent.KEYCODE_DPAD_RIGHT) moveApp(movePkg, 1);
+                    else {
+                        endMove();
+                        swallowNextOkUp = true;
+                    }
+                }
                 return true;
             }
         }
@@ -1659,33 +1668,37 @@ public class MainActivity extends Activity {
             @Override public void onClick(View v) { action.run(); }
         });
         if (pkg != null) {
+            final long[] downAt = {0};
             box.setOnLongClickListener(new View.OnLongClickListener() {
                 @Override public boolean onLongClick(View v) {
+                    if (movePkg != null) return true;
+                    downAt[0] = 0;
                     showAppMenu(pkg, label, v);
                     return true;
                 }
             });
             // A held OK: remotes report the hold through timing, not always through the flag.
             box.setOnKeyListener(new View.OnKeyListener() {
-                private long downAt;
-
                 @Override public boolean onKey(View v, int keyCode, android.view.KeyEvent event) {
+                    if (movePkg != null) return false;
                     if (keyCode != android.view.KeyEvent.KEYCODE_DPAD_CENTER
                             && keyCode != android.view.KeyEvent.KEYCODE_ENTER) return false;
                     if (event.getAction() == android.view.KeyEvent.ACTION_DOWN) {
-                        if (event.getRepeatCount() == 0) downAt = android.os.SystemClock.elapsedRealtime();
+                        if (event.getRepeatCount() == 0) downAt[0] = android.os.SystemClock.elapsedRealtime();
                         if ((event.getFlags() & android.view.KeyEvent.FLAG_LONG_PRESS) != 0) {
-                            downAt = 0;
+                            downAt[0] = 0;
                             showAppMenu(pkg, label, v);
                             return true;
                         }
                         return false;
                     }
-                    if (event.getAction() == android.view.KeyEvent.ACTION_UP && downAt != 0
-                            && android.os.SystemClock.elapsedRealtime() - downAt > 600) {
-                        downAt = 0;
-                        showAppMenu(pkg, label, v);
-                        return true;
+                    if (event.getAction() == android.view.KeyEvent.ACTION_UP) {
+                        long started = downAt[0];
+                        downAt[0] = 0;
+                        if (started != 0 && android.os.SystemClock.elapsedRealtime() - started > 600) {
+                            showAppMenu(pkg, label, v);
+                            return true;
+                        }
                     }
                     return false;
                 }

@@ -281,7 +281,7 @@ final class Panel {
         currentHasProgress = hasProgress;
 
         if (wantPanel) {
-            title.setText(item.title);
+            setTitleText(item.title);
             String kind = Youtube.isYoutube(item.pkg) ? null : item.series ? T.of("сериал") : T.of("фильм");
             meta.setText(RatingLine.make(host, null, kind,
                     item.season, item.episode, item.app, 0, null));
@@ -323,7 +323,7 @@ final class Panel {
                 }
                 if (wantPanel) {
                     String name = Tmdb.localizedTitle(json);
-                    if (name != null && !name.isEmpty()) title.setText(name);
+                    if (name != null && !name.isEmpty()) setTitleText(name);
                     showMeta(item, json, null);
                     if (!Youtube.isYoutube(item.pkg)) {
                         String omdbTitle = Tmdb.text(json, "original_title");
@@ -343,6 +343,34 @@ final class Panel {
                     String bg = Tmdb.backdropUrl(json);
                     if (bg != null) paintBackdrop(bg);
                 }
+            }
+        });
+    }
+
+    private void setTitleText(String raw) {
+        final String clean = raw == null ? "" : raw.replaceAll("\\s+", " ").trim();
+        title.setMaxLines(2);
+        title.setText(clean);
+        final int mine = token;
+        title.post(new Runnable() {
+            @Override public void run() {
+                if (mine != token || host.isFinishing()) return;
+                android.text.Layout layout = title.getLayout();
+                if (layout == null || layout.getLineCount() == 0) return;
+                int maxLines = 2;
+                int lines = layout.getLineCount();
+                int last = Math.min(maxLines, lines) - 1;
+                if (lines <= maxLines && layout.getEllipsisCount(last) == 0) return;
+                int cut = layout.getEllipsisCount(last) > 0
+                        ? layout.getLineStart(last) + layout.getEllipsisStart(last)
+                        : layout.getLineVisibleEnd(last);
+                cut = Math.max(0, Math.min(cut, clean.length()));
+                if (cut < clean.length()) {
+                    int sp = clean.lastIndexOf(' ', Math.max(0, cut - 1));
+                    if (sp > 0) cut = sp;
+                }
+                String trimmed = clean.substring(0, cut).replaceAll("[,;:\\-—–(\\[\\s]+$", "");
+                if (!trimmed.isEmpty()) title.setText(trimmed + "…");
             }
         });
     }
