@@ -271,6 +271,12 @@ final class T {
         EN.put("Для точной погоды в РФ (X-Yandex-Weather-Key). Без ключа работает Yr.no / Open-Meteo",
                 "For accurate weather in Russia (X-Yandex-Weather-Key). Without a key uses Yr.no / Open-Meteo");
         EN.put("задан", "set");
+        EN.put("уже выбран", "already set");
+        EN.put("не выбран", "not set");
+        EN.put("сейчас: ", "current: ");
+        EN.put("Уже установлен главным экраном", "Already set as default home screen");
+        EN.put("Нажмите «Удалить настройки по умолчанию», затем кнопку «Домой»",
+                "Tap «Clear defaults», then press Home");
         EN.put("GitHub", "GitHub");
     }
 
@@ -526,6 +532,12 @@ final class T {
         AR.put("Для точной погоды в РФ (X-Yandex-Weather-Key). Без ключа работает Yr.no / Open-Meteo",
                 "لدقة الطقس في روسيا (X-Yandex-Weather-Key). بدون مفتاح يعمل Yr.no / Open-Meteo");
         AR.put("задан", "محدد");
+        AR.put("уже выбран", "مُعيَّن بالفعل");
+        AR.put("не выбран", "غير محدد");
+        AR.put("сейчас: ", "الحالي: ");
+        AR.put("Уже установлен главным экраном", "مُعيَّن بالفعل كشاشة رئيسية");
+        AR.put("Нажмите «Удалить настройки по умолчанию», затем кнопку «Домой»",
+                "اضغط «مسح الإعدادات الافتراضية» ثم زر الرئيسية");
         AR.put("GitHub", "GitHub");
     }
 

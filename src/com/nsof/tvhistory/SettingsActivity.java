@@ -3,12 +3,17 @@ package com.nsof.tvhistory;
 import android.app.Activity;
 import android.app.Dialog;
 import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.content.pm.ResolveInfo;
 import android.content.res.ColorStateList;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.LayerDrawable;
+import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
+import android.provider.Settings;
 import android.text.InputType;
 import android.util.TypedValue;
 import android.view.Gravity;
@@ -37,6 +42,7 @@ public class SettingsActivity extends Activity {
 
     private static final int PANEL_DP = 396;
     private static final int REQ_WALLPAPER = 41;
+    private static final int REQ_HOME_ROLE = 42;
 
     private static final String LANG_RU = "Русский";
     private static final String LANG_EN = "English";
@@ -67,6 +73,7 @@ public class SettingsActivity extends Activity {
     private LinearLayout appOrderBox;
 
     private final Map<String, View> rowViews = new HashMap<>();
+    private boolean refreshOnResume;
 
     private String[] sections() {
         return new String[]{
@@ -181,8 +188,22 @@ public class SettingsActivity extends Activity {
         }
     }
 
+    @Override protected void onResume() {
+        super.onResume();
+        if (refreshOnResume) {
+            refreshOnResume = false;
+            focusRow = T.of("Сделать главным экраном");
+            rebuild();
+        }
+    }
+
     @Override protected void onActivityResult(int request, int result, Intent data) {
         super.onActivityResult(request, result, data);
+        if (request == REQ_HOME_ROLE) {
+            focusRow = T.of("Сделать главным экраном");
+            rebuild();
+            return;
+        }
         if (request != REQ_WALLPAPER || result != RESULT_OK || data == null || data.getData() == null) return;
         try {
             boolean ok = Wallpaper.save(this, getContentResolver().openInputStream(data.getData()));
@@ -561,16 +582,8 @@ public class SettingsActivity extends Activity {
                 break;
 
             default:
-                row(T.of("Сделать главным экраном"), null, new Runnable() {
-                    @Override public void run() {
-                        try {
-                            startActivity(new Intent(android.provider.Settings.ACTION_HOME_SETTINGS));
-                        } catch (Throwable e) {
-                            Toast.makeText(SettingsActivity.this,
-                                    T.of("Откройте «Настройки ТВ → Приложения → Главный экран»"),
-                                    Toast.LENGTH_LONG).show();
-                        }
-                    }
+                row(T.of("Сделать главным экраном"), homeStatus(), new Runnable() {
+                    @Override public void run() { openHomeChooser(); }
                 });
                 row(T.of("Проверить обновления"), null, new Runnable() {
                     @Override public void run() {
@@ -1268,6 +1281,109 @@ public class SettingsActivity extends Activity {
     }
 
     // — helpers —
+
+    private String currentHomePackage() {
+        Intent home = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME);
+        ResolveInfo ri = getPackageManager().resolveActivity(home, PackageManager.MATCH_DEFAULT_ONLY);
+        return ri == null || ri.activityInfo == null ? null : ri.activityInfo.packageName;
+    }
+
+    private String homeStatus() {
+        String pkg = currentHomePackage();
+        if (getPackageName().equals(pkg)) return T.of("уже выбран");
+        if (pkg == null || "android".equals(pkg)) return T.of("не выбран");
+        try {
+            CharSequence label = getPackageManager().getApplicationLabel(
+                    getPackageManager().getApplicationInfo(pkg, 0));
+            return T.of("сейчас: ") + (label == null ? pkg : label.toString());
+        } catch (Exception e) {
+            return T.of("сейчас: ") + pkg;
+        }
+    }
+
+    private boolean hasRealHandler(Intent intent) {
+        ResolveInfo ri = getPackageManager().resolveActivity(intent, PackageManager.MATCH_DEFAULT_ONLY);
+        return ri != null && ri.activityInfo != null && !ri.activityInfo.name.contains("EmptyStub");
+    }
+
+    private void openHomeChooser() {
+        String cur = currentHomePackage();
+        if (getPackageName().equals(cur)) {
+            Intent homeSettings = new Intent(Settings.ACTION_HOME_SETTINGS);
+            if (hasRealHandler(homeSettings)) {
+                refreshOnResume = true;
+                try {
+                    startActivity(homeSettings);
+                    return;
+                } catch (Throwable ignored) {
+                }
+            }
+            Toast.makeText(this, T.of("Уже установлен главным экраном"), Toast.LENGTH_SHORT).show();
+            return;
+        }
+
+        if (cur == null || "android".equals(cur)) {
+            refreshOnResume = true;
+            try {
+                Intent home = new Intent(Intent.ACTION_MAIN)
+                        .addCategory(Intent.CATEGORY_HOME)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                startActivity(home);
+                return;
+            } catch (Throwable ignored) {
+            }
+        }
+
+        if (Build.VERSION.SDK_INT >= 29) {
+            try {
+                Object rm = getSystemService("role");
+                if (rm != null) {
+                    Intent roleIntent = (Intent) rm.getClass()
+                            .getMethod("createRequestRoleIntent", String.class)
+                            .invoke(rm, "android.app.role.HOME");
+                    if (roleIntent != null) {
+                        refreshOnResume = true;
+                        startActivityForResult(roleIntent, REQ_HOME_ROLE);
+                        return;
+                    }
+                }
+            } catch (Throwable ignored) {
+            }
+        }
+
+        Intent homeSettings = new Intent(Settings.ACTION_HOME_SETTINGS);
+        if (hasRealHandler(homeSettings)) {
+            refreshOnResume = true;
+            try {
+                startActivity(homeSettings);
+                return;
+            } catch (Throwable ignored) {
+            }
+        }
+
+        if (cur != null && !cur.isEmpty()) {
+            Toast.makeText(this,
+                    T.of("Нажмите «Удалить настройки по умолчанию», затем кнопку «Домой»"),
+                    Toast.LENGTH_LONG).show();
+            refreshOnResume = true;
+            try {
+                startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                        Uri.parse("package:" + cur)));
+                return;
+            } catch (Throwable ignored) {
+            }
+        }
+
+        try {
+            refreshOnResume = true;
+            startActivity(new Intent(Settings.ACTION_APPLICATION_SETTINGS));
+        } catch (Throwable e) {
+            refreshOnResume = false;
+            Toast.makeText(this,
+                    T.of("Откройте «Настройки ТВ → Приложения → Главный экран»"),
+                    Toast.LENGTH_LONG).show();
+        }
+    }
 
     private int cacheLimitIndex() {
         int mb = prefs.imageCacheMb();
