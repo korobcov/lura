@@ -8,4 +8,12 @@
         <item name="android:backgroundDimAmount">0.2</item>
         <item name="android:windowCloseOnTouchOutside">true</item>
     </style>
+
+    <!-- Fullscreen frosted-glass overlay over the launcher; non-floating so TvView renders safely. -->
+    <style name="GlassOverlay" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowContentOverlay">@null</item>
+        <item name="android:backgroundDimEnabled">false</item>
+    </style>
 </resources>
