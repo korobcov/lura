@@ -325,11 +325,11 @@ public class SettingsActivity extends Activity {
                 switchRow(T.of("Погода в шапке"), prefs.showWeather(), new Setter() {
                     @Override public void set(boolean v) { prefs.showWeather(v); }
                 });
-                row(T.of("Город"), prefs.geoCity().isEmpty() ? T.of("по сети") : prefs.geoCity(),
+                row(T.of("Город"), citySummary(),
                         new Runnable() {
                             @Override public void run() {
                                 askKey(T.of("Город для погоды"), T.of("Пусто — определяется по сети"),
-                                        prefs.geoCity(), T.of("Москва"), new KeySaver() {
+                                        prefs.geoManual() ? prefs.geoCity() : "", T.of("Москва"), new KeySaver() {
                                             @Override public void save(final String city) {
                                                 final SettingsActivity host = SettingsActivity.this;
                                                 new Thread(new Runnable() {
@@ -351,6 +351,36 @@ public class SettingsActivity extends Activity {
                                         }, T.of("Город"));
                             }
                         });
+                choice(T.of("Источник погоды"),
+                        new String[]{T.of("Авто"), T.of("Яндекс Погода"),
+                                "Yr.no (MET Norway)", "Open-Meteo", "wttr.in"},
+                        weatherProviderIndex(), new Picker() {
+                            @Override public void pick(int i) {
+                                String[] codes = {Prefs.WEATHER_AUTO, Prefs.WEATHER_YANDEX,
+                                        Prefs.WEATHER_MET_NO, Prefs.WEATHER_OPEN_METEO, Prefs.WEATHER_WTTR};
+                                prefs.weatherProvider(codes[Math.max(0, Math.min(i, codes.length - 1))]);
+                                Weather.invalidate(SettingsActivity.this);
+                            }
+                        });
+                if (Prefs.WEATHER_YANDEX.equals(prefs.weatherProvider())
+                        || Prefs.WEATHER_AUTO.equals(prefs.weatherProvider())) {
+                    row(T.of("Ключ Яндекс Погоды"),
+                            prefs.yandexWeatherKey().isEmpty() ? T.of("не задан") : T.of("задан"),
+                            new Runnable() {
+                                @Override public void run() {
+                                    askKey(T.of("Ключ API Яндекс Погоды"),
+                                            T.of("Для точной погоды в РФ (X-Yandex-Weather-Key). Без ключа работает Yr.no / Open-Meteo"),
+                                            prefs.yandexWeatherKey(),
+                                            "xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx",
+                                            new KeySaver() {
+                                                @Override public void save(String key) {
+                                                    prefs.yandexWeatherKey(key);
+                                                    Weather.invalidate(SettingsActivity.this);
+                                                }
+                                            }, T.of("Ключ Яндекс Погоды"));
+                                }
+                            });
+                }
                 choice(T.of("Кнопка «ТВ и входы»"),
                         new String[]{T.of("Авто"), T.of("Всегда"), T.of("Скрыть")},
                         tvInputsIndex(), new Picker() {
@@ -369,6 +399,7 @@ public class SettingsActivity extends Activity {
                                         : i == 2 ? Prefs.LANG_EN
                                         : i == 3 ? Prefs.LANG_AR : Prefs.LANG_SYSTEM);
                                 T.init(prefs);
+                                Weather.invalidate(SettingsActivity.this);
                             }
                         });
                 choice(T.of("Цветовая схема"), Ui.names(), Ui.indexOf(prefs.theme()), new Picker() {
@@ -1262,6 +1293,21 @@ public class SettingsActivity extends Activity {
         } catch (Exception e) {
             return "?";
         }
+    }
+
+    private String citySummary() {
+        String city = prefs.geoCity();
+        if (prefs.geoManual() && !city.isEmpty()) return city;
+        return city.isEmpty() ? T.of("по сети") : T.of("по сети") + " (" + city + ")";
+    }
+
+    private int weatherProviderIndex() {
+        String p = prefs.weatherProvider();
+        if (Prefs.WEATHER_YANDEX.equals(p)) return 1;
+        if (Prefs.WEATHER_MET_NO.equals(p)) return 2;
+        if (Prefs.WEATHER_OPEN_METEO.equals(p)) return 3;
+        if (Prefs.WEATHER_WTTR.equals(p)) return 4;
+        return 0;
     }
 
     private int dimIndex() {

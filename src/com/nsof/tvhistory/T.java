@@ -255,6 +255,22 @@ final class T {
         EN.put("Описания и метаданные TMDB загрузятся заново", "TMDB descriptions and metadata will be fetched again");
         EN.put("пусто", "empty");
         EN.put("Москва", "Moscow");
+        EN.put("туман", "fog");
+        EN.put("морось", "drizzle");
+        EN.put("дождь", "rain");
+        EN.put("мокрый снег", "sleet");
+        EN.put("снег", "snow");
+        EN.put("град", "hail");
+        EN.put("гроза", "thunderstorm");
+        EN.put("осадки", "precip");
+        EN.put("мм", "mm");
+        EN.put("Источник погоды", "Weather provider");
+        EN.put("Яндекс Погода", "Yandex Weather");
+        EN.put("Ключ Яндекс Погоды", "Yandex Weather key");
+        EN.put("Ключ API Яндекс Погоды", "Yandex Weather API key");
+        EN.put("Для точной погоды в РФ (X-Yandex-Weather-Key). Без ключа работает Yr.no / Open-Meteo",
+                "For accurate weather in Russia (X-Yandex-Weather-Key). Without a key uses Yr.no / Open-Meteo");
+        EN.put("задан", "set");
         EN.put("GitHub", "GitHub");
     }
 
@@ -494,6 +510,22 @@ final class T {
         AR.put("Очистить кеш описаний?", "مسح ذاكرة الأوصاف؟");
         AR.put("Описания и метаданные TMDB загрузятся заново", "سيتم تحميل الأوصاف وبيانات TMDB من جديد");
         AR.put("пусто", "فارغة");
+        AR.put("туман", "ضباب");
+        AR.put("морось", "رذاذ");
+        AR.put("дождь", "مطر");
+        AR.put("мокрый снег", "مطر متجمد");
+        AR.put("снег", "ثلج");
+        AR.put("град", "بَرَد");
+        AR.put("гроза", "عاصفة رعدية");
+        AR.put("осадки", "هطول");
+        AR.put("мм", "مم");
+        AR.put("Источник погоды", "مزود الطقس");
+        AR.put("Яндекс Погода", "طقس ياندكس");
+        AR.put("Ключ Яндекс Погоды", "مفتاح طقس ياندكس");
+        AR.put("Ключ API Яндекс Погоды", "مفتاح Yandex Weather API");
+        AR.put("Для точной погоды в РФ (X-Yandex-Weather-Key). Без ключа работает Yr.no / Open-Meteo",
+                "لدقة الطقس في روسيا (X-Yandex-Weather-Key). بدون مفتاح يعمل Yr.no / Open-Meteo");
+        AR.put("задан", "محدد");
         AR.put("GitHub", "GitHub");
     }
 

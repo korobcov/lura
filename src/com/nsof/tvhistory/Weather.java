@@ -4,6 +4,7 @@ import android.content.Context;
 import android.os.Handler;
 import android.os.Looper;
 
+import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.io.BufferedReader;
@@ -13,26 +14,59 @@ import java.io.FileOutputStream;
 import java.io.InputStreamReader;
 import java.net.HttpURLConnection;
 import java.net.URL;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Set;
 
 /**
- * Weather for the header: Open-Meteo needs no key, and the place comes from ipapi.co once, then is
- * remembered. The answer is cached for half an hour — the header must be there the moment the TV
- * turns on, before any network call could finish.
+ * Header weather with IP geolocation, precipitation and selectable weather providers.
+ * Cached on disk for 30 minutes so the header renders immediately at boot.
  */
 final class Weather {
 
     interface Callback {
-        /** A string like "+18° · Москва", or null when nothing is known yet. */
+        /** Formatted header summary like "☁ +1° · Москва" or "🌧 +4°, дождь 1.2 мм · Москва". */
         void onResult(String line);
     }
 
+    private static final class Data {
+        final int temp;
+        final String icon;
+        final String condition;
+        final double precipMm;
+
+        Data(int temp, String icon, String condition, double precipMm) {
+            this.temp = temp;
+            this.icon = icon;
+            this.condition = condition;
+            this.precipMm = precipMm;
+        }
+    }
+
     private static final long TTL_MS = 30 * 60 * 1000L;
-    /** Moscow: the fallback when the network is down and no place was ever remembered. */
+    private static final long GEO_TTL_MS = 6 * 60 * 60 * 1000L;
     private static final double DEFAULT_LAT = 55.7558;
     private static final double DEFAULT_LON = 37.6173;
     private static final String DEFAULT_CITY = "Москва";
+    private static final String UA = "tvhistory/0.8 (https://github.com/korobcov/tvhistory)";
+
+    private static final Set<String> MET_NO_REGIONS = new HashSet<>(Arrays.asList(
+            "RU", "BY", "KZ", "UA", "FI", "NO", "SE", "DE", "PL", "FR", "GB",
+            "IT", "ES", "NL", "CZ", "AT", "CH", "LV", "LT", "EE", "GE", "AM"
+    ));
 
     private Weather() {}
+
+    static void invalidate(Context ctx) {
+        File f = file(ctx);
+        if (f.isFile()) {
+            //noinspection ResultOfMethodCallIgnored
+            f.delete();
+        }
+    }
 
     static String cached(Context ctx) {
         File f = file(ctx);
@@ -55,104 +89,366 @@ final class Weather {
         }).start();
     }
 
-    /** Looks the name up and stores its coordinates; answers false when nothing was found. */
+    /** Looks the city name up and saves its coordinates; empty resets to IP auto-detection. */
     static boolean setCity(Context ctx, String name) {
+        Prefs prefs = new Prefs(ctx);
         if (name == null || name.trim().isEmpty()) {
-            new Prefs(ctx).geoPlace("", "", "");
-            file(ctx).delete();
+            prefs.geoPlace("", "", "", "", false);
+            invalidate(ctx);
             return true;
         }
-        HttpURLConnection c = null;
         try {
             String url = "https://geocoding-api.open-meteo.com/v1/search?count=1&language=" + T.code()
                     + "&format=json&name=" + java.net.URLEncoder.encode(name.trim(), "UTF-8");
-            c = (HttpURLConnection) new URL(url).openConnection();
-            c.setConnectTimeout(6000);
-            c.setReadTimeout(6000);
-            if (c.getResponseCode() != 200) return false;
-            JSONObject o = new JSONObject(body(c));
-            org.json.JSONArray list = o.optJSONArray("results");
+            JSONObject o = getJson(url, null, null);
+            if (o == null) return false;
+            JSONArray list = o.optJSONArray("results");
             if (list == null || list.length() == 0) return false;
             JSONObject first = list.getJSONObject(0);
-            new Prefs(ctx).geoPlace(first.optString("name", name),
+            prefs.geoPlace(
+                    first.optString("name", name.trim()),
                     String.valueOf(first.optDouble("latitude", DEFAULT_LAT)),
-                    String.valueOf(first.optDouble("longitude", DEFAULT_LON)));
-            file(ctx).delete();
+                    String.valueOf(first.optDouble("longitude", DEFAULT_LON)),
+                    first.optString("country_code", ""),
+                    true);
+            invalidate(ctx);
             return true;
         } catch (Exception e) {
             return false;
-        } finally {
-            if (c != null) c.disconnect();
         }
     }
 
     private static String fetch(Context ctx) {
+        Prefs prefs = new Prefs(ctx);
         double lat = DEFAULT_LAT;
         double lon = DEFAULT_LON;
         String city = T.of(DEFAULT_CITY);
+        String country = prefs.geoCountry();
 
-        String latS = new Prefs(ctx).geoLat();
-        String lonS = new Prefs(ctx).geoLon();
-        String cityS = new Prefs(ctx).geoCity();
-        if (!latS.isEmpty() && !lonS.isEmpty()) {
-            try {
-                lat = Double.parseDouble(latS);
-                lon = Double.parseDouble(lonS);
-                if (!cityS.isEmpty()) city = cityS;
-            } catch (NumberFormatException ignored) {
-            }
-        } else {
+        boolean needAutoGeo = !prefs.geoManual()
+                && (prefs.geoLat().isEmpty()
+                || prefs.geoLon().isEmpty()
+                || prefs.geoCountry().isEmpty()
+                || prefs.geoUpdatedAt() == 0L
+                || System.currentTimeMillis() - prefs.geoUpdatedAt() > GEO_TTL_MS);
+
+        if (needAutoGeo) {
             String[] place = locate();
             if (place != null) {
                 lat = Double.parseDouble(place[0]);
                 lon = Double.parseDouble(place[1]);
                 city = place[2];
-                new Prefs(ctx).geoPlace(place[2], place[0], place[1]);
+                country = place[3];
+                prefs.geoPlace(city, place[0], place[1], country, false);
+            } else if (!prefs.geoLat().isEmpty() && !prefs.geoLon().isEmpty()) {
+                lat = parseDouble(prefs.geoLat(), DEFAULT_LAT);
+                lon = parseDouble(prefs.geoLon(), DEFAULT_LON);
+                if (!prefs.geoCity().isEmpty()) city = prefs.geoCity();
             }
+        } else if (!prefs.geoLat().isEmpty() && !prefs.geoLon().isEmpty()) {
+            lat = parseDouble(prefs.geoLat(), DEFAULT_LAT);
+            lon = parseDouble(prefs.geoLon(), DEFAULT_LON);
+            if (!prefs.geoCity().isEmpty()) city = prefs.geoCity();
         }
 
-        Integer temp = temperature(lat, lon);
-        if (temp == null) return null;
-        return (temp > 0 ? "+" : "") + temp + "° · " + city;
+        Data data = fetchFromProviders(prefs, lat, lon, country);
+        return data == null ? null : format(data, city);
     }
 
-    /** "lat, lon, city" from ipapi.co, or null when the lookup fails. */
+    private static Data fetchFromProviders(Prefs prefs, double lat, double lon, String country) {
+        String selected = prefs.weatherProvider();
+        String yandexKey = prefs.yandexWeatherKey();
+        List<String> order = new ArrayList<>();
+
+        if (Prefs.WEATHER_YANDEX.equals(selected)) {
+            order.add(Prefs.WEATHER_YANDEX);
+            order.add(Prefs.WEATHER_MET_NO);
+            order.add(Prefs.WEATHER_OPEN_METEO);
+            order.add(Prefs.WEATHER_WTTR);
+        } else if (Prefs.WEATHER_MET_NO.equals(selected)) {
+            order.add(Prefs.WEATHER_MET_NO);
+            order.add(Prefs.WEATHER_OPEN_METEO);
+            order.add(Prefs.WEATHER_WTTR);
+        } else if (Prefs.WEATHER_OPEN_METEO.equals(selected)) {
+            order.add(Prefs.WEATHER_OPEN_METEO);
+            order.add(Prefs.WEATHER_MET_NO);
+            order.add(Prefs.WEATHER_WTTR);
+        } else if (Prefs.WEATHER_WTTR.equals(selected)) {
+            order.add(Prefs.WEATHER_WTTR);
+            order.add(Prefs.WEATHER_OPEN_METEO);
+            order.add(Prefs.WEATHER_MET_NO);
+        } else {
+            String cc = country == null ? "" : country.toUpperCase(Locale.US);
+            if (!yandexKey.isEmpty() && ("RU".equals(cc) || "BY".equals(cc) || "KZ".equals(cc))) {
+                order.add(Prefs.WEATHER_YANDEX);
+            }
+            if (MET_NO_REGIONS.contains(cc) || cc.isEmpty()) {
+                order.add(Prefs.WEATHER_MET_NO);
+                order.add(Prefs.WEATHER_OPEN_METEO);
+            } else {
+                order.add(Prefs.WEATHER_OPEN_METEO);
+                order.add(Prefs.WEATHER_MET_NO);
+            }
+            order.add(Prefs.WEATHER_WTTR);
+        }
+
+        for (String provider : order) {
+            Data d = null;
+            if (Prefs.WEATHER_YANDEX.equals(provider)) d = fetchYandex(lat, lon, yandexKey);
+            else if (Prefs.WEATHER_MET_NO.equals(provider)) d = fetchMetNo(lat, lon);
+            else if (Prefs.WEATHER_OPEN_METEO.equals(provider)) d = fetchOpenMeteo(lat, lon);
+            else if (Prefs.WEATHER_WTTR.equals(provider)) d = fetchWttr(lat, lon);
+            if (d != null) return d;
+        }
+        return null;
+    }
+
+    /** Returns {lat, lon, city, countryCode} from multi-provider IP lookup, or null on failure. */
     private static String[] locate() {
-        HttpURLConnection c = null;
+        String lang = T.isRussian() ? "ru" : "en";
+        String[] res = locateIpApi(lang);
+        if (res == null) res = locateIpWho(lang);
+        if (res == null) res = locateGeoJs();
+        if (res == null) res = locateIpApiCo();
+        if (res == null) return null;
+
+        if (T.isRussian() && res[2].matches("[\\p{ASCII}]+")) {
+            String ruCity = localizeCity(res[2], "ru");
+            if (ruCity != null && !ruCity.isEmpty()) res[2] = ruCity;
+        }
+        return res;
+    }
+
+    private static String[] locateIpApi(String lang) {
+        JSONObject o = getJson("http://ip-api.com/json/?fields=status,countryCode,city,lat,lon&lang=" + lang, null, null);
+        if (o == null || !"success".equals(o.optString("status"))) return null;
+        return geoTuple(o.optDouble("lat", Double.NaN), o.optDouble("lon", Double.NaN),
+                o.optString("city", ""), o.optString("countryCode", ""));
+    }
+
+    private static String[] locateIpWho(String lang) {
+        JSONObject o = getJson("https://ipwho.is/?lang=" + lang, null, null);
+        if (o == null || !o.optBoolean("success", false)) return null;
+        return geoTuple(o.optDouble("latitude", Double.NaN), o.optDouble("longitude", Double.NaN),
+                o.optString("city", ""), o.optString("country_code", ""));
+    }
+
+    private static String[] locateGeoJs() {
+        JSONObject o = getJson("https://get.geojs.io/v1/ip/geo.json", null, null);
+        if (o == null) return null;
+        return geoTuple(parseDouble(o.optString("latitude", ""), Double.NaN),
+                parseDouble(o.optString("longitude", ""), Double.NaN),
+                o.optString("city", ""), o.optString("country_code", ""));
+    }
+
+    private static String[] locateIpApiCo() {
+        JSONObject o = getJson("https://ipapi.co/json/", "User-Agent", UA);
+        if (o == null) return null;
+        return geoTuple(o.optDouble("latitude", Double.NaN), o.optDouble("longitude", Double.NaN),
+                o.optString("city", ""), o.optString("country_code", ""));
+    }
+
+    private static String[] geoTuple(double lat, double lon, String city, String country) {
+        if (Double.isNaN(lat) || Double.isNaN(lon)) return null;
+        String cleanCity = city == null ? "" : city.trim();
+        if (cleanCity.isEmpty()) cleanCity = T.of(DEFAULT_CITY);
+        return new String[]{String.valueOf(lat), String.valueOf(lon), cleanCity,
+                country == null ? "" : country.trim()};
+    }
+
+    private static String localizeCity(String asciiName, String lang) {
         try {
-            c = (HttpURLConnection) new URL("https://ipapi.co/json/").openConnection();
-            c.setConnectTimeout(6000);
-            c.setReadTimeout(6000);
-            c.setRequestProperty("User-Agent", "tvhistory");
-            if (c.getResponseCode() != 200) return null;
-            JSONObject o = new JSONObject(body(c));
-            String lat = o.optString("latitude", "");
-            String lon = o.optString("longitude", "");
-            String city = o.optString("city", "");
-            if (lat.isEmpty() || lon.isEmpty()) return null;
-            if (city.isEmpty()) city = T.of(DEFAULT_CITY);
-            return new String[]{lat, lon, city};
-        } catch (Exception e) {
+            String url = "https://geocoding-api.open-meteo.com/v1/search?count=1&language=" + lang
+                    + "&format=json&name=" + java.net.URLEncoder.encode(asciiName, "UTF-8");
+            JSONObject o = getJson(url, null, null);
+            JSONArray list = o == null ? null : o.optJSONArray("results");
+            if (list == null || list.length() == 0) return null;
+            return list.getJSONObject(0).optString("name", "");
+        } catch (Exception ignored) {
             return null;
-        } finally {
-            if (c != null) c.disconnect();
         }
     }
 
-    private static Integer temperature(double lat, double lon) {
+    private static Data fetchYandex(double lat, double lon, String key) {
+        if (key == null || key.trim().isEmpty()) return null;
+        String url = String.format(Locale.US,
+                "https://api.weather.yandex.ru/v2/forecast?lat=%.4f&lon=%.4f&limit=1&hours=false&extra=false",
+                lat, lon);
+        JSONObject root = getJson(url, "X-Yandex-Weather-Key", key.trim());
+        JSONObject fact = root == null ? null : root.optJSONObject("fact");
+        if (fact == null || !fact.has("temp")) return null;
+        int temp = (int) Math.round(fact.optDouble("temp", Double.NaN));
+        String cond = fact.optString("condition", "");
+        boolean day = !"n".equals(fact.optString("daytime", "d"));
+        double precip = fact.optDouble("prec_mm", 0.0);
+        return mapYandexCondition(temp, cond, day, precip);
+    }
+
+    private static Data fetchMetNo(double lat, double lon) {
+        String url = String.format(Locale.US,
+                "https://api.met.no/weatherapi/locationforecast/2.0/compact?lat=%.4f&lon=%.4f",
+                lat, lon);
+        JSONObject root = getJson(url, "User-Agent", UA);
+        JSONObject props = root == null ? null : root.optJSONObject("properties");
+        JSONArray series = props == null ? null : props.optJSONArray("timeseries");
+        if (series == null || series.length() == 0) return null;
+        JSONObject data = series.optJSONObject(0).optJSONObject("data");
+        JSONObject instant = data == null ? null : data.optJSONObject("instant");
+        JSONObject details = instant == null ? null : instant.optJSONObject("details");
+        if (details == null || !details.has("air_temperature")) return null;
+
+        int temp = (int) Math.round(details.optDouble("air_temperature", 0.0));
+        JSONObject period = data.optJSONObject("next_1_hours");
+        if (period == null) period = data.optJSONObject("next_6_hours");
+
+        String symbol = "";
+        double precip = 0.0;
+        if (period != null) {
+            JSONObject summary = period.optJSONObject("summary");
+            if (summary != null) symbol = summary.optString("symbol_code", "");
+            JSONObject pDetails = period.optJSONObject("details");
+            if (pDetails != null) precip = Math.max(0.0, pDetails.optDouble("precipitation_amount", 0.0));
+        }
+        return mapMetSymbol(temp, symbol, precip);
+    }
+
+    private static Data fetchOpenMeteo(double lat, double lon) {
+        String url = String.format(Locale.US,
+                "https://api.open-meteo.com/v1/forecast?latitude=%.4f&longitude=%.4f"
+                        + "&current=temperature_2m,weather_code,precipitation,is_day&timezone=auto",
+                lat, lon);
+        JSONObject root = getJson(url, null, null);
+        JSONObject current = root == null ? null : root.optJSONObject("current");
+        if (current == null) return null;
+        double t = current.optDouble("temperature_2m", Double.NaN);
+        if (Double.isNaN(t)) return null;
+        int temp = (int) Math.round(t);
+        int code = current.optInt("weather_code", 0);
+        boolean day = current.optInt("is_day", 1) != 0;
+        double precip = Math.max(0.0, current.optDouble("precipitation", 0.0));
+        return mapWmoCode(temp, code, day, precip);
+    }
+
+    private static Data fetchWttr(double lat, double lon) {
+        String url = String.format(Locale.US, "https://wttr.in/%.4f,%.4f?format=j1", lat, lon);
+        JSONObject root = getJson(url, "User-Agent", UA);
+        JSONArray cc = root == null ? null : root.optJSONArray("current_condition");
+        if (cc == null || cc.length() == 0) return null;
+        JSONObject first = cc.optJSONObject(0);
+        if (first == null) return null;
+        double t = parseDouble(first.optString("temp_C", ""), Double.NaN);
+        if (Double.isNaN(t)) return null;
+        int temp = (int) Math.round(t);
+        int code = (int) parseDouble(first.optString("weatherCode", "113"), 113);
+        double precip = Math.max(0.0, parseDouble(first.optString("precipMM", "0"), 0.0));
+        return mapWwoCode(temp, code, precip);
+    }
+
+    private static Data mapYandexCondition(int temp, String cond, boolean day, double precip) {
+        String c = cond == null ? "" : cond;
+        if (c.contains("thunder")) return new Data(temp, "⛈", T.of("гроза"), precip);
+        if (c.contains("hail")) return new Data(temp, "⛈", T.of("град"), precip);
+        if (c.contains("wet-snow")) return new Data(temp, "🌨", T.of("мокрый снег"), precip);
+        if (c.contains("snow")) return new Data(temp, "❄", T.of("снег"), precip);
+        if (c.contains("rain") || c.contains("showers")) return new Data(temp, "🌧", T.of("дождь"), precip);
+        if ("drizzle".equals(c)) return new Data(temp, "🌦", T.of("морось"), precip);
+        if ("overcast".equals(c) || "cloudy".equals(c)) return new Data(temp, "☁", "", precip);
+        if ("partly-cloudy".equals(c)) return new Data(temp, day ? "⛅" : "☁", "", precip);
+        return new Data(temp, day ? "☀" : "☾", "", precip);
+    }
+
+    private static Data mapMetSymbol(int temp, String symbol, double precip) {
+        String s = symbol == null ? "" : symbol.toLowerCase(Locale.US);
+        if (s.contains("thunder")) return new Data(temp, "⛈", T.of("гроза"), precip);
+        if (s.contains("sleet")) return new Data(temp, "🌨", T.of("мокрый снег"), precip);
+        if (s.contains("snow")) return new Data(temp, "❄", T.of("снег"), precip);
+        if (s.contains("rain") || s.contains("drizzle")) return new Data(temp, "🌧", T.of("дождь"), precip);
+        if (s.contains("fog")) return new Data(temp, "🌫", T.of("туман"), precip);
+        if (s.contains("cloudy")) return new Data(temp, s.contains("partly") ? "⛅" : "☁", "", precip);
+        if (s.contains("fair")) return new Data(temp, s.contains("night") ? "☾" : "⛅", "", precip);
+        if (s.contains("clearsky")) return new Data(temp, s.contains("night") ? "☾" : "☀", "", precip);
+        return new Data(temp, "☁", "", precip);
+    }
+
+    private static Data mapWmoCode(int temp, int code, boolean day, double precip) {
+        if (code == 0) return new Data(temp, day ? "☀" : "☾", "", precip);
+        if (code == 1 || code == 2) return new Data(temp, day ? "⛅" : "☁", "", precip);
+        if (code == 3) return new Data(temp, "☁", "", precip);
+        if (code == 45 || code == 48) return new Data(temp, "🌫", T.of("туман"), precip);
+        if (code >= 51 && code <= 55) return new Data(temp, "🌦", T.of("морось"), precip);
+        if (code == 56 || code == 57 || code == 66 || code == 67) return new Data(temp, "🌨", T.of("мокрый снег"), precip);
+        if ((code >= 61 && code <= 65) || (code >= 80 && code <= 82)) return new Data(temp, "🌧", T.of("дождь"), precip);
+        if ((code >= 71 && code <= 77) || code == 85 || code == 86) return new Data(temp, "❄", T.of("снег"), precip);
+        if (code == 96 || code == 99) return new Data(temp, "⛈", T.of("град"), precip);
+        if (code >= 95) return new Data(temp, "⛈", T.of("гроза"), precip);
+        return new Data(temp, "☁", "", precip);
+    }
+
+    private static Data mapWwoCode(int temp, int code, double precip) {
+        if (code == 113) return new Data(temp, "☀", "", precip);
+        if (code == 116) return new Data(temp, "⛅", "", precip);
+        if (code == 119 || code == 122) return new Data(temp, "☁", "", precip);
+        if (code == 143 || code == 248 || code == 260) return new Data(temp, "🌫", T.of("туман"), precip);
+        if (code == 263 || code == 266 || code == 281 || code == 284) return new Data(temp, "🌦", T.of("морось"), precip);
+        if (code == 179 || code == 182 || code == 185 || code == 317 || code == 320 || code == 362 || code == 365) {
+            return new Data(temp, "🌨", T.of("мокрый снег"), precip);
+        }
+        if (code == 200 || code >= 386) return new Data(temp, "⛈", T.of("гроза"), precip);
+        if (code == 227 || code == 230 || code == 323 || code == 326 || code == 329 || code == 332
+                || code == 335 || code == 338 || code == 368 || code == 371) {
+            return new Data(temp, "❄", T.of("снег"), precip);
+        }
+        if (code == 176 || (code >= 293 && code <= 314) || (code >= 353 && code <= 359)) {
+            return new Data(temp, "🌧", T.of("дождь"), precip);
+        }
+        return new Data(temp, "☁", "", precip);
+    }
+
+    private static String format(Data d, String city) {
+        String tempStr = (d.temp > 0 ? "+" : "") + d.temp + "°";
+        StringBuilder sb = new StringBuilder();
+        if (d.icon != null && !d.icon.isEmpty()) sb.append(d.icon).append(' ');
+        sb.append(tempStr);
+        boolean hasCond = d.condition != null && !d.condition.isEmpty();
+        boolean hasMm = d.precipMm >= 0.1;
+        if (hasCond) {
+            sb.append(", ").append(d.condition);
+            if (hasMm) sb.append(' ').append(fmtMm(d.precipMm));
+        } else if (hasMm) {
+            sb.append(", ").append(T.of("осадки")).append(' ').append(fmtMm(d.precipMm));
+        }
+        sb.append(" · ").append(city);
+        return sb.toString();
+    }
+
+    private static String fmtMm(double mm) {
+        String val = mm >= 10.0
+                ? String.valueOf(Math.round(mm))
+                : String.format(Locale.US, "%.1f", mm);
+        return val + " " + T.of("мм");
+    }
+
+    private static double parseDouble(String raw, double fallback) {
+        if (raw == null || raw.trim().isEmpty()) return fallback;
+        try {
+            return Double.parseDouble(raw.trim());
+        } catch (NumberFormatException ignored) {
+            return fallback;
+        }
+    }
+
+    private static JSONObject getJson(String url, String headerName, String headerValue) {
         HttpURLConnection c = null;
         try {
-            String url = "https://api.open-meteo.com/v1/forecast?latitude=" + lat + "&longitude=" + lon
-                    + "&current=temperature_2m&timezone=auto";
             c = (HttpURLConnection) new URL(url).openConnection();
-            c.setConnectTimeout(6000);
-            c.setReadTimeout(6000);
+            c.setConnectTimeout(5000);
+            c.setReadTimeout(5000);
+            if (headerName != null && headerValue != null) {
+                c.setRequestProperty(headerName, headerValue);
+            }
             if (c.getResponseCode() != 200) return null;
-            JSONObject current = new JSONObject(body(c)).optJSONObject("current");
-            if (current == null) return null;
-            double t = current.optDouble("temperature_2m", Double.NaN);
-            return Double.isNaN(t) ? null : (int) Math.round(t);
-        } catch (Exception e) {
+            return new JSONObject(body(c));
+        } catch (Exception ignored) {
             return null;
         } finally {
             if (c != null) c.disconnect();
@@ -169,7 +465,7 @@ final class Weather {
     }
 
     private static File file(Context ctx) {
-        return new File(new File(ctx.getFilesDir(), "cache"), "weather.txt");
+        return new File(new File(ctx.getFilesDir(), "cache"), "weather_v2.txt");
     }
 
     private static String read(File f) {

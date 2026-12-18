@@ -14,6 +14,8 @@ final class Prefs {
     static final String LANG_SYSTEM = "system", LANG_RU = "ru", LANG_EN = "en", LANG_AR = "ar";
     static final String DIM_LOW = "low", DIM_MEDIUM = "medium", DIM_HIGH = "high";
     static final String TV_INPUTS_AUTO = "auto", TV_INPUTS_SHOW = "show", TV_INPUTS_HIDE = "hide";
+    static final String WEATHER_AUTO = "auto", WEATHER_YANDEX = "yandex",
+            WEATHER_MET_NO = "met_no", WEATHER_OPEN_METEO = "open_meteo", WEATHER_WTTR = "wttr";
 
     private static final String FILE = "settings";
 
@@ -223,12 +225,27 @@ final class Prefs {
     String geoCity() { return sp.getString("geo_city", ""); }
     String geoLat() { return sp.getString("geo_lat", ""); }
     String geoLon() { return sp.getString("geo_lon", ""); }
+    String geoCountry() { return sp.getString("geo_country", ""); }
+    boolean geoManual() { return sp.getBoolean("geo_manual", false); }
+    long geoUpdatedAt() { return sp.getLong("geo_ts", 0L); }
 
     void geoPlace(String city, String lat, String lon) {
+        geoPlace(city, lat, lon, "", false);
+    }
+
+    void geoPlace(String city, String lat, String lon, String country, boolean manual) {
         sp.edit().putString("geo_city", city == null ? "" : city)
                 .putString("geo_lat", lat == null ? "" : lat)
-                .putString("geo_lon", lon == null ? "" : lon).apply();
+                .putString("geo_lon", lon == null ? "" : lon)
+                .putString("geo_country", country == null ? "" : country)
+                .putBoolean("geo_manual", manual)
+                .putLong("geo_ts", System.currentTimeMillis()).apply();
     }
+
+    String weatherProvider() { return sp.getString("weather_provider", WEATHER_AUTO); }
+    void weatherProvider(String v) { sp.edit().putString("weather_provider", v).apply(); }
+    String yandexWeatherKey() { return sp.getString("yandex_weather_key", ""); }
+    void yandexWeatherKey(String v) { sp.edit().putString("yandex_weather_key", v == null ? "" : v.trim()).apply(); }
 
     boolean showTmdb() { return sp.getBoolean("rating_tmdb", true); }
     void showTmdb(boolean v) { sp.edit().putBoolean("rating_tmdb", v).apply(); }

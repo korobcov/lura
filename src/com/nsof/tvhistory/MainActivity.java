@@ -1759,7 +1759,9 @@ public class MainActivity extends Activity {
         weatherView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
         weatherView.setTextColor(0xFFB0B8C4);
         weatherView.setTypeface(android.graphics.Typeface.create("sans-serif-light", android.graphics.Typeface.NORMAL));
-        weatherView.setPadding(dp(16), 0, 0, 0);
+        weatherView.setSingleLine(true);
+        weatherView.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        weatherView.setPadding(dp(12), 0, dp(16), 0);
         line.addView(weatherView);
         left.addView(line);
         header.addView(left, new LinearLayout.LayoutParams(0,
