@@ -97,10 +97,9 @@ public class MainActivity extends Activity {
     private LinearLayout menuList;
     private boolean menuOpen;
     private View menuReturn;
-    /** Where the focus must land after a rebuild: the card that was opened, or the gear button. */
+    /** Where the focus must land after a rebuild: the card that was opened. */
     private String returnShelfId;
     private int returnIndex = -1;
-    private boolean returnToGear;
     /** Set when the title page is opened: coming back must not rebuild the shelves. */
     private boolean skipRebuildOnce;
     private final Map<String, ApplicationInfo> appCache = new LinkedHashMap<>();
@@ -110,6 +109,7 @@ public class MainActivity extends Activity {
     private Row allAppsRow;
     private boolean returnToAllApps;
     private String lastFocusedAppPkg;
+    private boolean lastFocusedAllApps;
 
     /** A shelf: stable id for storage, the title the viewer reads, and its cards. */
     private static final class Shelf {
@@ -386,6 +386,11 @@ public class MainActivity extends Activity {
                 && event.getKeyCode() == android.view.KeyEvent.KEYCODE_DPAD_DOWN) {
             View focus = getCurrentFocus();
             if (focus == tvInputsView || focus == systemSettingsView || focus == gearView) {
+                if (lastFocusedAllApps && allAppsView != null) {
+                    allAppsView.requestFocus();
+                    keepAllAppsVisible(allAppsView);
+                    return true;
+                }
                 View tile = lastFocusedAppPkg == null ? null : appTiles.get(lastFocusedAppPkg);
                 if (tile != null) {
                     tile.requestFocus();
@@ -661,9 +666,18 @@ public class MainActivity extends Activity {
             }
         }
 
+        String restoreAppPkg = null;
         if (returnToAllApps) {
             returnToAllApps = false;
             focusAfterRebuild = allAppsView;
+        } else if (focusAppPkg != null) {
+            restoreAppPkg = focusAppPkg;
+            focusAppPkg = null;
+            View tile = appTiles.get(restoreAppPkg);
+            if (tile != null) {
+                focusAfterRebuild = tile;
+                if (movePkg != null) showArrows(restoreAppPkg, true);
+            }
         }
 
         if (shelves.isEmpty() || allEmpty()) {
@@ -675,7 +689,9 @@ public class MainActivity extends Activity {
             none.setLineSpacing(dp(6), 1f);
             none.setPadding(dp(8), dp(40), dp(40), 0);
             root.addView(none);
-            focusPendingApp();
+            View target = focusAfterRebuild != null ? focusAfterRebuild : firstCard;
+            focusAfterRebuild = null;
+            restoreFocus(target, restoreAppPkg, !keepApps);
             return;
         }
 
@@ -688,7 +704,9 @@ public class MainActivity extends Activity {
             none.setTextColor(0xFF7C7C85);
             none.setPadding(dp(8), dp(24), dp(40), dp(24));
             root.addView(none);
-            focusPendingApp();
+            View target = focusAfterRebuild != null ? focusAfterRebuild : firstCard;
+            focusAfterRebuild = null;
+            restoreFocus(target, restoreAppPkg, !keepApps);
             return;
         }
         for (int i = 0; i < shown.size(); i++) addShelfBlock(shown.get(i), i);
@@ -741,57 +759,32 @@ public class MainActivity extends Activity {
             }
         }
 
-        if (focusAppPkg != null) {
-            final String pkg = focusAppPkg;
-            focusAppPkg = null;
-            final View tile = appTiles.get(pkg);
-            if (tile != null) {
-                // Stay on the tile that was just moved — the generic restore below would jump to
-                // the first tile of the row and break the reorder.
-                if (movePkg != null) showArrows(pkg, true);
-                tile.post(new Runnable() {
-                    @Override public void run() { tile.requestFocus(); }
-                });
-                return;
-            }
-        }
         View target = focusAfterRebuild;
-        if (target == null && focusAppPkg != null) {
-            target = appTiles.get(focusAppPkg);
-            focusAppPkg = null;
-        }
-        if (target == null && returnToGear) {
-            target = gearView;
-            returnToGear = false;
-        }
+        focusAfterRebuild = null;
         if (target == null && returnShelfId != null) {
             target = cardAt(returnShelfId, returnIndex);
             returnShelfId = null;
             returnIndex = -1;
         }
         if (target == null) target = firstCard;
-        if (target != null) {
-            final View f = target;
-            suppressAppSelect = true;
-            f.post(new Runnable() {
-                @Override public void run() {
-                    // ScrollView brings a focused child into view by itself; asking twice made it jump.
-                    f.requestFocus();
-                    suppressAppSelect = false;
-                }
-            });
-            keepAllAppsVisible(f);
-        }
+        restoreFocus(target, restoreAppPkg, !keepApps);
     }
 
-    private void focusPendingApp() {
-        final View target = focusAfterRebuild;
-        focusAfterRebuild = null;
+    private void restoreFocus(final View target, final String appPkg, final boolean centerTile) {
         if (target == null) return;
+        suppressAppSelect = true;
         target.post(new Runnable() {
-            @Override public void run() { target.requestFocus(); }
+            @Override public void run() {
+                // ScrollView brings a focused child into view by itself; asking twice made it jump.
+                target.requestFocus();
+                suppressAppSelect = false;
+            }
         });
-        keepAllAppsVisible(target);
+        if (target == allAppsView) {
+            keepAllAppsVisible(target);
+        } else if (centerTile && appPkg != null) {
+            centerAppTile(appPkg);
+        }
     }
 
     private void keepAllAppsVisible(final View target) {
@@ -1647,7 +1640,14 @@ public class MainActivity extends Activity {
         box.setOnFocusChangeListener(new View.OnFocusChangeListener() {
             @Override public void onFocusChange(View v, boolean focused) {
                 v.setBackground(face(focused));
-                if (focused && pkg != null) lastFocusedAppPkg = pkg;
+                if (focused) {
+                    if (pkg != null) {
+                        lastFocusedAppPkg = pkg;
+                        lastFocusedAllApps = false;
+                    } else {
+                        lastFocusedAllApps = true;
+                    }
+                }
                 if (focused && details != null) details.hide();
                 if (focused && scroller != null && scroller.getScrollY() > 0) {
                     scroller.smoothScrollTo(0, 0);
@@ -1778,7 +1778,7 @@ public class MainActivity extends Activity {
         buttons.addView(systemSettingsView);
         TextView gear = pill("◆", "tvhistory", new Runnable() {
             @Override public void run() {
-                returnToGear = true;
+                markReturnToAppsTile();
                 startActivity(new Intent(MainActivity.this, SettingsActivity.class));
             }
         }, true);
@@ -1893,11 +1893,23 @@ public class MainActivity extends Activity {
         return false;
     }
 
+    private void markReturnToAppsTile() {
+        if (lastFocusedAllApps) {
+            returnToAllApps = true;
+            focusAppPkg = null;
+        } else if (lastFocusedAppPkg != null) {
+            focusAppPkg = lastFocusedAppPkg;
+            returnToAllApps = false;
+        }
+    }
+
     private void openLiveTv() {
+        markReturnToAppsTile();
         startActivity(new Intent(this, TvInputsActivity.class));
     }
 
     private void openSystemSettings() {
+        markReturnToAppsTile();
         try {
             startActivity(new Intent(android.provider.Settings.ACTION_SETTINGS));
         } catch (Throwable e) {
