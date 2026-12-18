@@ -211,6 +211,12 @@ final class Panel {
         bar.setBackground(fill);
 
         String dim = prefs.backdropDim();
+        GradientDrawable panelBg = new GradientDrawable();
+        panelBg.setColor(glassColor(dim));
+        panelBg.setCornerRadius(dp(16));
+        panelBg.setStroke(dp(1), 0x29FFFFFF);
+        panel.setBackground(panelBg);
+
         if (Prefs.DIM_LOW.equals(dim)) {
             scrim.setBackgroundColor(0x140D1015);
             leftScrim.setBackground(new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
@@ -244,6 +250,12 @@ final class Panel {
             shownKey = null;
             panel.setVisibility(View.GONE);
         }
+    }
+
+    static int glassColor(String dim) {
+        if (Prefs.DIM_LOW.equals(dim)) return 0xA6161A22;
+        if (Prefs.DIM_HIGH.equals(dim)) return 0xDE161A22;
+        return 0xBF161A22;
     }
 
     /** Only the picture behind the shelves: shown at start and while the focus is on an app. */

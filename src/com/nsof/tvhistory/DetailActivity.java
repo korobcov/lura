@@ -74,8 +74,8 @@ public class DetailActivity extends Activity {
 
         View scrim = new View(this);
         String dim = prefs.backdropDim();
-        int baseScrim = Prefs.DIM_LOW.equals(dim) ? 0x4D0D1015
-                : Prefs.DIM_HIGH.equals(dim) ? 0x990D1015 : 0x730D1015;
+        int baseScrim = Prefs.DIM_LOW.equals(dim) ? 0x330D1015
+                : Prefs.DIM_HIGH.equals(dim) ? 0x730D1015 : 0x4D0D1015;
         scrim.setBackgroundColor(baseScrim);
         screen.addView(scrim, new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
@@ -161,7 +161,7 @@ public class DetailActivity extends Activity {
         card.setPadding(dp(28), dp(24), dp(28), dp(24));
         card.setElevation(dp(12));
         GradientDrawable glass = new GradientDrawable();
-        glass.setColor(0xDE161A22);
+        glass.setColor(Panel.glassColor(prefs.backdropDim()));
         glass.setCornerRadius(dp(16));
         glass.setStroke(dp(1), 0x29FFFFFF);
         card.setBackground(glass);
@@ -316,8 +316,8 @@ public class DetailActivity extends Activity {
     private GradientDrawable descriptionFace(boolean focused) {
         GradientDrawable bg = new GradientDrawable();
         bg.setCornerRadius(dp(10));
-        bg.setColor(focused ? 0x551E2936 : 0x3310141C);
-        bg.setStroke(dp(focused ? 2 : 1), focused ? Ui.accent(prefs) : 0x1AFFFFFF);
+        bg.setColor(focused ? 0x451E2936 : 0x00000000);
+        bg.setStroke(dp(focused ? 2 : 1), focused ? Ui.accent(prefs) : 0x14FFFFFF);
         return bg;
     }
 
