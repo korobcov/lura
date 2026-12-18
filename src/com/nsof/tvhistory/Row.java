@@ -1,11 +1,12 @@
 package com.nsof.tvhistory;
 
 import android.content.Context;
+import android.graphics.Canvas;
 import android.view.View;
 import android.widget.HorizontalScrollView;
 
 /**
- * A shelf row that scrolls by whole cards.
+ * A shelf row that scrolls by whole cards and clips cleanly in scroll-aware coordinates.
  *
  * The system scrolls a row just far enough to show the focused card, and the leftover pixels leave
  * the card on the left cut off at the screen edge: the row then starts flush against the edge while
@@ -17,6 +18,8 @@ final class Row extends HorizontalScrollView {
 
     /** Card width plus the gap after it; zero until the row is filled. */
     private int step;
+    /** True on content shelves that sit to the left of the detail panel. */
+    private boolean strictRightClip;
 
     Row(Context context) {
         super(context);
@@ -26,9 +29,24 @@ final class Row extends HorizontalScrollView {
         step = px;
     }
 
-    @Override protected void onSizeChanged(int w, int h, int oldw, int oldh) {
-        super.onSizeChanged(w, h, oldw, oldh);
-        setClipBounds(new android.graphics.Rect(0, 0, w, h));
+    void setStrictRightClip(boolean strict) {
+        strictRightClip = strict;
+    }
+
+    @Override protected void dispatchDraw(Canvas canvas) {
+        int sx = getScrollX();
+        int pad = dp(10);
+        // Content shelves leave only 4dp on the right for the 1.04x focus ring of the last visible
+        // whole card, cutting off any next card well before the details panel's left edge.
+        int rightPad = strictRightClip ? dp(4) : pad;
+        canvas.save();
+        canvas.clipRect(sx - pad, -pad, sx + getWidth() + rightPad, getHeight() + pad);
+        super.dispatchDraw(canvas);
+        canvas.restore();
+    }
+
+    private int dp(int v) {
+        return (int) (v * getResources().getDisplayMetrics().density + 0.5f);
     }
 
     /** The last card of the row: Right must not jump into the shelf below. */

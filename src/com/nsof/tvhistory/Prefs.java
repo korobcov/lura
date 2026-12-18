@@ -12,6 +12,8 @@ final class Prefs {
     static final String SORT_NAME = "name", SORT_COUNT = "count", SORT_RECENT = "recent";
     static final String SORT_MANUAL = "manual";
     static final String LANG_SYSTEM = "system", LANG_RU = "ru", LANG_EN = "en", LANG_AR = "ar";
+    static final String DIM_LOW = "low", DIM_MEDIUM = "medium", DIM_HIGH = "high";
+    static final String TV_INPUTS_AUTO = "auto", TV_INPUTS_SHOW = "show", TV_INPUTS_HIDE = "hide";
 
     private static final String FILE = "settings";
 
@@ -82,6 +84,26 @@ final class Prefs {
     String theme() { return sp.getString("theme", "teal"); }
 
     void theme(String v) { sp.edit().putString("theme", v).apply(); }
+
+    boolean showBackdrop() { return sp.getBoolean("show_backdrop", true); }
+
+    void showBackdrop(boolean v) { sp.edit().putBoolean("show_backdrop", v).apply(); }
+
+    String backdropDim() { return sp.getString("backdrop_dim", DIM_MEDIUM); }
+
+    void backdropDim(String v) { sp.edit().putString("backdrop_dim", v).apply(); }
+
+    boolean showWeather() { return sp.getBoolean("show_weather", true); }
+
+    void showWeather(boolean v) { sp.edit().putBoolean("show_weather", v).apply(); }
+
+    String tvInputsMode() { return sp.getString("tv_inputs_mode", TV_INPUTS_AUTO); }
+
+    void tvInputsMode(String v) { sp.edit().putString("tv_inputs_mode", v).apply(); }
+
+    boolean showDetailsPanel() { return sp.getBoolean("show_details_panel", true); }
+
+    void showDetailsPanel(boolean v) { sp.edit().putBoolean("show_details_panel", v).apply(); }
 
     // — shelves —
 

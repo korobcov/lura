@@ -204,8 +204,10 @@ public class MainActivity extends Activity {
         details.placeAbove(scroller);
         final View header = buildHeader();
         headerView = header;
+        // Soft top scrim: scrolled shelves are already clipped at scrollerLp.topMargin, so the
+        // right side of the header stays translucent and lets the backdrop shine behind the pills.
         GradientDrawable fade = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-                new int[]{0xFF0D1015, 0xF20D1015, 0x000D1015});
+                new int[]{0x780D1015, 0x2E0D1015, 0x000D1015});
         header.setBackground(fade);
         frame.addView(header, new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT));
@@ -238,6 +240,8 @@ public class MainActivity extends Activity {
             requestPermissions(new String[]{PERM}, 1);
         }
         updateClock();
+        if (details != null) details.applyPrefs(prefs);
+        updateHeaderPrefs();
         showWeather();
         paintWallpaper();
         if (skipRebuildOnce) {
@@ -370,13 +374,20 @@ public class MainActivity extends Activity {
             }
         }
         if (event.getAction() == android.view.KeyEvent.ACTION_DOWN
-                && event.getKeyCode() == android.view.KeyEvent.KEYCODE_DPAD_DOWN
-                && (getCurrentFocus() == tvInputsView || getCurrentFocus() == systemSettingsView
-                        || getCurrentFocus() == gearView)) {
-            View tile = lastFocusedAppPkg == null ? null : appTiles.get(lastFocusedAppPkg);
-            if (tile != null) {
-                tile.requestFocus();
-                centerAppTile(lastFocusedAppPkg);
+                && event.getKeyCode() == android.view.KeyEvent.KEYCODE_DPAD_DOWN) {
+            View focus = getCurrentFocus();
+            if (focus == tvInputsView || focus == systemSettingsView || focus == gearView) {
+                View tile = lastFocusedAppPkg == null ? null : appTiles.get(lastFocusedAppPkg);
+                if (tile != null) {
+                    tile.requestFocus();
+                    centerAppTile(lastFocusedAppPkg);
+                    return true;
+                }
+            } else if (isInAppsRow(focus)) {
+                View first = firstTopShelfCard();
+                if (first != null) first.requestFocus();
+                // Always consume Down from the apps row: if the selected app has no shelves,
+                // ScrollView must not scroll the ПРИЛОЖЕНИЯ header off-screen.
                 return true;
             }
         }
@@ -390,10 +401,13 @@ public class MainActivity extends Activity {
                 if (pkg == null) pkg = selectedPkg;
                 if (pkg == null) pkg = ((Card) focus).pkg();
                 View tile = pkg == null ? null : appTiles.get(pkg);
+                if (tile == null) tile = allAppsView;
                 if (tile != null) {
-                    // Coming up from the shelves: bring the app back into the middle of the row.
+                    // Coming up from the shelves: bring the app back into the middle of the row
+                    // and pull the scroll back to the top so the ПРИЛОЖЕНИЯ heading is visible too.
                     tile.requestFocus();
-                    centerAppTile(pkg);
+                    if (scroller != null && scroller.getScrollY() > 0) scroller.smoothScrollTo(0, 0);
+                    if (pkg != null) centerAppTile(pkg);
                     return true;
                 }
             }
@@ -403,6 +417,29 @@ public class MainActivity extends Activity {
 
     private boolean isTopShelf(View card) {
         return root.getChildCount() > 1 && blocks.get(card.getTag()) == root.getChildAt(1);
+    }
+
+    private boolean isInAppsRow(View v) {
+        if (v == null || allAppsRow == null) return false;
+        View p = v;
+        while (p != null) {
+            if (p == allAppsRow) return true;
+            p = p.getParent() instanceof View ? (View) p.getParent() : null;
+        }
+        return false;
+    }
+
+    /** First card of the topmost media shelf (below the apps row), or null if none exist. */
+    private View firstTopShelfCard() {
+        if (root == null || root.getChildCount() <= 1) return null;
+        View topBlock = root.getChildAt(1);
+        for (Map.Entry<String, View> e : blocks.entrySet()) {
+            if (e.getValue() == topBlock) {
+                List<View> cards = shelfCards.get(e.getKey());
+                if (cards != null && !cards.isEmpty()) return cards.get(0);
+            }
+        }
+        return null;
     }
 
     @Override public void onBackPressed() {
@@ -530,61 +567,12 @@ public class MainActivity extends Activity {
             }
         }
 
-        // Shelves the viewer switched off in the settings.
-        java.util.Iterator<Shelf> it = shelves.iterator();
-        while (it.hasNext()) {
-            if (prefs.shelfHidden(it.next().id)) it.remove();
-        }
-
         orderShelves();
         for (Shelf s : shelves) orderItems(s);
     }
 
+    /** Launcher mode shows at most Continue Watching and one Favourites shelf for the active app. */
     private void orderShelves() {
-        String mode = prefs.shelfSort();
-
-        if (Prefs.SORT_MANUAL.equals(mode)) {
-            final List<String> order = prefs.shelfOrder();
-            if (order.isEmpty()) {
-                // carry an arrangement made before shelves had ids
-                applyLegacyOrder();
-                return;
-            }
-            final Map<String, Integer> rank = new LinkedHashMap<>();
-            for (int i = 0; i < order.size(); i++) rank.put(order.get(i), i);
-            Collections.sort(shelves, new java.util.Comparator<Shelf>() {
-                @Override public int compare(Shelf a, Shelf b) {
-                    Integer ra = rank.get(a.id), rb = rank.get(b.id);
-                    if (ra == null && rb == null) return 0;
-                    if (ra == null) return 1;
-                    if (rb == null) return -1;
-                    return Integer.compare(ra, rb);
-                }
-            });
-            return;
-        }
-
-        if (Prefs.SORT_COUNT.equals(mode)) {
-            Collections.sort(shelves, new java.util.Comparator<Shelf>() {
-                @Override public int compare(Shelf a, Shelf b) {
-                    return Integer.compare(b.items.size(), a.items.size());
-                }
-            });
-        } else if (Prefs.SORT_RECENT.equals(mode)) {
-            Collections.sort(shelves, new java.util.Comparator<Shelf>() {
-                @Override public int compare(Shelf a, Shelf b) {
-                    return Long.compare(newest(b.items), newest(a.items));
-                }
-            });
-        } else {
-            final java.text.Collator ru = java.text.Collator.getInstance(new java.util.Locale("ru", "RU"));
-            Collections.sort(shelves, new java.util.Comparator<Shelf>() {
-                @Override public int compare(Shelf a, Shelf b) {
-                    if (a.continueShelf != b.continueShelf) return a.continueShelf ? -1 : 1;
-                    return ru.compare(a.title, b.title);
-                }
-            });
-        }
         for (int i = 0; i < shelves.size(); i++) {
             if (shelves.get(i).continueShelf) {
                 Shelf s = shelves.remove(i);
@@ -593,29 +581,6 @@ public class MainActivity extends Activity {
                 break;
             }
         }
-    }
-
-    private void applyLegacyOrder() {
-        List<String> legacy = prefs.legacyShelfOrder();
-        if (legacy.isEmpty()) return;
-        final List<String> titles = legacy;
-        Collections.sort(shelves, new java.util.Comparator<Shelf>() {
-            @Override public int compare(Shelf a, Shelf b) {
-                int ia = titles.indexOf(a.title), ib = titles.indexOf(b.title);
-                if (ia < 0 && ib < 0) return 0;
-                if (ia < 0) return 1;
-                if (ib < 0) return -1;
-                return Integer.compare(ia, ib);
-            }
-        });
-        saveOrder();
-    }
-
-    private void saveOrder() {
-        List<String> ids = new ArrayList<>();
-        for (Shelf s : shelves) ids.add(s.id);
-        prefs.shelfOrder(ids);
-        prefs.shelfSort(Prefs.SORT_MANUAL);
     }
 
     private void orderItems(Shelf shelf) {
@@ -880,17 +845,17 @@ public class MainActivity extends Activity {
         String right = T.of("Избранное") + " • " + favourites;
         String gap = "    ";
         android.text.SpannableStringBuilder line = new android.text.SpannableStringBuilder(left + gap + right);
-        line.setSpan(new android.text.style.ForegroundColorSpan(history > 0 ? 0xFF7FD8C9 : 0x4DFFFFFF),
+        int accent = Ui.accent(prefs);
+        line.setSpan(new android.text.style.ForegroundColorSpan(history > 0 ? accent : 0x4DFFFFFF),
                 0, left.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-        line.setSpan(new android.text.style.ForegroundColorSpan(favourites > 0 ? 0xFF7FD8C9 : 0x4DFFFFFF),
+        line.setSpan(new android.text.style.ForegroundColorSpan(favourites > 0 ? accent : 0x4DFFFFFF),
                 left.length() + gap.length(), line.length(),
                 android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         appBadge.setText(line);
         appBadge.setVisibility(View.VISIBLE);
     }
 
-    /** Keeps the chosen app in the middle of the row, so it sits above its posters. */
-    /** The focused poster sits in the middle of the screen, not under the header or at the edge. */
+    /** Aligns the focused shelf cleanly to the top of the viewport so no orphaned lines peek above it. */
     private void centerCardVertically(final View card) {
         final int mine = ++verticalScrollVersion;
         card.post(new Runnable() {
@@ -899,17 +864,23 @@ public class MainActivity extends Activity {
                 View content = scroller.getChildCount() > 0 ? scroller.getChildAt(0) : null;
                 if (content == null) return;
 
-                int cardTop = card.getTop();
-                View parent = (View) card.getParent();
-                while (parent != null && parent != scroller) {
-                    cardTop += parent.getTop();
-                    parent = (View) parent.getParent();
+                View block = card.getTag() instanceof String ? blocks.get(card.getTag()) : null;
+                int target;
+                if (block != null) {
+                    target = block.getTop();
+                } else {
+                    int cardTop = card.getTop();
+                    View parent = (View) card.getParent();
+                    while (parent != null && parent != scroller) {
+                        cardTop += parent.getTop();
+                        parent = (View) parent.getParent();
+                    }
+                    if (parent == null) return;
+                    target = cardTop + card.getHeight() / 2 - scroller.getHeight() / 2;
                 }
-                if (parent == null) return;
 
                 int viewport = scroller.getHeight();
                 int maxScroll = Math.max(0, content.getHeight() - viewport);
-                int target = cardTop + card.getHeight() / 2 - viewport / 2;
                 int y = Math.max(0, Math.min(target, maxScroll));
                 if (Math.abs(y - scroller.getScrollY()) > dp(2)) scroller.smoothScrollTo(0, y);
             }
@@ -929,9 +900,16 @@ public class MainActivity extends Activity {
                 if (!(row instanceof HorizontalScrollView)) return;
                 HorizontalScrollView strip = (HorizontalScrollView) row;
                 View content = strip.getChildCount() > 0 ? strip.getChildAt(0) : null;
-                int max = content == null ? 0 : Math.max(0, content.getWidth() - strip.getWidth());
-                int target = tile.getLeft() + tile.getWidth() / 2 - strip.getWidth() / 2;
-                int x = Math.max(0, Math.min(target, max));
+                int width = strip.getWidth();
+                int max = content == null ? 0 : Math.max(0, content.getWidth() - width);
+                int step = dp(196) + dp(10);
+                int ideal = tile.getLeft() + tile.getWidth() / 2 - width / 2;
+                int lo = Math.max(0, tile.getRight() - width);
+                int hi = Math.min(max, Math.max(0, tile.getLeft()));
+                int snapped = Math.round((float) Math.max(0, ideal) / step) * step;
+                if (snapped < lo) snapped = ((lo + step - 1) / step) * step;
+                if (snapped > hi) snapped = (hi / step) * step;
+                int x = Math.max(0, Math.min(snapped, max));
                 if (Math.abs(x - strip.getScrollX()) > dp(2)) strip.smoothScrollTo(x, 0);
             }
         });
@@ -954,8 +932,11 @@ public class MainActivity extends Activity {
         block.setOrientation(LinearLayout.VERTICAL);
         block.setClipChildren(false);
         block.setClipToPadding(false);
-        // Fixed right inset for the detail panel: the posters never slide under it.
-        block.setPadding(0, 0, details != null ? details.width() + dp(44) : dp(384), 0);
+        boolean showPanel = prefs.showDetailsPanel();
+        int panelGap = showPanel ? dp(28) : 0;
+        int panelReserve = showPanel ? ((details != null ? details.width(prefs) : dp(336)) + panelGap) : 0;
+        // Fixed right inset for the detail panel when enabled: neither titles nor posters ever enter its zone.
+        block.setPadding(0, 0, panelReserve, dp(10));
 
         LinearLayout header = new LinearLayout(this);
         header.setOrientation(LinearLayout.HORIZONTAL);
@@ -977,12 +958,14 @@ public class MainActivity extends Activity {
         title.setText(shelf.title);
         title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 19);
         title.setTextColor(0xFFE2E8F0);
+        title.setSingleLine(true);
+        title.setEllipsize(android.text.TextUtils.TruncateAt.END);
         title.setTypeface(android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL));
         header.addView(title);
 
         LinearLayout.LayoutParams hlp = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        hlp.setMargins(dp(6), dp(14), 0, dp(8));
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        hlp.setMargins(dp(6), dp(12), 0, dp(8));
         header.setLayoutParams(hlp);
         block.addView(header);
 
@@ -994,21 +977,40 @@ public class MainActivity extends Activity {
             none.setPadding(dp(8), 0, 0, dp(12));
             block.addView(none);
         } else {
-            // Exactly three whole posters fit to the left of the detail panel; compute their width
-            // from the screen so the last one is never cut by the panel.
-            int margin = dp(16);
+            boolean hasPortrait = false;
+            for (Card.Item it : shelf.items) {
+                if (!Youtube.isYoutube(it.pkg)) {
+                    hasPortrait = true;
+                    break;
+                }
+            }
+            // Fit whole cards strictly inside the left zone (or full width when panel is hidden).
+            int margin = dp(14);
             int screenW = getResources().getDisplayMetrics().widthPixels;
-            int panelReserve = details != null ? details.width() + dp(44) : dp(384);
-            int avail = screenW - dp(48) - dp(48) - panelReserve;
-            int count = 3;
-            final int cardW = Math.max(dp(110), (avail - (count - 1) * margin) / count);
+            int avail = Math.max(dp(260), screenW - dp(48) - dp(48) - panelReserve);
+            String sizePref = prefs.posterSize();
+            int count;
+            if (!showPanel) {
+                if (hasPortrait) {
+                    count = Prefs.SMALL.equals(sizePref) ? 6 : Prefs.LARGE.equals(sizePref) ? 4 : 5;
+                } else {
+                    count = Prefs.SMALL.equals(sizePref) ? 4 : 3;
+                }
+            } else if (hasPortrait) {
+                count = Prefs.SMALL.equals(sizePref) ? 4 : Prefs.LARGE.equals(sizePref) ? 2 : 3;
+            } else {
+                count = Prefs.SMALL.equals(sizePref) ? 3 : 2;
+            }
+            int computedW = Math.max(dp(106), (avail - (count - 1) * margin) / count);
+            if (showPanel && hasPortrait && count == 2) computedW = Math.min(computedW, dp(192));
+            final int cardW = computedW;
 
             Row scroll = new Row(this);
             scroll.setStep(cardW + margin);
+            scroll.setStrictRightClip(showPanel);
             scroll.setHorizontalScrollBarEnabled(false);
-            // The row is clipped to its own bounds: without that a scrolled row paints the tail of
-            // the previous card in the page margin, and the row looks shifted against the one below.
-            scroll.setClipChildren(true);
+            scroll.setClipChildren(false);
+            scroll.setClipToPadding(false);
             LinearLayout line = new LinearLayout(this);
             line.setOrientation(LinearLayout.HORIZONTAL);
             line.setGravity(Gravity.TOP);
@@ -1024,7 +1026,7 @@ public class MainActivity extends Activity {
                     @Override public void onClick(View v) { open(item); }
                 }, new Runnable() {
                     @Override public void run() { askMenu(item, shelf); }
-                }, prefs, Youtube.isYoutube(item.pkg), cardW);
+                }, prefs, Youtube.isYoutube(item.pkg), cardW, hasPortrait);
                 card.setTag(shelf.id);
 
                 card.setFocusListener(new Card.FocusListener() {
@@ -1038,7 +1040,7 @@ public class MainActivity extends Activity {
 
                 LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                         cardW, LinearLayout.LayoutParams.WRAP_CONTENT);
-                lp.rightMargin = dp(16);
+                lp.rightMargin = margin;
                 card.setLayoutParams(lp);
                 line.addView(card);
                 cardsOfShelf.add(card);
@@ -1084,7 +1086,7 @@ public class MainActivity extends Activity {
             scroll.addView(line);
             // Exactly three whole posters fit to the left of the detail panel. A wider viewport
             // exposes a misleading sliver of the fourth card at the panel's edge.
-            int rowW = count * cardW + (count - 1) * margin;
+            int rowW = Math.min(avail, count * cardW + (count - 1) * margin);
             block.addView(scroll, new LinearLayout.LayoutParams(rowW,
                     LinearLayout.LayoutParams.WRAP_CONTENT));
             // At the end of a row the scroll stops a few pixels short of a card boundary, which
@@ -1384,7 +1386,7 @@ public class MainActivity extends Activity {
         // or align() snaps the row to the wrong boundaries and the tiles jump.
         row.setStep(dp(196) + dp(10));
         row.setHorizontalScrollBarEnabled(false);
-        row.setClipChildren(true);
+        row.setClipChildren(false);
         row.setClipToPadding(false);
         LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
@@ -1638,6 +1640,9 @@ public class MainActivity extends Activity {
                 v.setBackground(face(focused));
                 if (focused && pkg != null) lastFocusedAppPkg = pkg;
                 if (focused && details != null) details.hide();
+                if (focused && scroller != null && scroller.getScrollY() > 0) {
+                    scroller.smoothScrollTo(0, 0);
+                }
                 if (pendingSelect != null) clockHandler.removeCallbacks(pendingSelect);
                 if (focused && !building && !suppressAppSelect && pkg != null) {
                     pendingSelect = new Runnable() {
@@ -1750,15 +1755,13 @@ public class MainActivity extends Activity {
         LinearLayout buttons = new LinearLayout(this);
         buttons.setOrientation(LinearLayout.HORIZONTAL);
         buttons.setGravity(Gravity.TOP);
-        if (hasTuner()) {
-            tvInputsView = pill("▣", T.of("ТВ и входы"), new Runnable() {
-                @Override public void run() { openLiveTv(); }
-            }, false);
-            buttons.addView(tvInputsView);
-        }
+        tvInputsView = pill("▣", T.of("ТВ и входы"), new Runnable() {
+            @Override public void run() { openLiveTv(); }
+        }, false);
+        buttons.addView(tvInputsView);
         systemSettingsView = pill("⚙", T.of("Настройки ТВ"), new Runnable() {
             @Override public void run() { openSystemSettings(); }
-        }, buttons.getChildCount() > 0);
+        }, true);
         buttons.addView(systemSettingsView);
         TextView gear = pill("◆", "tvhistory", new Runnable() {
             @Override public void run() {
@@ -1770,24 +1773,45 @@ public class MainActivity extends Activity {
         gearView = gear;
         header.addView(buttons);
 
+        updateHeaderPrefs();
         updateClock();
         showWeather();
         return header;
     }
 
-    /** A rounded capsule with a glyph and a label, the way the header buttons look in the mockup. */
+    private void updateHeaderPrefs() {
+        if (tvInputsView != null) {
+            String mode = prefs.tvInputsMode();
+            boolean show = Prefs.TV_INPUTS_SHOW.equals(mode)
+                    || (!Prefs.TV_INPUTS_HIDE.equals(mode) && hasTuner());
+            if (tvInputsView instanceof TextView) {
+                ((TextView) tvInputsView).setText("▣  " + T.of("ТВ и входы"));
+            }
+            tvInputsView.setVisibility(show ? View.VISIBLE : View.GONE);
+            if (systemSettingsView != null && systemSettingsView.getLayoutParams() instanceof LinearLayout.LayoutParams) {
+                LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) systemSettingsView.getLayoutParams();
+                lp.leftMargin = show ? dp(10) : 0;
+                systemSettingsView.setLayoutParams(lp);
+            }
+        }
+        if (systemSettingsView instanceof TextView) {
+            ((TextView) systemSettingsView).setText("⚙  " + T.of("Настройки ТВ"));
+        }
+    }
+
+    /** A rounded frosted-glass capsule with a glyph and a label, matching the reference header. */
     private TextView pill(String glyph, String label, final Runnable action, boolean spaced) {
         TextView b = new TextView(this);
-        b.setText(glyph + "  " + label);
+        b.setText(glyph.isEmpty() ? label : (glyph + "  " + label));
         b.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
-        b.setTextColor(0xFFE6E1E6);
+        b.setTextColor(0xFFEDF1F7);
         b.setPadding(dp(14), dp(7), dp(14), dp(7));
         b.setFocusable(true);
         b.setClickable(true);
         GradientDrawable shape = new GradientDrawable();
-        shape.setCornerRadius(dp(22));
-        shape.setColor(0x1AFFFFFF);
-        shape.setStroke(dp(1), 0x1FFFFFFF);
+        shape.setCornerRadius(dp(20));
+        shape.setColor(0x73161A22);
+        shape.setStroke(dp(1), 0x2EFFFFFF);
         b.setBackground(shape);
         if (spaced) {
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
@@ -1799,9 +1823,9 @@ public class MainActivity extends Activity {
             @Override public void onFocusChange(View v, boolean focused) {
                 if (focused && details != null) details.hide();
                 GradientDrawable shape = new GradientDrawable();
-                shape.setCornerRadius(dp(22));
-                shape.setColor(focused ? 0x33FFFFFF : 0x1AFFFFFF);
-                shape.setStroke(dp(2), focused ? 0xFF5CE1E6 : 0x1FFFFFFF);
+                shape.setCornerRadius(dp(20));
+                shape.setColor(focused ? 0xBF1E2936 : 0x73161A22);
+                shape.setStroke(dp(focused ? 2 : 1), focused ? Ui.accent(prefs) : 0x2EFFFFFF);
                 v.setBackground(shape);
             }
         });
@@ -1881,7 +1905,13 @@ public class MainActivity extends Activity {
         }
         try {
             wallpaperView.setImageBitmap(android.graphics.BitmapFactory.decodeFile(file.getAbsolutePath()));
-            if (wallpaperScrim != null) wallpaperScrim.setVisibility(View.VISIBLE);
+            if (wallpaperScrim != null) {
+                String dim = prefs.backdropDim();
+                int color = Prefs.DIM_LOW.equals(dim) ? 0x730E0E10
+                        : Prefs.DIM_HIGH.equals(dim) ? 0xD90E0E10 : 0xB30E0E10;
+                wallpaperScrim.setBackgroundColor(color);
+                wallpaperScrim.setVisibility(View.VISIBLE);
+            }
         } catch (Throwable ignored) {
         }
     }
@@ -1899,6 +1929,11 @@ public class MainActivity extends Activity {
 
     private void showWeather() {
         if (weatherView == null) return;
+        if (!prefs.showWeather()) {
+            weatherView.setVisibility(View.GONE);
+            return;
+        }
+        weatherView.setVisibility(View.VISIBLE);
         String cached = Weather.cached(this);
         if (cached != null) {
             weatherView.setText(cached);
@@ -1909,7 +1944,7 @@ public class MainActivity extends Activity {
         Weather.load(this, new Weather.Callback() {
             @Override public void onResult(String line) {
                 weatherAsked = false;
-                if (line != null && weatherView != null) weatherView.setText(line);
+                if (line != null && weatherView != null && prefs.showWeather()) weatherView.setText(line);
             }
         });
     }
@@ -2007,16 +2042,16 @@ public class MainActivity extends Activity {
         return b;
     }
 
-    /** Material dark roles: the focus is an accent-tinted surface, the text never turns dark. */
+    /** Frosted dark glass roles: focus is an accent-outlined glass surface, text stays bright. */
     private GradientDrawable face(boolean focused) {
         GradientDrawable d = new GradientDrawable();
-        d.setCornerRadius(dp(10));
+        d.setCornerRadius(dp(12));
         if (focused) {
-            d.setColor(0xF22A303A);
+            d.setColor(0xEB222A36);
             d.setStroke(dp(2), Ui.accent(prefs));
         } else {
-            d.setColor(0xD91C2028);
-            d.setStroke(dp(1), 0x26FFFFFF);
+            d.setColor(0xBA181C24);
+            d.setStroke(dp(1), 0x24FFFFFF);
         }
         return d;
     }

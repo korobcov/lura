@@ -10,7 +10,6 @@ import android.view.View;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
-import android.widget.ScrollView;
 import android.widget.TextView;
 
 import org.json.JSONObject;
@@ -35,7 +34,6 @@ final class Panel {
     private final View divider;
     private final FrameLayout barTrack;
     private final View bar;
-    private final ScrollView overviewScroll;
     private final Handler ui = new Handler(Looper.getMainLooper());
 
     /** Told when the panel appears or goes: the shelves give it room. */
@@ -56,6 +54,10 @@ final class Panel {
         return panelWidth;
     }
 
+    int width(Prefs prefs) {
+        return prefs == null || prefs.showDetailsPanel() ? panelWidth : 0;
+    }
+
     void placeAbove(View content) {
         backdrop.bringToFront();
         scrim.bringToFront();
@@ -69,6 +71,7 @@ final class Panel {
     private String shownKey;
     private String backdropKey;
     private int token;
+    private boolean currentHasProgress;
 
     Panel(Activity host, FrameLayout frame) {
         this.host = host;
@@ -83,14 +86,14 @@ final class Panel {
         // Two layers: the whole screen dimmed a little, and the left edge darkened more so the
         // clock, the date and the app row always read over a bright frame.
         scrim = new View(host);
-        scrim.setBackgroundColor(0x2E0D1015);
+        scrim.setBackgroundColor(0x240D1015);
         scrim.setAlpha(0f);
         frame.addView(scrim, 1, new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
 
         leftScrim = new View(host);
         GradientDrawable leftFade = new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
-                new int[]{0x8C0D1015, 0x4D0D1015, 0x000D1015});
+                new int[]{0xBF0D1015, 0x590D1015, 0x000D1015});
         leftScrim.setBackground(leftFade);
         leftScrim.setAlpha(0f);
         frame.addView(leftScrim, 2, new FrameLayout.LayoutParams(
@@ -98,7 +101,7 @@ final class Panel {
 
         topScrim = new View(host);
         GradientDrawable topFade = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-                new int[]{0x590D1015, 0x1A0D1015, 0x000D1015});
+                new int[]{0x520D1015, 0x180D1015, 0x000D1015});
         topScrim.setBackground(topFade);
         topScrim.setAlpha(0f);
         frame.addView(topScrim, 3, new FrameLayout.LayoutParams(
@@ -106,7 +109,7 @@ final class Panel {
 
         bottomScrim = new View(host);
         GradientDrawable bottomFade = new GradientDrawable(GradientDrawable.Orientation.BOTTOM_TOP,
-                new int[]{0x6E0D1015, 0x210D1015, 0x000D1015});
+                new int[]{0x800D1015, 0x260D1015, 0x000D1015});
         bottomScrim.setBackground(bottomFade);
         bottomScrim.setAlpha(0f);
         frame.addView(bottomScrim, 4, new FrameLayout.LayoutParams(
@@ -114,84 +117,143 @@ final class Panel {
 
         panel = new LinearLayout(host);
         panel.setOrientation(LinearLayout.VERTICAL);
-        panel.setPadding(dp(24), dp(20), dp(24), dp(24));
+        panel.setPadding(dp(22), dp(18), dp(22), dp(18));
         GradientDrawable bg = new GradientDrawable();
-        bg.setColor(0xE6181C24);   // 90%: the text stays readable over any frame
-        bg.setCornerRadius(dp(13));
-        bg.setStroke(dp(1), 0x33FFFFFF);
+        bg.setColor(0xDE161A22);   // ~87% dark frosted glass, as on the reference
+        bg.setCornerRadius(dp(16));
+        bg.setStroke(dp(1), 0x29FFFFFF);
         panel.setBackground(bg);
+        panel.setElevation(dp(10));
         panel.setAlpha(0f);
 
         title = new TextView(host);
         title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 20);
         title.setTypeface(android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.BOLD));
-        title.setTextColor(0xFFF2F2F5);
-        title.setMaxLines(2);   // long titles wrap instead of being chopped
+        title.setTextColor(0xFFFFFFFF);
+        title.setSingleLine(false);
+        title.setMaxLines(2);
+        title.setLineSpacing(dp(1), 1f);
         title.setEllipsize(android.text.TextUtils.TruncateAt.END);
         panel.addView(title);
 
         meta = new TextView(host);
-        meta.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+        meta.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f);
         meta.setTextColor(0xFF94A3B8);
-        meta.setPadding(0, dp(8), 0, dp(12));
+        meta.setMaxLines(2);
+        meta.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        meta.setPadding(0, dp(6), 0, dp(10));
         panel.addView(meta);
 
-        overviewScroll = new ScrollView(host);
-        overviewScroll.setFocusable(false);
-        overviewScroll.setVerticalScrollBarEnabled(false);
         overview = new TextView(host);
         overview.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
         overview.setTextColor(0xFFCBD5E1);
         overview.setLineSpacing(dp(2), 1f);
-        overview.setMaxLines(6);
+        overview.setMaxLines(4);
         overview.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        overviewScroll.addView(overview);
-        panel.addView(overviewScroll, new LinearLayout.LayoutParams(
+        panel.addView(overview, new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
 
         divider = new View(host);
         GradientDrawable line = new GradientDrawable();
-        line.setColor(0x33FFFFFF);
+        line.setColor(0x26FFFFFF);
         divider.setBackground(line);
         LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, dp(1));
-        dlp.topMargin = dp(14);
+        dlp.topMargin = dp(12);
         panel.addView(divider, dlp);
 
         progress = new TextView(host);
-        progress.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
-        progress.setTextColor(0xFF94A3B8);
-        progress.setPadding(0, dp(14), 0, dp(4));
+        progress.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+        progress.setTextColor(0xFFCBD5E1);
+        progress.setSingleLine(true);
+        progress.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        progress.setPadding(0, dp(10), 0, dp(6));
         panel.addView(progress);
 
         barTrack = new FrameLayout(host);
         GradientDrawable track = new GradientDrawable();
         track.setCornerRadius(dp(2));
-        track.setColor(0x55FFFFFF);
+        track.setColor(0x38FFFFFF);
         barTrack.setBackground(track);
         bar = new View(host);
-        bar.setBackgroundColor(0xFF7FD8C9);
+        GradientDrawable fill = new GradientDrawable();
+        fill.setCornerRadius(dp(2));
+        fill.setColor(0xFF5CE1E6);
+        bar.setBackground(fill);
         barTrack.addView(bar, new FrameLayout.LayoutParams(0, FrameLayout.LayoutParams.MATCH_PARENT));
         panel.addView(barTrack, new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, dp(3)));
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(4)));
 
-        // Only reserve the height that the available facts actually use. An empty overview must not
-        // leave a tall blank card over the shelf below.
-        panelWidth = dp(300);
+        // Responsive ~35% width on 1080p TVs, with safe overscan margins so it never crowds the
+        // bottom screen edge or rises into the apps row above.
+        int screenW = host.getResources().getDisplayMetrics().widthPixels;
+        panelWidth = Math.max(dp(316), Math.min(dp(356), (int) (screenW * 0.35f)));
         FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
                 panelWidth, FrameLayout.LayoutParams.WRAP_CONTENT);
         lp.gravity = Gravity.END | Gravity.BOTTOM;
         lp.rightMargin = dp(48);
-        lp.bottomMargin = dp(48);
+        lp.bottomMargin = dp(36);
         frame.addView(panel, lp);
+        applyPrefs(new Prefs(host));
         panel.setVisibility(View.GONE);
         backdrop.setVisibility(View.GONE);
         scrim.setVisibility(View.GONE);
+        leftScrim.setVisibility(View.GONE);
+        topScrim.setVisibility(View.GONE);
+        bottomScrim.setVisibility(View.GONE);
+    }
+
+    void applyPrefs(Prefs prefs) {
+        if (prefs == null) return;
+        GradientDrawable fill = new GradientDrawable();
+        fill.setCornerRadius(dp(2));
+        fill.setColor(Ui.accent(prefs));
+        bar.setBackground(fill);
+
+        String dim = prefs.backdropDim();
+        if (Prefs.DIM_LOW.equals(dim)) {
+            scrim.setBackgroundColor(0x140D1015);
+            leftScrim.setBackground(new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
+                    new int[]{0x990D1015, 0x3D0D1015, 0x000D1015}));
+            bottomScrim.setBackground(new GradientDrawable(GradientDrawable.Orientation.BOTTOM_TOP,
+                    new int[]{0x590D1015, 0x180D1015, 0x000D1015}));
+        } else if (Prefs.DIM_HIGH.equals(dim)) {
+            scrim.setBackgroundColor(0x590D1015);
+            leftScrim.setBackground(new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
+                    new int[]{0xE00D1015, 0x800D1015, 0x000D1015}));
+            bottomScrim.setBackground(new GradientDrawable(GradientDrawable.Orientation.BOTTOM_TOP,
+                    new int[]{0xB80D1015, 0x4D0D1015, 0x000D1015}));
+        } else {
+            scrim.setBackgroundColor(0x240D1015);
+            leftScrim.setBackground(new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
+                    new int[]{0xBF0D1015, 0x590D1015, 0x000D1015}));
+            bottomScrim.setBackground(new GradientDrawable(GradientDrawable.Orientation.BOTTOM_TOP,
+                    new int[]{0x800D1015, 0x260D1015, 0x000D1015}));
+        }
+
+        if (!prefs.showBackdrop()) {
+            backdropKey = null;
+            backdrop.setImageDrawable(null);
+            backdrop.setVisibility(View.GONE);
+            scrim.setVisibility(View.GONE);
+            leftScrim.setVisibility(View.GONE);
+            topScrim.setVisibility(View.GONE);
+            bottomScrim.setVisibility(View.GONE);
+        }
+        if (!prefs.showDetailsPanel()) {
+            shownKey = null;
+            panel.setVisibility(View.GONE);
+        }
     }
 
     /** Only the picture behind the shelves: shown at start and while the focus is on an app. */
     void showBackdrop(final Card.Item item) {
         if (item == null) return;
+        Prefs p = new Prefs(host);
+        if (!p.showBackdrop()) {
+            applyPrefs(p);
+            return;
+        }
         final String key = itemKey(item);
         if (key.equals(backdropKey) && backdrop.getVisibility() == View.VISIBLE) return;
         backdropKey = key;
@@ -202,74 +264,120 @@ final class Panel {
 
     /** Facts for the focused card; TMDB fills in the rest when it answers. */
     void show(final Card.Item item) {
+        Prefs p = new Prefs(host);
+        applyPrefs(p);
+        boolean wantPanel = p.showDetailsPanel();
+        boolean wantBackdrop = p.showBackdrop();
+        if (!wantPanel && !wantBackdrop) return;
+
         final String key = itemKey(item);
-        if (key.equals(shownKey) && panel.getVisibility() == View.VISIBLE) return;
+        if (key.equals(shownKey) && (!wantPanel || panel.getVisibility() == View.VISIBLE)) return;
         shownKey = key;
-        backdropKey = key;
+        backdropKey = wantBackdrop ? key : null;
         final int mine = ++token;
 
-        title.setText(item.title);
-        String kind = Youtube.isYoutube(item.pkg) ? null : item.series ? T.of("сериал") : T.of("фильм");
-        meta.setText(RatingLine.make(host, null, kind,
-                item.season, item.episode, item.app, 0, null));
-        overview.setText("");
-        overviewScroll.setVisibility(View.GONE);
         String progressText = progressLine(item);
         boolean hasProgress = !progressText.isEmpty();
-        progress.setText(progressText);
-        progress.setVisibility(hasProgress ? View.VISIBLE : View.GONE);
-        divider.setVisibility(hasProgress ? View.VISIBLE : View.GONE);
-        if (hasProgress) {
-            final int percent = Math.max(0, Math.min(100,
-                    Math.round(100f * item.position / item.duration)));
-            barTrack.setVisibility(View.VISIBLE);
-            barTrack.post(new Runnable() {
-                @Override public void run() {
-                    if (mine != token) return;
-                    int width = barTrack.getWidth();
-                    if (width <= 0) width = panelWidth - panel.getPaddingLeft() - panel.getPaddingRight();
-                    FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) bar.getLayoutParams();
-                    lp.width = Math.max(percent == 0 ? 0 : 1, width * percent / 100);
-                    lp.height = FrameLayout.LayoutParams.MATCH_PARENT;
-                    bar.setLayoutParams(lp);
-                }
-            });
+        currentHasProgress = hasProgress;
+
+        if (wantPanel) {
+            title.setText(item.title);
+            String kind = Youtube.isYoutube(item.pkg) ? null : item.series ? T.of("сериал") : T.of("фильм");
+            meta.setText(RatingLine.make(host, null, kind,
+                    item.season, item.episode, item.app, 0, null));
+            setOverviewText("", hasProgress ? 4 : 5);
+            progress.setText(progressText);
+            progress.setVisibility(hasProgress ? View.VISIBLE : View.GONE);
+            divider.setVisibility(hasProgress ? View.VISIBLE : View.GONE);
+            if (hasProgress) {
+                final int percent = Math.max(0, Math.min(100,
+                        Math.round(100f * item.position / item.duration)));
+                barTrack.setVisibility(View.VISIBLE);
+                barTrack.post(new Runnable() {
+                    @Override public void run() {
+                        if (mine != token) return;
+                        int width = barTrack.getWidth();
+                        if (width <= 0) width = panelWidth - panel.getPaddingLeft() - panel.getPaddingRight();
+                        FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) bar.getLayoutParams();
+                        lp.width = Math.max(percent == 0 ? 0 : 1, width * percent / 100);
+                        lp.height = FrameLayout.LayoutParams.MATCH_PARENT;
+                        bar.setLayoutParams(lp);
+                    }
+                });
+            } else {
+                barTrack.setVisibility(View.GONE);
+            }
+            reveal(true);
         } else {
-            barTrack.setVisibility(View.GONE);
+            if (wantBackdrop) revealBackdrop();
         }
 
-        reveal(true);
-        if (item.poster != null && !item.poster.isEmpty()) paintBackdrop(item.poster);
+        if (wantBackdrop && item.poster != null && !item.poster.isEmpty()) paintBackdrop(item.poster);
 
         Tmdb.find(host, item.title, item.series, new Tmdb.Callback() {
             @Override public void onResult(JSONObject json) {
                 if (mine != token || host.isFinishing()) return;
                 if (json == null) {
-                    loadYoutubeOverview(item, mine);
+                    if (wantPanel) loadYoutubeOverview(item, mine);
                     return;
                 }
-                String name = Tmdb.localizedTitle(json);
-                if (name != null && !name.isEmpty()) title.setText(name);
-                showMeta(item, json, null);
-                if (!Youtube.isYoutube(item.pkg)) {
-                    String omdbTitle = Tmdb.text(json, "original_title");
-                    if (omdbTitle == null) omdbTitle = Tmdb.text(json, "original_name");
-                    if (omdbTitle == null) omdbTitle = Tmdb.text(json, "title");
-                    if (omdbTitle == null) omdbTitle = Tmdb.text(json, "name");
-                    Omdb.ratings(host, omdbTitle, Tmdb.year(json), item.series, new Omdb.Callback() {
-                        @Override public void onResult(String ratings) {
-                            if (mine == token && !host.isFinishing()) showMeta(item, json, ratings);
-                        }
-                    });
+                if (wantPanel) {
+                    String name = Tmdb.localizedTitle(json);
+                    if (name != null && !name.isEmpty()) title.setText(name);
+                    showMeta(item, json, null);
+                    if (!Youtube.isYoutube(item.pkg)) {
+                        String omdbTitle = Tmdb.text(json, "original_title");
+                        if (omdbTitle == null) omdbTitle = Tmdb.text(json, "original_name");
+                        if (omdbTitle == null) omdbTitle = Tmdb.text(json, "title");
+                        if (omdbTitle == null) omdbTitle = Tmdb.text(json, "name");
+                        Omdb.ratings(host, omdbTitle, Tmdb.year(json), item.series, new Omdb.Callback() {
+                            @Override public void onResult(String ratings) {
+                                if (mine == token && !host.isFinishing()) showMeta(item, json, ratings);
+                            }
+                        });
+                    }
+                    setOverviewText(Tmdb.text(json, "overview"), currentHasProgress ? 4 : 5);
+                    loadYoutubeOverview(item, mine);
                 }
-                String text = Tmdb.text(json, "overview");
-                if (text != null && !text.isEmpty()) {
-                    overview.setText(text);
-                    overviewScroll.setVisibility(View.VISIBLE);
+                if (wantBackdrop) {
+                    String bg = Tmdb.backdropUrl(json);
+                    if (bg != null) paintBackdrop(bg);
                 }
-                loadYoutubeOverview(item, mine);
-                String bg = Tmdb.backdropUrl(json);
-                if (bg != null) paintBackdrop(bg);
+            }
+        });
+    }
+
+    /** Normalizes whitespace and trims at a clean word boundary instead of chopping mid-word. */
+    private void setOverviewText(String raw, final int maxLines) {
+        final String clean = raw == null ? "" : raw.replaceAll("\\s+", " ").trim();
+        if (clean.isEmpty()) {
+            overview.setText("");
+            overview.setVisibility(View.GONE);
+            return;
+        }
+        overview.setMaxLines(maxLines);
+        overview.setVisibility(View.VISIBLE);
+        overview.setText(clean);
+        final int mine = token;
+        overview.post(new Runnable() {
+            @Override public void run() {
+                if (mine != token || host.isFinishing()) return;
+                android.text.Layout layout = overview.getLayout();
+                if (layout == null) return;
+                int lines = layout.getLineCount();
+                if (lines == 0) return;
+                int last = Math.min(maxLines, lines) - 1;
+                if (lines <= maxLines && layout.getEllipsisCount(last) == 0) return;
+                int cut = layout.getEllipsisCount(last) > 0
+                        ? layout.getLineStart(last) + layout.getEllipsisStart(last)
+                        : layout.getLineVisibleEnd(last);
+                cut = Math.max(0, Math.min(cut, clean.length()));
+                if (cut < clean.length()) {
+                    int sp = clean.lastIndexOf(' ', Math.max(0, cut - 1));
+                    if (sp > cut / 2) cut = sp;
+                }
+                String trimmed = clean.substring(0, cut).replaceAll("[,;:\\-—–(\\[\\s]+$", "");
+                if (!trimmed.isEmpty()) overview.setText(trimmed + "…");
             }
         });
     }
@@ -286,8 +394,7 @@ final class Panel {
         Youtube.overview(host, item.intentUri, new Youtube.Callback() {
             @Override public void onResult(String text) {
                 if (mine == token && !host.isFinishing() && text != null && !text.isEmpty()) {
-                    overview.setText(text);
-                    overviewScroll.setVisibility(View.VISIBLE);
+                    setOverviewText(text, currentHasProgress ? 4 : 5);
                 }
             }
         });
@@ -341,12 +448,8 @@ final class Panel {
     private void reveal(boolean visible) {
         if (listener != null) listener.onPanelVisible(visible);
         if (visible) {
-            panel.setVisibility(View.VISIBLE);
-            backdrop.setVisibility(View.VISIBLE);
-            scrim.setVisibility(View.VISIBLE);
-            leftScrim.setVisibility(View.VISIBLE);
-            topScrim.setVisibility(View.VISIBLE);
-            bottomScrim.setVisibility(View.VISIBLE);
+            if (new Prefs(host).showDetailsPanel()) panel.setVisibility(View.VISIBLE);
+            if (new Prefs(host).showBackdrop()) revealBackdrop();
             panel.setAlpha(1f);
             panel.setTranslationX(0f);
         } else {

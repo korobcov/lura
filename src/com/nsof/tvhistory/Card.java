@@ -45,6 +45,16 @@ final class Card extends LinearLayout {
     /** Explicit width and orientation: YouTube uses 16:9, films and series use a portrait 2:3 poster. */
     Card(Context ctx, Item item, View.OnClickListener click, final Runnable longPress, Prefs prefs,
          boolean landscape, int wPx) {
+        this(ctx, item, click, longPress, prefs, landscape, wPx, !landscape);
+    }
+
+    /**
+     * When {@code reservePortraitSlot} is true in a mixed row, a 16:9 YouTube thumbnail aligns to
+     * the bottom of the portrait slot so its title sits right below the image and shares one
+     * baseline with neighbouring film posters. In a pure-YouTube row it uses its natural 16:9 height.
+     */
+    Card(Context ctx, Item item, View.OnClickListener click, final Runnable longPress, Prefs prefs,
+         boolean landscape, int wPx, boolean reservePortraitSlot) {
         super(ctx);
         final int W = wPx;
         final Ui.Theme theme = Ui.of(prefs);
@@ -56,13 +66,13 @@ final class Card extends LinearLayout {
         // Portrait art keeps the full TMDB poster; YouTube thumbnails retain their native 16:9 shape.
         widthPx = W - dp(12);
         final int artH = landscape ? (int) (widthPx * 0.5625f) : (int) (widthPx * 1.5f);
-        final int slotH = (int) (widthPx * 1.5f);
+        final int slotH = reservePortraitSlot ? (int) (widthPx * 1.5f) : artH;
 
         FrameLayout artSlot = new FrameLayout(ctx);
         artSlot.setLayoutParams(new LinearLayout.LayoutParams(widthPx, slotH));
         FrameLayout art = new FrameLayout(ctx);
         FrameLayout.LayoutParams artLp = new FrameLayout.LayoutParams(widthPx, artH);
-        artLp.gravity = Gravity.TOP;
+        artLp.gravity = (landscape && reservePortraitSlot) ? Gravity.BOTTOM : Gravity.TOP;
         art.setLayoutParams(artLp);
         GradientDrawable frame = new GradientDrawable();
         frame.setColor(0x00000000);
@@ -73,7 +83,7 @@ final class Card extends LinearLayout {
         GradientDrawable ringShape = new GradientDrawable();
         ringShape.setColor(0x00000000);
         ringShape.setCornerRadius(dp(10));
-        ringShape.setStroke(dp(3), 0xFF6FF0F5);
+        ringShape.setStroke(dp(3), Ui.accent(prefs));
         ring.setBackground(ringShape);
         ring.setLayoutParams(new FrameLayout.LayoutParams(widthPx, artH));
         ring.setVisibility(View.GONE);
@@ -106,7 +116,7 @@ final class Card extends LinearLayout {
             View fill = new View(ctx);
             fill.setBackgroundColor(theme.progress);   // never the same colour as the focus frame
             FrameLayout.LayoutParams flp = new FrameLayout.LayoutParams(
-                    Math.max(dp(2), (int) ((W - dp(24)) * item.progress())), dp(5));
+                    Math.max(dp(4), (int) ((widthPx - dp(12)) * item.progress())), dp(5));
             flp.gravity = Gravity.BOTTOM;
             flp.setMargins(dp(6), 0, dp(6), dp(6));
             fill.setLayoutParams(flp);
@@ -138,8 +148,9 @@ final class Card extends LinearLayout {
         final TextView title = new TextView(ctx);
         titleView = title;
         title.setText(shortTitle(item.title));
-        title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
+        title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
         title.setTextColor(0xFFE6E1E6);
+        title.setLineSpacing(dp(1), 1f);
         // Two lines keep the row compact; long titles are ellipsized at a word boundary.
         title.setMaxLines(2);
         title.setEllipsize(TextUtils.TruncateAt.END);
@@ -164,6 +175,8 @@ final class Card extends LinearLayout {
             ep.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
             ep.setTextColor(0xFFCAC4CE);
             ep.setPadding(0, dp(2), 0, 0);
+            ep.setSingleLine(true);
+            ep.setEllipsize(TextUtils.TruncateAt.END);
             addView(ep);
         }
 
@@ -258,9 +271,9 @@ final class Card extends LinearLayout {
 
     /** Two lines hold about this much; cutting at a space avoids a clipped word on the card. */
     static String shortTitle(String title) {
-        if (title == null || title.length() <= 56) return title;
-        int cut = title.lastIndexOf(' ', 56);
-        return title.substring(0, cut > 0 ? cut : 56).trim() + "…";
+        if (title == null || title.length() <= 72) return title;
+        int cut = title.lastIndexOf(' ', 72);
+        return title.substring(0, cut > 0 ? cut : 72).trim() + "…";
     }
 
     private int dp(int v) {
