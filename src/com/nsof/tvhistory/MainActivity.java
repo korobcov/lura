@@ -110,6 +110,41 @@ public class MainActivity extends Activity {
     private boolean returnToAllApps;
     private String lastFocusedAppPkg;
     private boolean lastFocusedAllApps;
+    private String firstAppPkg;
+    private boolean initialFocusDone;
+    private boolean resumed;
+    private android.media.tv.TvInputManager tvInputManager;
+    private final android.media.tv.TvInputManager.TvInputCallback tvInputCallback =
+            new android.media.tv.TvInputManager.TvInputCallback() {
+                @Override public void onInputAdded(String inputId) {
+                    clockHandler.post(new Runnable() {
+                        @Override public void run() { updateHeaderPrefs(); }
+                    });
+                }
+
+                @Override public void onInputRemoved(String inputId) {
+                    clockHandler.post(new Runnable() {
+                        @Override public void run() { updateHeaderPrefs(); }
+                    });
+                }
+            };
+    private final Runnable listingsReload = new Runnable() {
+        @Override public void run() {
+            if (!resumed || movePkg != null || menuOpen) return;
+            View cur = getCurrentFocus();
+            if (cur != null && cur.getTag() instanceof String && appTiles.containsKey(cur.getTag())) {
+                focusAppPkg = (String) cur.getTag();
+            }
+            rebuild();
+        }
+    };
+    private final android.database.ContentObserver listingsObserver =
+            new android.database.ContentObserver(clockHandler) {
+                @Override public void onChange(boolean selfChange) {
+                    clockHandler.removeCallbacks(listingsReload);
+                    clockHandler.postDelayed(listingsReload, 800);
+                }
+            };
 
     /** A shelf: stable id for storage, the title the viewer reads, and its cards. */
     private static final class Shelf {
@@ -222,20 +257,50 @@ public class MainActivity extends Activity {
         });
         setContentView(frame);
         clockHandler.postDelayed(tick, 20_000);
+        try {
+            tvInputManager = (android.media.tv.TvInputManager) getSystemService(Context.TV_INPUT_SERVICE);
+            if (tvInputManager != null) {
+                tvInputManager.registerCallback(tvInputCallback, clockHandler);
+            }
+        } catch (Throwable ignored) {}
+        try {
+            ContentResolver cr = getContentResolver();
+            cr.registerContentObserver(Uri.parse(WATCH_NEXT), true, listingsObserver);
+            cr.registerContentObserver(Uri.parse(PREVIEW), true, listingsObserver);
+        } catch (Throwable ignored) {}
     }
 
     @Override protected void onDestroy() {
         clockHandler.removeCallbacks(tick);
+        clockHandler.removeCallbacks(listingsReload);
+        try {
+            if (tvInputManager != null) tvInputManager.unregisterCallback(tvInputCallback);
+        } catch (Throwable ignored) {}
+        try {
+            getContentResolver().unregisterContentObserver(listingsObserver);
+        } catch (Throwable ignored) {}
         super.onDestroy();
     }
 
     @Override protected void onPause() {
+        resumed = false;
+        clockHandler.removeCallbacks(listingsReload);
         super.onPause();
     }
 
+    @Override public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (!hasFocus || initialFocusDone || firstCard == null) return;
+        initialFocusDone = true;
+        View cur = getCurrentFocus();
+        if (cur == null || cur == tvInputsView || cur == systemSettingsView || cur == gearView) {
+            restoreFocus(firstCard, selectedPkg, false);
+        }
+    }
 
     @Override protected void onResume() {
         super.onResume();
+        resumed = true;
         T.init(prefs);   // the interface language may have been changed in the settings panel
         if (checkSelfPermission(PERM) != PackageManager.PERMISSION_GRANTED) {
             requestPermissions(new String[]{PERM}, 1);
@@ -664,6 +729,10 @@ public class MainActivity extends Activity {
             } finally {
                 building = false;
             }
+            if ((selectedPkg == null || !appTiles.containsKey(selectedPkg)) && firstAppPkg != null) {
+                selectedPkg = firstAppPkg;
+                if (lastFocusedAppPkg == null) lastFocusedAppPkg = firstAppPkg;
+            }
         }
 
         String restoreAppPkg = null;
@@ -775,9 +844,12 @@ public class MainActivity extends Activity {
         suppressAppSelect = true;
         target.post(new Runnable() {
             @Override public void run() {
-                // ScrollView brings a focused child into view by itself; asking twice made it jump.
-                target.requestFocus();
-                suppressAppSelect = false;
+                try {
+                    // ScrollView brings a focused child into view by itself; asking twice made it jump.
+                    target.requestFocus();
+                } finally {
+                    suppressAppSelect = false;
+                }
             }
         });
         if (target == allAppsView) {
@@ -1358,6 +1430,7 @@ public class MainActivity extends Activity {
 
     /** The first shelf is the box itself: the apps, with "all apps" as the last tile. */
     private void addAppsRow() {
+        firstAppPkg = null;
         final List<AppList.App> apps = AppList.launchers(this, false, prefs.appOrder(), prefs.appHidden());
         if (apps.isEmpty()) return;
 
@@ -1404,6 +1477,7 @@ public class MainActivity extends Activity {
         block.addView(row);
 
         for (AppList.App app : apps) {
+            if (firstAppPkg == null) firstAppPkg = app.pkg;
             line.addView(appTile(app.pkg, app.label, app.icon,
                     new Runnable() {
                         @Override public void run() {
@@ -1885,9 +1959,18 @@ public class MainActivity extends Activity {
     /** True when the box has live TV at all: sticks and most boxes do not. */
     private boolean hasTuner() {
         try {
+            if (getPackageManager().hasSystemFeature(PackageManager.FEATURE_LIVE_TV)) return true;
+        } catch (Throwable ignored) {
+        }
+        try {
             android.media.tv.TvInputManager tim =
                     (android.media.tv.TvInputManager) getSystemService(Context.TV_INPUT_SERVICE);
             if (tim != null && !tim.getTvInputList().isEmpty()) return true;
+        } catch (Throwable ignored) {
+        }
+        try {
+            if (new Intent(Intent.ACTION_VIEW, android.media.tv.TvContract.Channels.CONTENT_URI)
+                    .resolveActivity(getPackageManager()) != null) return true;
         } catch (Throwable ignored) {
         }
         try {
