@@ -185,27 +185,24 @@ final class Wallpaper {
     }
 
     private static Bitmap fetchThemeBitmap(Context ctx, Prefs prefs, String theme) {
-        String url = null;
+        String url;
         if (Prefs.BG_CINEMA.equals(theme)) {
-            Bitmap cinema = fetchCinema(ctx, prefs);
-            if (cinema != null) return cinema;
-            url = fetchBingUrl();
+            return fetchCinema(ctx, prefs);
         } else if (Prefs.BG_BING.equals(theme)) {
             url = fetchBingUrl();
         } else {
             url = fetchWallhavenUrl(queryFor(theme));
-            if (url == null) url = fetchBingUrl();
         }
         return url == null ? null : downloadBitmap(url);
     }
 
     private static String queryFor(String theme) {
-        if (Prefs.BG_NATURE.equals(theme)) return "nature+landscape";
-        if (Prefs.BG_SPACE.equals(theme)) return "space+nebula+galaxy";
-        if (Prefs.BG_CITY.equals(theme)) return "night+city+neon";
-        if (Prefs.BG_MOUNTAINS.equals(theme)) return "mountains+landscape";
-        if (Prefs.BG_OCEAN.equals(theme)) return "ocean+sea+waves";
-        if (Prefs.BG_MINIMAL.equals(theme)) return "minimalism+dark+abstract";
+        if (Prefs.BG_NATURE.equals(theme)) return "nature";
+        if (Prefs.BG_SPACE.equals(theme)) return "space";
+        if (Prefs.BG_CITY.equals(theme)) return "cityscape";
+        if (Prefs.BG_MOUNTAINS.equals(theme)) return "mountains";
+        if (Prefs.BG_OCEAN.equals(theme)) return "ocean";
+        if (Prefs.BG_MINIMAL.equals(theme)) return "minimalism";
         return "landscape";
     }
 
@@ -227,7 +224,7 @@ final class Wallpaper {
     private static String fetchWallhavenUrl(String query) {
         try {
             String url = "https://wallhaven.cc/api/v1/search?q=" + query
-                    + "&atleast=1920x1080&purity=100&sorting=toplist&page=1";
+                    + "&categories=100&purity=100&atleast=1920x1080&ratios=16x9&sorting=toplist&page=1";
             JSONObject root = getJson(url);
             JSONArray data = root == null ? null : root.optJSONArray("data");
             if (data == null || data.length() == 0) return null;
