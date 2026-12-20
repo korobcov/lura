@@ -58,7 +58,6 @@ final class Card extends LinearLayout {
          boolean landscape, int wPx, boolean reservePortraitSlot) {
         super(ctx);
         final int W = wPx;
-        final Ui.Theme theme = Ui.of(prefs);
         pkg = item.pkg;
         setOrientation(VERTICAL);
         setFocusable(true);
@@ -104,25 +103,6 @@ final class Card extends LinearLayout {
         art.addView(poster);
         this.ring = ring;
         ImageLoader.loadCard(ctx, item.poster, poster, blurBack);
-
-        if (item.progress() > 0f && item.progress() < 1f) {
-            FrameLayout track = new FrameLayout(ctx);
-            FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(LayoutParams.MATCH_PARENT, dp(5));
-            lp.gravity = Gravity.BOTTOM;
-            lp.setMargins(dp(6), 0, dp(6), dp(6));   // inside the focus frame, not on top of it
-            track.setLayoutParams(lp);
-            track.setBackgroundColor(0x88000000);
-            art.addView(track);
-
-            View fill = new View(ctx);
-            fill.setBackgroundColor(theme.progress);   // never the same colour as the focus frame
-            FrameLayout.LayoutParams flp = new FrameLayout.LayoutParams(
-                    Math.max(dp(4), (int) ((widthPx - dp(12)) * item.progress())), dp(5));
-            flp.gravity = Gravity.BOTTOM;
-            flp.setMargins(dp(6), 0, dp(6), dp(6));
-            fill.setLayoutParams(flp);
-            art.addView(fill);
-        }
 
         if (!landscape && prefs.showAppLabel() && item.app != null && !item.app.isEmpty()) {
             TextView app = new TextView(ctx);
