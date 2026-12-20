@@ -1654,6 +1654,7 @@ public class MainActivity extends Activity {
 
     /** Move mode: the tile is picked up, the arrows shuffle it, OK puts it down. */
     private void beginMove(String pkg) {
+        hideAllArrows();
         moveOkDown = false;
         moveGuardUntil = 0;
         movePkg = pkg;
@@ -1672,10 +1673,16 @@ public class MainActivity extends Activity {
         for (View arrow : arrows) arrow.setVisibility(visible ? View.VISIBLE : View.GONE);
     }
 
+    private void hideAllArrows() {
+        for (View[] arrows : appArrows.values()) {
+            for (View arrow : arrows) arrow.setVisibility(View.GONE);
+        }
+    }
+
     private void endMove() {
         // The order was saved on every step; putting the tile down must not rebuild (the row would
         // be recreated under the finger and the held OK would fire the menu again).
-        if (movePkg != null) showArrows(movePkg, false);
+        hideAllArrows();
         moveOkDown = false;
         moveGuardUntil = android.os.SystemClock.elapsedRealtime() + 450;
         movePkg = null;
