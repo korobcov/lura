@@ -263,6 +263,7 @@ final class T {
         EN.put("град", "hail");
         EN.put("гроза", "thunderstorm");
         EN.put("осадки", "precip");
+        EN.put("без осадков", "no precipitation");
         EN.put("мм", "mm");
         EN.put("Источник погоды", "Weather provider");
         EN.put("Яндекс Погода", "Yandex Weather");
@@ -525,6 +526,7 @@ final class T {
         AR.put("град", "بَرَد");
         AR.put("гроза", "عاصفة رعدية");
         AR.put("осадки", "هطول");
+        AR.put("без осадков", "دون أمطار");
         AR.put("мм", "مم");
         AR.put("Источник погоды", "مزود الطقس");
         AR.put("Яндекс Погода", "طقس ياندكس");

@@ -416,6 +416,8 @@ final class Weather {
             if (hasMm) sb.append(' ').append(fmtMm(d.precipMm));
         } else if (hasMm) {
             sb.append(", ").append(T.of("осадки")).append(' ').append(fmtMm(d.precipMm));
+        } else {
+            sb.append(", ").append(T.of("без осадков"));
         }
         sb.append(" · ").append(city);
         return sb.toString();
@@ -465,7 +467,7 @@ final class Weather {
     }
 
     private static File file(Context ctx) {
-        return new File(new File(ctx.getFilesDir(), "cache"), "weather_v2.txt");
+        return new File(new File(ctx.getFilesDir(), "cache"), "weather_v3.txt");
     }
 
     private static String read(File f) {
