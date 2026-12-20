@@ -45,7 +45,7 @@ final class ImageLoader {
             };
 
     private static final LruCache<String, Bitmap> BACKDROPS =
-            new LruCache<String, Bitmap>(24 * 1024 * 1024) {
+            new LruCache<String, Bitmap>(36 * 1024 * 1024) {
                 @Override protected int sizeOf(String key, Bitmap value) { return value.getByteCount(); }
             };
 
@@ -286,7 +286,7 @@ final class ImageLoader {
                     if (bmp != null) DiskCache.writeBitmap(ctx, uri, bmp);
                 }
                 if (bmp == null) return;
-                final Bitmap ready = blur(bmp);
+                final Bitmap ready = scaleBackdrop(bmp);
                 BACKDROPS.put(uri, ready);
                 MAIN.post(new Runnable() {
                     @Override public void run() {
@@ -299,37 +299,13 @@ final class ImageLoader {
         });
     }
 
-    /**
-     * RenderScript blur at up to Full HD. The former 720 px intermediate image looked blocky when the
-     * TV stretched it to 1920 px; larger sources are capped to keep memory use bounded.
-     */
-    private static Bitmap blur(Bitmap src) {
-        int target = 1920;
-        float scale = Math.min(1f, (float) target / Math.max(1, src.getWidth()));
-        int w = Math.max(1, (int) (src.getWidth() * scale));
+    /** Cap backdrop width to 1280 px to keep RAM usage and GPU upload fast on Android TV. */
+    private static Bitmap scaleBackdrop(Bitmap src) {
+        int target = 1280;
+        if (src.getWidth() <= target) return src;
+        float scale = (float) target / src.getWidth();
         int h = Math.max(1, (int) (src.getHeight() * scale));
-        Bitmap small = Bitmap.createScaledBitmap(src, w, h, true);
-        android.renderscript.RenderScript rs = null;
-        try {
-            rs = android.renderscript.RenderScript.create(null);
-            android.renderscript.Allocation in = android.renderscript.Allocation.createFromBitmap(
-                    rs, small, android.renderscript.Allocation.MipmapControl.MIPMAP_NONE,
-                    android.renderscript.Allocation.USAGE_SCRIPT);
-            android.renderscript.Allocation out = android.renderscript.Allocation.createTyped(
-                    rs, in.getType());
-            android.renderscript.ScriptIntrinsicBlur script =
-                    android.renderscript.ScriptIntrinsicBlur.create(rs,
-                            android.renderscript.Element.U8_4(rs));
-            script.setRadius(18f);
-            script.setInput(in);
-            script.forEach(out);
-            out.copyTo(small);
-            return small;
-        } catch (Throwable t) {
-            return small;
-        } finally {
-            if (rs != null) rs.destroy();
-        }
+        return Bitmap.createScaledBitmap(src, target, h, true);
     }
 
     private static Bitmap fetch(Context ctx, String uri) {

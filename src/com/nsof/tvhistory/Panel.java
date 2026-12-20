@@ -79,6 +79,9 @@ final class Panel {
         backdrop = new ImageView(host);
         backdrop.setScaleType(ImageView.ScaleType.CENTER_CROP);
         backdrop.setAlpha(0f);
+        android.graphics.ColorMatrix brighten = new android.graphics.ColorMatrix();
+        brighten.setScale(1.12f, 1.12f, 1.12f, 1f);
+        backdrop.setColorFilter(new android.graphics.ColorMatrixColorFilter(brighten));
         // At the very bottom of the frame: the picture and its scrim sit under the shelves, not over.
         frame.addView(backdrop, 0, new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
@@ -475,20 +478,15 @@ final class Panel {
     /** The card's own still is the fallback when TMDB has no backdrop for it. */
     private void loadPicture(final Card.Item item, final int mine) {
         final boolean hasPoster = item.poster != null && !item.poster.isEmpty();
-        if (hasPoster) {
-            paintBackdrop(item.poster);
-        } else {
-            backdrop.animate().cancel();
-            backdrop.setTag(null);
-            backdrop.setImageDrawable(null);
-        }
         Tmdb.find(host, item.title, item.series, new Tmdb.Callback() {
             @Override public void onResult(JSONObject json) {
                 if (mine != token) return;
                 String bg = json == null ? null : Tmdb.backdropUrl(json);
                 if (bg != null) {
                     paintBackdrop(bg);
-                } else if (!hasPoster) {
+                } else if (hasPoster) {
+                    paintBackdrop(item.poster);
+                } else {
                     clearBackdrop();
                 }
             }
@@ -496,13 +494,10 @@ final class Panel {
     }
 
     private void paintBackdrop(String url) {
-        android.graphics.ColorMatrix brighten = new android.graphics.ColorMatrix();
-        brighten.setScale(1.12f, 1.12f, 1.12f, 1f);
-        backdrop.setColorFilter(new android.graphics.ColorMatrixColorFilter(brighten));
         ImageLoader.loadBackdrop(host, url, backdrop);
         if (backdrop.getAlpha() < 1f) {
-            backdrop.animate().alpha(1f).setDuration(220).start();
-            fadeScrims(1f, 220);
+            backdrop.animate().alpha(1f).setDuration(180).start();
+            fadeScrims(1f, 180);
         }
     }
 
