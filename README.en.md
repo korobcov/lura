@@ -93,8 +93,6 @@ Open **`◆ tvhistory`** in the top-right corner for 4 clear sections:
 
 When a new release is out, a frosted-glass dialog shows release notes from [CHANGELOG.md](CHANGELOG.md) (D-pad scrollable) and an **Install** button.
 
-![Update dialog](docs/screenshots/update-offer.png)
-
 ---
 
 ## Optional free API keys
