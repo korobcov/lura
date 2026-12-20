@@ -82,6 +82,8 @@ public class MainActivity extends Activity {
     private String movePkg;
     private boolean moveOkDown;
     private long moveGuardUntil;
+    private android.widget.PopupWindow appMenuWindow;
+    private long appMenuGuardUntil;
     /** A focus given by the code is not the viewer choosing an app. */
     private boolean suppressAppSelect;
     /** Quick passes over the tiles must not rebuild the shelves on every step. */
@@ -1582,6 +1584,8 @@ public class MainActivity extends Activity {
     /** Long OK on an app tile: a small transparent menu right under the tile. */
     private void showAppMenu(final String pkg, String label, View anchor) {
         if (movePkg != null || android.os.SystemClock.elapsedRealtime() < moveGuardUntil) return;
+        if (appMenuWindow != null && appMenuWindow.isShowing()) return;
+        if (android.os.SystemClock.elapsedRealtime() < appMenuGuardUntil) return;
         try {
             LinearLayout box = new LinearLayout(this);
             box.setOrientation(LinearLayout.VERTICAL);
@@ -1597,6 +1601,7 @@ public class MainActivity extends Activity {
                     T.of("О приложении"), T.of("Удалить")};
             final android.widget.PopupWindow window = new android.widget.PopupWindow(
                     box, dp(210), android.view.ViewGroup.LayoutParams.WRAP_CONTENT, true);
+            appMenuWindow = window;
             window.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(0x00000000));
             window.setOutsideTouchable(true);
 
@@ -1643,7 +1648,11 @@ public class MainActivity extends Activity {
             frame.addView(dim, new FrameLayout.LayoutParams(
                     FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
             window.setOnDismissListener(new android.widget.PopupWindow.OnDismissListener() {
-                @Override public void onDismiss() { frame.removeView(dim); }
+                @Override public void onDismiss() {
+                    frame.removeView(dim);
+                    if (appMenuWindow == window) appMenuWindow = null;
+                    appMenuGuardUntil = android.os.SystemClock.elapsedRealtime() + 350;
+                }
             });
             window.showAsDropDown(anchor, 0, dp(6));
             if (first != null) first.requestFocus();
@@ -1843,6 +1852,10 @@ public class MainActivity extends Activity {
                         downAt[0] = 0;
                         return true;
                     }
+                    if (appMenuWindow != null && appMenuWindow.isShowing()) {
+                        downAt[0] = 0;
+                        return true;
+                    }
                     downAt[0] = 0;
                     showAppMenu(pkg, label, v);
                     return true;
@@ -1853,6 +1866,10 @@ public class MainActivity extends Activity {
                 @Override public boolean onKey(View v, int keyCode, android.view.KeyEvent event) {
                     if (!isOkKey(keyCode)) return false;
                     if (movePkg != null || android.os.SystemClock.elapsedRealtime() < moveGuardUntil) {
+                        downAt[0] = 0;
+                        return true;
+                    }
+                    if (appMenuWindow != null && appMenuWindow.isShowing()) {
                         downAt[0] = 0;
                         return true;
                     }

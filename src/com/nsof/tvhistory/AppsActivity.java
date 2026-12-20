@@ -31,6 +31,8 @@ public class AppsActivity extends Activity {
     private Prefs prefs;
     private FrameLayout screen;
     private final java.util.List<View> tiles = new java.util.ArrayList<>();
+    private android.widget.PopupWindow appMenuWindow;
+    private long appMenuGuardUntil;
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
@@ -208,6 +210,8 @@ public class AppsActivity extends Activity {
     }
 
     private void showAppMenu(final AppList.App app, View anchor) {
+        if (appMenuWindow != null && appMenuWindow.isShowing()) return;
+        if (android.os.SystemClock.elapsedRealtime() < appMenuGuardUntil) return;
         final boolean onShelf = !prefs.appHidden().contains(app.pkg);
         String[] items = onShelf
                 ? new String[]{T.of("Открыть"), T.of("О приложении"), T.of("Удалить")}
@@ -227,6 +231,7 @@ public class AppsActivity extends Activity {
 
         final android.widget.PopupWindow window = new android.widget.PopupWindow(
                 box, dp(250), ViewGroup.LayoutParams.WRAP_CONTENT, true);
+        appMenuWindow = window;
         window.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(0x00000000));
         window.setOutsideTouchable(true);
         View first = null;
@@ -269,7 +274,11 @@ public class AppsActivity extends Activity {
         screen.addView(dim, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         window.setOnDismissListener(new android.widget.PopupWindow.OnDismissListener() {
-            @Override public void onDismiss() { screen.removeView(dim); }
+            @Override public void onDismiss() {
+                screen.removeView(dim);
+                if (appMenuWindow == window) appMenuWindow = null;
+                appMenuGuardUntil = android.os.SystemClock.elapsedRealtime() + 350;
+            }
         });
         window.showAsDropDown(anchor, 0, dp(6));
         if (first != null) first.requestFocus();
