@@ -2,6 +2,7 @@ package com.nsof.tvhistory;
 
 import android.app.Activity;
 import android.content.Intent;
+import android.content.pm.ResolveInfo;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.media.tv.TvContract;
@@ -13,6 +14,7 @@ import android.os.Bundle;
 import android.text.TextUtils;
 import android.util.TypedValue;
 import android.view.Gravity;
+import android.view.KeyEvent;
 import android.view.View;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
@@ -22,10 +24,12 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * Centered frosted-glass source picker over the dimmed launcher for tuner, HDMI and AV inputs.
@@ -38,25 +42,32 @@ public class TvInputsActivity extends Activity {
     private TvView live;
     private TextView status;
     private final List<TvInputInfo> inputs = new ArrayList<>();
+    private final Map<String, TvInputInfo> byId = new LinkedHashMap<>();
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
         prefs = new Prefs(this);
         T.init(prefs);
         manager = (TvInputManager) getSystemService(TV_INPUT_SERVICE);
-        if (manager != null) inputs.addAll(manager.getTvInputList());
+        if (manager != null) {
+            List<TvInputInfo> all = manager.getTvInputList();
+            for (TvInputInfo input : all) {
+                byId.put(input.getId(), input);
+            }
+            inputs.addAll(all);
+        }
+        deduplicate();
         java.util.Collections.sort(inputs, new java.util.Comparator<TvInputInfo>() {
             @Override public int compare(TvInputInfo a, TvInputInfo b) {
                 int rank = Integer.compare(rank(a), rank(b));
                 if (rank != 0) return rank;
-                int physical = Boolean.compare(isVirtual(a), isVirtual(b));
-                if (physical != 0) return physical;
                 int port = Integer.compare(port(a), port(b));
                 if (port != 0) return port;
+                int physical = Boolean.compare(isVirtual(a), isVirtual(b));
+                if (physical != 0) return physical;
                 return labelOf(a).compareToIgnoreCase(labelOf(b));
             }
         });
-        deduplicate();
         screen = new FrameLayout(this);
         setContentView(screen);
         buildList();
@@ -73,23 +84,47 @@ public class TvInputsActivity extends Activity {
     }
 
     private void deduplicate() {
-        java.util.Set<String> physicalServices = new java.util.HashSet<>();
+        List<TvInputInfo> visible = new ArrayList<>();
         for (TvInputInfo input : inputs) {
+            if (android.os.Build.VERSION.SDK_INT >= 24 && input.isHidden(this)) continue;
+            visible.add(input);
+        }
+        Set<String> parentsWithChildren = new HashSet<>();
+        Set<String> physicalServices = new HashSet<>();
+        for (TvInputInfo input : visible) {
+            String parentId = input.getParentId();
+            if (parentId != null && byId.containsKey(parentId)) {
+                parentsWithChildren.add(parentId);
+            }
             if (input.getType() == TvInputInfo.TYPE_HDMI && !isVirtual(input)) {
                 physicalServices.add(serviceOf(input));
             }
         }
         Map<String, TvInputInfo> unique = new LinkedHashMap<>();
-        for (TvInputInfo input : inputs) {
+        for (TvInputInfo input : visible) {
+            if (parentsWithChildren.contains(input.getId())) continue;
             if (input.getType() == TvInputInfo.TYPE_HDMI && isVirtual(input)
+                    && input.getParentId() == null
                     && physicalServices.contains(serviceOf(input))) continue;
-            String key = input.getType() == TvInputInfo.TYPE_TUNER ? "tuner"
-                    : input.getType() + "|" + labelOf(input).toLowerCase(Locale.ROOT);
+            String key;
+            if (input.getType() == TvInputInfo.TYPE_TUNER) {
+                key = "tuner";
+            } else if (input.getType() == TvInputInfo.TYPE_HDMI && input.getParentId() != null) {
+                key = "cec|" + input.getId();
+            } else {
+                key = input.getType() + "|" + labelOf(input).toLowerCase(Locale.ROOT);
+            }
             TvInputInfo old = unique.get(key);
             if (old == null || (isVirtual(old) && !isVirtual(input))) unique.put(key, input);
         }
         inputs.clear();
         inputs.addAll(unique.values());
+    }
+
+    private TvInputInfo parentOf(TvInputInfo input) {
+        if (input == null) return null;
+        String parentId = input.getParentId();
+        return parentId == null ? null : byId.get(parentId);
     }
 
     private String serviceOf(TvInputInfo input) {
@@ -278,7 +313,8 @@ public class TvInputsActivity extends Activity {
         View dot = new View(this);
         GradientDrawable dotBg = new GradientDrawable();
         dotBg.setShape(GradientDrawable.OVAL);
-        dotBg.setColor(connected || input.getType() == TvInputInfo.TYPE_TUNER ? accent : 0x4494A3B8);
+        dotBg.setColor(connected || input.getType() == TvInputInfo.TYPE_TUNER ? accent
+                : isStandbyCec(input) ? 0x88F59E0B : 0x4494A3B8);
         dot.setBackground(dotBg);
         topRow.addView(dot, new LinearLayout.LayoutParams(dp(8), dp(8)));
 
@@ -317,6 +353,22 @@ public class TvInputsActivity extends Activity {
             openTuner();
             return;
         }
+        Uri passthrough = TvContract.buildChannelUriForPassthroughInput(input.getId());
+        Intent intent = new Intent(Intent.ACTION_VIEW, passthrough);
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        ResolveInfo ri = getPackageManager().resolveActivity(intent, 0);
+        if (ri != null && ri.activityInfo != null
+                && !getPackageName().equals(ri.activityInfo.packageName)) {
+            try {
+                startActivity(intent);
+                finish();
+                return;
+            } catch (Throwable ignored) {}
+        }
+        watchInApp(input, passthrough);
+    }
+
+    private void watchInApp(final TvInputInfo input, Uri passthrough) {
         screen.removeAllViews();
         screen.setBackgroundColor(0xFF000000);
         live = new TvView(this);
@@ -374,7 +426,7 @@ public class TvInputsActivity extends Activity {
             }
         });
         try {
-            live.tune(input.getId(), Uri.EMPTY);
+            live.tune(input.getId(), passthrough);
         } catch (Throwable e) {
             if (live == current) connectionFailed();
         }
@@ -406,10 +458,24 @@ public class TvInputsActivity extends Activity {
                 && manager.getInputState(input.getId()) == TvInputManager.INPUT_STATE_CONNECTED;
     }
 
+    private boolean isStandbyCec(TvInputInfo input) {
+        return input.getType() == TvInputInfo.TYPE_HDMI && manager != null
+                && manager.getInputState(input.getId()) == TvInputManager.INPUT_STATE_CONNECTED_STANDBY
+                && !deviceNameOf(input).isEmpty();
+    }
+
+    private String deviceNameOf(TvInputInfo input) {
+        String device = rawLabelOf(input);
+        return device.toUpperCase(Locale.ROOT).startsWith("HDMI") ? "" : device;
+    }
+
     private String labelOf(TvInputInfo input) {
         if (input.getType() == TvInputInfo.TYPE_TUNER) return T.of("ТВ-каналы");
         if (input.getType() == TvInputInfo.TYPE_HDMI && port(input) != Integer.MAX_VALUE) {
-            String arc = rawLabelOf(input).toUpperCase(Locale.ROOT).contains("ARC") ? " (ARC)" : "";
+            TvInputInfo parent = parentOf(input);
+            boolean isArc = rawLabelOf(input).toUpperCase(Locale.ROOT).contains("ARC")
+                    || (parent != null && rawLabelOf(parent).toUpperCase(Locale.ROOT).contains("ARC"));
+            String arc = isArc ? " (ARC)" : "";
             return "HDMI " + port(input) + arc;
         }
         String value = rawLabelOf(input);
@@ -433,13 +499,18 @@ public class TvInputsActivity extends Activity {
     private String subtitleOf(TvInputInfo input) {
         if (input.getType() == TvInputInfo.TYPE_TUNER) return T.of("Эфирное и кабельное ТВ");
         if (input.getType() == TvInputInfo.TYPE_HDMI && manager != null) {
-            String device = rawLabelOf(input);
-            if (device.toUpperCase(Locale.ROOT).startsWith("HDMI")) device = "";
-            String state = isConnected(input)
-                    ? T.of("подключено") : T.of("нет активного устройства");
-            return device.isEmpty() ? (isConnected(input)
-                    ? T.of("Устройство подключено")
-                    : T.of("Нет активного устройства")) : device + " • " + state;
+            String device = deviceNameOf(input);
+            int state = manager.getInputState(input.getId());
+            if (state == TvInputManager.INPUT_STATE_CONNECTED) {
+                return device.isEmpty() ? T.of("Устройство подключено")
+                        : device + " • " + T.of("подключено");
+            }
+            if (state == TvInputManager.INPUT_STATE_CONNECTED_STANDBY) {
+                return device.isEmpty() ? T.of("Нет активного устройства")
+                        : device + " • " + T.of("в режиме ожидания");
+            }
+            return device.isEmpty() ? T.of("Нет активного устройства")
+                    : device + " • " + T.of("нет активного устройства");
         }
         if (input.getType() == TvInputInfo.TYPE_COMPOSITE) return T.of("Аналоговый видеовход");
         return T.of("Внешний источник сигнала");
@@ -453,6 +524,10 @@ public class TvInputsActivity extends Activity {
     }
 
     private int port(TvInputInfo input) {
+        TvInputInfo parent = parentOf(input);
+        if (parent != null) {
+            return port(parent);
+        }
         if (input.getType() == TvInputInfo.TYPE_HDMI && !isVirtual(input)
                 && input.getId().toLowerCase(Locale.ROOT).contains(".hdmi")) {
             java.util.regex.Matcher hardware = java.util.regex.Pattern.compile("/HW(\\d+)$")
@@ -461,6 +536,12 @@ public class TvInputsActivity extends Activity {
                 try { return Math.max(1, Integer.parseInt(hardware.group(1)) - 1); }
                 catch (Exception ignored) {}
             }
+        }
+        java.util.regex.Matcher cec = java.util.regex.Pattern.compile("/HDMI([1-9])[0-9A-Fa-f]{5}$")
+                .matcher(input.getId());
+        if (cec.find()) {
+            try { return Integer.parseInt(cec.group(1)); }
+            catch (Exception ignored) {}
         }
         java.util.regex.Matcher matcher = java.util.regex.Pattern.compile("\\d+")
                 .matcher(rawLabelOf(input));
@@ -488,6 +569,14 @@ public class TvInputsActivity extends Activity {
         shape.setColor(focused ? 0xF224303D : 0xCC1E2430);
         shape.setStroke(dp(focused ? 2 : 1), focused ? Ui.accent(prefs) : 0x22FFFFFF);
         return shape;
+    }
+
+    @Override public boolean dispatchKeyEvent(KeyEvent event) {
+        if (live != null && event.getKeyCode() != KeyEvent.KEYCODE_BACK
+                && event.getKeyCode() != KeyEvent.KEYCODE_HOME) {
+            if (live.dispatchUnhandledInputEvent(event)) return true;
+        }
+        return super.dispatchKeyEvent(event);
     }
 
     @Override public void onBackPressed() {
