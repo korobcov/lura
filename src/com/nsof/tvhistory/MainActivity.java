@@ -452,6 +452,10 @@ public class MainActivity extends Activity {
                 && event.getKeyCode() == android.view.KeyEvent.KEYCODE_DPAD_DOWN) {
             View focus = getCurrentFocus();
             if (focus == tvInputsView || focus == systemSettingsView || focus == gearView) {
+                if (pendingSelect != null) {
+                    clockHandler.removeCallbacks(pendingSelect);
+                    pendingSelect = null;
+                }
                 if (lastFocusedAllApps && allAppsView != null) {
                     allAppsView.requestFocus();
                     keepAllAppsVisible(allAppsView);
@@ -459,11 +463,20 @@ public class MainActivity extends Activity {
                 }
                 View tile = lastFocusedAppPkg == null ? null : appTiles.get(lastFocusedAppPkg);
                 if (tile != null) {
+                    if (!lastFocusedAppPkg.equals(selectedPkg)) selectApp(lastFocusedAppPkg);
                     tile.requestFocus();
                     centerAppTile(lastFocusedAppPkg);
                     return true;
                 }
             } else if (isInAppsRow(focus)) {
+                if (pendingSelect != null) {
+                    clockHandler.removeCallbacks(pendingSelect);
+                    pendingSelect = null;
+                }
+                if (focus.getTag() instanceof String) {
+                    String pkg = (String) focus.getTag();
+                    if (!pkg.equals(selectedPkg)) selectApp(pkg);
+                }
                 View first = firstTopShelfCard();
                 if (first != null) first.requestFocus();
                 // Always consume Down from the apps row: if the selected app has no shelves,
@@ -718,6 +731,10 @@ public class MainActivity extends Activity {
     // — rendering —
 
     private void renderShelves(String animateId, int shiftPx, boolean keepApps) {
+        if (pendingSelect != null) {
+            clockHandler.removeCallbacks(pendingSelect);
+            pendingSelect = null;
+        }
         int oldTop = -1;
         if (animateId != null && blocks.containsKey(animateId)) oldTop = blocks.get(animateId).getTop();
 
@@ -740,10 +757,6 @@ public class MainActivity extends Activity {
             } finally {
                 building = false;
             }
-            if ((selectedPkg == null || !appTiles.containsKey(selectedPkg)) && firstAppPkg != null) {
-                selectedPkg = firstAppPkg;
-                if (lastFocusedAppPkg == null) lastFocusedAppPkg = firstAppPkg;
-            }
         }
 
         String restoreAppPkg = null;
@@ -757,6 +770,21 @@ public class MainActivity extends Activity {
             if (tile != null) {
                 focusAfterRebuild = tile;
                 if (movePkg != null) showArrows(restoreAppPkg, true);
+            }
+        }
+
+        if (!keepApps) {
+            if (focusAfterRebuild != null && focusAfterRebuild.getTag() instanceof String) {
+                selectedPkg = (String) focusAfterRebuild.getTag();
+                lastFocusedAppPkg = selectedPkg;
+                lastFocusedAllApps = false;
+            } else if (focusAfterRebuild == null && returnShelfId == null && firstAppPkg != null) {
+                selectedPkg = firstAppPkg;
+                lastFocusedAppPkg = firstAppPkg;
+                lastFocusedAllApps = false;
+            } else if ((selectedPkg == null || !appTiles.containsKey(selectedPkg)) && firstAppPkg != null) {
+                selectedPkg = firstAppPkg;
+                if (lastFocusedAppPkg == null) lastFocusedAppPkg = firstAppPkg;
             }
         }
 
@@ -787,14 +815,16 @@ public class MainActivity extends Activity {
         }
         for (int i = 0; i < shown.size(); i++) addShelfBlock(shown.get(i), i);
 
-        // The atmosphere is there from the start, not only once a poster is focused.
+        // Show first card's backdrop on the apps row only if the user opted in; otherwise keep the standard background.
         if (details != null) {
             boolean found = false;
-            for (Shelf shelf : shown) {
-                if (!shelf.items.isEmpty()) {
-                    details.showBackdrop(shelf.items.get(0));
-                    found = true;
-                    break;
+            if (prefs.appRowMovieBackdrop()) {
+                for (Shelf shelf : shown) {
+                    if (!shelf.items.isEmpty()) {
+                        details.showBackdrop(shelf.items.get(0));
+                        found = true;
+                        break;
+                    }
                 }
             }
             if (!found) details.clearBackdrop();
@@ -1935,7 +1965,13 @@ public class MainActivity extends Activity {
         }
         b.setOnFocusChangeListener(new View.OnFocusChangeListener() {
             @Override public void onFocusChange(View v, boolean focused) {
-                if (focused && details != null) details.hide();
+                if (focused) {
+                    if (pendingSelect != null) {
+                        clockHandler.removeCallbacks(pendingSelect);
+                        pendingSelect = null;
+                    }
+                    if (details != null) details.hide();
+                }
                 GradientDrawable shape = new GradientDrawable();
                 shape.setCornerRadius(dp(20));
                 shape.setColor(focused ? 0xBF1E2936 : 0x73161A22);

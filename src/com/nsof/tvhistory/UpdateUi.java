@@ -74,13 +74,6 @@ final class UpdateUi {
         found.setPadding(0, dp(host, 8), 0, 0);
         left.addView(found);
 
-        TextView hint = new TextView(host);
-        hint.setText(T.of("↑ — прокрутить список изменений"));
-        hint.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
-        hint.setTextColor(0xFF8C96A6);
-        hint.setPadding(0, dp(host, 20), 0, 0);
-        left.addView(hint);
-
         final ScrollView scroll = new ScrollView(host);
         scroll.setFocusable(true);
         scroll.setClickable(true);

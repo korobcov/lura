@@ -209,6 +209,7 @@ public class SettingsActivity extends Activity {
             boolean ok = Wallpaper.save(this, getContentResolver().openInputStream(data.getData()));
             Toast.makeText(this, ok ? T.of("Обои сохранены") : T.of("Не удалось сохранить"),
                     Toast.LENGTH_SHORT).show();
+            focusRow = T.of("Фон экрана");
             rebuild();
         } catch (Throwable e) {
             Toast.makeText(this, T.of("Не удалось сохранить"), Toast.LENGTH_SHORT).show();
@@ -317,23 +318,28 @@ public class SettingsActivity extends Activity {
         switch (section) {
             case 0:
                 group(T.of("Фон"));
-                choice(T.of("Фон по умолчанию"),
+                choice(T.of("Фон экрана"),
                         new String[]{
                                 T.of("Фото дня (Bing)"), T.of("Кадры из кино"),
                                 T.of("Природа"), T.of("Космос"),
                                 T.of("Ночной город"), T.of("Горы"),
                                 T.of("Океан"), T.of("Минимализм"),
-                                T.of("Нет (тёмный)")
+                                T.of("Своя картинка"), T.of("Нет (тёмный)")
                         },
                         defaultBgThemeIndex(), new Picker() {
                             @Override public void pick(int i) {
+                                if (i == 8) {
+                                    pickWallpaper();
+                                    return;
+                                }
                                 String[] keys = {
                                         Prefs.BG_BING, Prefs.BG_CINEMA,
                                         Prefs.BG_NATURE, Prefs.BG_SPACE,
                                         Prefs.BG_CITY, Prefs.BG_MOUNTAINS,
                                         Prefs.BG_OCEAN, Prefs.BG_MINIMAL,
-                                        Prefs.BG_NONE
+                                        Prefs.BG_BING, Prefs.BG_NONE
                                 };
+                                Wallpaper.clear(SettingsActivity.this);
                                 prefs.defaultBgTheme(keys[Math.max(0, Math.min(i, keys.length - 1))]);
                                 prefs.defaultBgForceRefresh(true);
                             }
@@ -358,19 +364,13 @@ public class SettingsActivity extends Activity {
                         }
                     });
                 }
-                row(T.of("Обои"), Wallpaper.has(this) ? T.of("выбраны") : T.of("нет"),
-                        new Runnable() {
-                            @Override public void run() { pickWallpaper(); }
+                choice(T.of("Фон полки приложений"),
+                        new String[]{T.of("Стандартный фон"), T.of("Кадр первого фильма")},
+                        prefs.appRowMovieBackdrop() ? 1 : 0, new Picker() {
+                            @Override public void pick(int i) {
+                                prefs.appRowMovieBackdrop(i == 1);
+                            }
                         });
-                if (Wallpaper.has(this)) {
-                    row(T.of("Убрать обои"), null, new Runnable() {
-                        @Override public void run() {
-                            Wallpaper.clear(SettingsActivity.this);
-                            focusRow = T.of("Обои");
-                            rebuild();
-                        }
-                    });
-                }
                 switchRow(T.of("Фоновый кадр фильма"), prefs.showBackdrop(), new Setter() {
                     @Override public void set(boolean v) { prefs.showBackdrop(v); }
                 });
@@ -661,7 +661,6 @@ public class SettingsActivity extends Activity {
                 });
                 break;
         }
-        hint(T.of("Назад — к списку настроек"));
     }
 
     // — sub-screens —
@@ -722,7 +721,6 @@ public class SettingsActivity extends Activity {
             rowViews.put(app.pkg, line);
             if (firstRow == null) firstRow = line;
         }
-        hint(T.of("ОК — показать или скрыть приложение на полке"));
     }
 
     private void buildAppOrderRows() {
@@ -797,7 +795,6 @@ public class SettingsActivity extends Activity {
             appOrderRows.put(pkg, line);
             if (firstRow == null) firstRow = line;
         }
-        hint(T.of("ОК — взять приложение, ▲▼ — двигать, ОК — готово"));
     }
 
     private void moveAppOrderRow(String pkg, int delta) {
@@ -1473,6 +1470,7 @@ public class SettingsActivity extends Activity {
     }
 
     private int defaultBgThemeIndex() {
+        if (Wallpaper.has(this)) return 8;
         String v = prefs.defaultBgTheme();
         if (Prefs.BG_CINEMA.equals(v)) return 1;
         if (Prefs.BG_NATURE.equals(v)) return 2;
@@ -1481,7 +1479,7 @@ public class SettingsActivity extends Activity {
         if (Prefs.BG_MOUNTAINS.equals(v)) return 5;
         if (Prefs.BG_OCEAN.equals(v)) return 6;
         if (Prefs.BG_MINIMAL.equals(v)) return 7;
-        if (Prefs.BG_NONE.equals(v)) return 8;
+        if (Prefs.BG_NONE.equals(v)) return 9;
         return 0;
     }
 

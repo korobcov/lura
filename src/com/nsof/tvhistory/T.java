@@ -200,6 +200,11 @@ final class T {
         EN.put("Не удалось открыть выбор файла", "Could not open the file picker");
         EN.put("Обои сохранены", "Wallpaper saved");
         EN.put("Фон по умолчанию", "Default background");
+        EN.put("Фон экрана", "Screen background");
+        EN.put("Своя картинка", "Custom image");
+        EN.put("Фон полки приложений", "Apps row background");
+        EN.put("Стандартный фон", "Standard background");
+        EN.put("Кадр первого фильма", "First movie backdrop");
         EN.put("Фото дня (Bing)", "Bing Photo of the Day");
         EN.put("Кадры из кино", "Cinema backdrops");
         EN.put("Природа", "Nature");
@@ -498,6 +503,11 @@ final class T {
         AR.put("Не удалось открыть выбор файла", "تعذر فتح منتقي الملفات");
         AR.put("Обои сохранены", "تم حفظ الخلفية");
         AR.put("Фон по умолчанию", "الخلفية الافتراضية");
+        AR.put("Фон экрана", "خلفية الشاشة");
+        AR.put("Своя картинка", "صورة مخصصة");
+        AR.put("Фон полки приложений", "خلفية صف التطبيقات");
+        AR.put("Стандартный фон", "الخلفية القياسية");
+        AR.put("Кадр первого фильма", "خلفية الفيلم الأول");
         AR.put("Фото дня (Bing)", "صورة اليوم (Bing)");
         AR.put("Кадры из кино", "لقطات أفلام");
         AR.put("Природа", "طبيعة");

@@ -94,6 +94,10 @@ final class Prefs {
 
     void showBackdrop(boolean v) { sp.edit().putBoolean("show_backdrop", v).apply(); }
 
+    boolean appRowMovieBackdrop() { return sp.getBoolean("app_row_movie_backdrop", false); }
+
+    void appRowMovieBackdrop(boolean v) { sp.edit().putBoolean("app_row_movie_backdrop", v).apply(); }
+
     String backdropDim() { return sp.getString("backdrop_dim", DIM_MEDIUM); }
 
     void backdropDim(String v) { sp.edit().putString("backdrop_dim", v).apply(); }

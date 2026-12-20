@@ -441,10 +441,14 @@ final class Panel {
     }
 
     void hide() {
-        if (shownKey == null) return;
-        shownKey = null;
-        token++;
-        reveal(false);
+        if (shownKey != null) {
+            shownKey = null;
+            token++;
+            reveal(false);
+        }
+        if (!new Prefs(host).appRowMovieBackdrop()) {
+            clearBackdrop();
+        }
     }
 
     void clearBackdrop() {

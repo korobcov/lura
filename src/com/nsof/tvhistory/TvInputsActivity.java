@@ -255,11 +255,6 @@ public class TvInputsActivity extends Activity {
         modal.addView(scroller, new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
 
-        TextView hint = text(T.of("← → ↑ ↓  Выбор   •   OK  Включить   •   Назад  Закрыть"),
-                12.5f, 0xFF7C8594);
-        hint.setPadding(0, dp(16), 0, 0);
-        modal.addView(hint);
-
         FrameLayout.LayoutParams mlp = new FrameLayout.LayoutParams(
                 modalW, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.CENTER);
         screen.addView(modal, mlp);
@@ -391,20 +386,6 @@ public class TvInputsActivity extends Activity {
         slp.leftMargin = dp(48);
         slp.rightMargin = dp(48);
         screen.addView(status, slp);
-
-        TextView back = text(T.of("Назад — к источникам"), 13.5f, 0xFFD6DEE6);
-        back.setGravity(Gravity.CENTER);
-        back.setPadding(dp(18), dp(9), dp(18), dp(9));
-        GradientDrawable bg = new GradientDrawable();
-        bg.setColor(0xBF161A22);
-        bg.setCornerRadius(dp(20));
-        bg.setStroke(dp(1), 0x29FFFFFF);
-        back.setBackground(bg);
-        FrameLayout.LayoutParams blp = new FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT,
-                Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
-        blp.bottomMargin = dp(24);
-        screen.addView(back, blp);
 
         live.setCallback(new TvView.TvInputCallback() {
             @Override public void onVideoAvailable(String inputId) {

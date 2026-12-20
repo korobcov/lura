@@ -74,11 +74,6 @@ public class AppsActivity extends Activity {
                 0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
         header.addView(title);
 
-        TextView hint = new TextView(this);
-        hint.setText(T.of("ОК — открыть   •   Долгое ОК — меню   •   Назад — закрыть"));
-        hint.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
-        hint.setTextColor(0xFF8F98A6);
-        header.addView(hint);
         root.addView(header, hlp);
 
         View divider = new View(this);
