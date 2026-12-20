@@ -62,6 +62,7 @@ final class Weather {
     }
 
     private static final long TTL_MS = 30 * 60 * 1000L;
+    private static final long YANDEX_TTL_MS = 6 * 60 * 60 * 1000L;
     private static final long GEO_TTL_MS = 6 * 60 * 60 * 1000L;
     private static final double DEFAULT_LAT = 55.7558;
     private static final double DEFAULT_LON = 37.6173;
@@ -86,9 +87,20 @@ final class Weather {
     static String cached(Context ctx) {
         File f = file(ctx);
         if (!f.isFile()) return null;
-        if (System.currentTimeMillis() - f.lastModified() > TTL_MS) return null;
+        long ttl = usesYandex(ctx) ? YANDEX_TTL_MS : TTL_MS;
+        if (System.currentTimeMillis() - f.lastModified() > ttl) return null;
         String text = read(f);
         return text == null || text.isEmpty() ? null : text;
+    }
+
+    private static boolean usesYandex(Context ctx) {
+        Prefs prefs = new Prefs(ctx);
+        if (prefs.yandexWeatherKey().isEmpty()) return false;
+        String selected = prefs.weatherProvider();
+        if (Prefs.WEATHER_YANDEX.equals(selected)) return true;
+        if (!Prefs.WEATHER_AUTO.equals(selected)) return false;
+        String cc = prefs.geoCountry().toUpperCase(Locale.US);
+        return cc.isEmpty() || "RU".equals(cc) || "BY".equals(cc) || "KZ".equals(cc);
     }
 
     static void load(final Context ctx, final Callback cb) {
