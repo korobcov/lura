@@ -1,107 +1,151 @@
-# TV History for Android TV
+# tvhistory for Android TV
 
 [Русский](README.md) · **English** · [العربية](README.ar.md)
 
-A fast, lightweight **Android TV 10-foot launcher** (and history hub) that turns the home screen and the system **Continue watching** and **Favourites** lists into a clean, ad-free showcase: an app shelf, clock and weather with precipitation, TV inputs, 2:3 movie/series posters, 16:9 YouTube cards, a frosted-glass details panel, and a title page before handing off to the streaming app.
+[![Latest release](https://img.shields.io/github/v/release/korobcov/tvhistory)](https://github.com/korobcov/tvhistory/releases/latest)
 
-Built for TVs and boxes whose stock launcher is cluttered with banners or hides your own rows. Tested on Android TV 9 (SDK 28, Full HD).
+**tvhistory** is a fast, clean home screen (launcher) for Android TV and Google TV boxes.
+
+No ads, banners, or clutter — just your apps, **Continue Watching**, **Favourites**, a clock with detailed weather, and easy TV / HDMI-CEC input switching.
 
 ![Launcher home screen](docs/screenshots/launcher.png)
 
-## Home screen and shelves
+---
 
-- **Header with clock & weather**: large time, date, and a single-line weather summary — condition icon, temperature, precipitation type and amount in `mm` (rain, snow, sleet, drizzle, thunderstorm, fog), and city. Location is detected automatically by IP (`ip-api.com` → `ipwho.is` → `geojs.io` → `ipapi.co`) or set manually, with selectable weather providers (`Auto`, `Yandex Weather` with API key, `Yr.no (MET Norway)`, `Open-Meteo`, `wttr.in`).
-- **Top menu**: compact frosted-glass pills **TV & inputs**, **TV Settings**, and **tvhistory**. Returning from any header screen (or pressing Down) restores focus to the exact app tile you came from.
-- **App shelf**: quick launch for your chosen apps, with a Watch Next / Favourites counter underneath. Long-pressing `OK` on a tile opens **Move** (arrow reorder confirmed by `OK`), **Hide from shelf**, **App info**, and **Uninstall**.
-- **All apps grid**: centered 6-column frosted-glass overlay over the dimmed home screen, with a context menu to pin or unpin apps.
-- **Content shelves** (`watch_next_program` and `preview_program`): per-app Continue Watching and Favourites rows. Films and series use portrait `2:3` posters while YouTube videos keep `16:9` landscape cards with clean word-boundary title truncation.
-- **Right details panel & full-screen backdrop**: focusing a card reveals a frosted-glass details panel with TMDB/IMDb/RT/Metacritic ratings, year, overview, and watch progress over a full-screen TMDB backdrop. Shelves clip cleanly before the panel edge and never slide underneath it.
+## Install (2 minutes)
 
-![Details panel and TMDB backdrop](docs/screenshots/launcher-details.png)
+1. Download the latest **`tvhistory-….apk`** from [Releases](https://github.com/korobcov/tvhistory/releases/latest).
+2. Copy the APK to a USB stick and open it on your TV with any file manager (or send it with *Send Files to TV*).
+3. Confirm installation (you may need to allow installs from that source once).
+4. Open the app and **grant TV listings access** on first launch so your movies and shows can appear.
+5. To make it your Home screen, open **`◆ tvhistory` → System → Set as default home screen** and choose `tvhistory`.
+
+After that, the app checks for new versions itself and offers in-app updates.
+
+---
+
+## What you get
+
+### Clock & detailed weather
+
+- **Line 1:** weather icon, temperature, and your city (auto-detected or set manually).
+- **Line 2:** sky conditions, precipitation in mm (or **no precipitation**), feels-like temperature, wind speed & direction, humidity, and atmospheric pressure.
+
+Text brightness, shadow, and the top gradient keep the header readable on both dark and bright backdrops.
+
+### Your apps, Continue Watching & Favourites
+
+Select an app in the top row to immediately see its **Continue Watching** and **Favourites** shelves plus an item counter below the row.
+
+- Movies and series appear as **vertical 2:3 posters**.
+- YouTube videos appear as **wide 16:9 cards**.
+- Focusing a card opens a frosted-glass details panel on the right with year, overview, ratings (**TMDB**, **IMDb**, **Rotten Tomatoes**, **Metacritic**), and watch progress over a full-screen TMDB backdrop.
+
+![Details panel and ratings](docs/screenshots/launcher-details.png)
 
 ![YouTube 16:9 shelf](docs/screenshots/launcher-youtube.png)
 
-## All apps, app menu and TV inputs
-
-![All apps](docs/screenshots/launcher-all-apps.png)
-
-![TV inputs](docs/screenshots/launcher-inputs.png)
-
-- **TV & inputs** opens as a centered frosted-glass overlay over the dimmed launcher listing the broadcast tuner, HDMI, and AV inputs with active connection indicators.
-- **App context menu & move mode**: reorder or hide app tiles right from the remote.
-
-![App context menu](docs/screenshots/launcher-app-menu.png)
-
-![App move mode](docs/screenshots/launcher-app-move.png)
-
-## Title page & deep links
-
-Pressing `OK` on a card (unless "Open service directly" is enabled) opens a full-screen title page in the launcher's frosted-glass aesthetic over the TMDB backdrop: a rounded poster on the left, year and ratings, D-pad scrollable overview, watch-progress bar, and **▶ Open in …** / **Back** buttons (preserving Kinopoisk `kpatv://…?filmId=…` series-page links and Plex resume deep links).
+Press **`OK`** on any poster to open a full-screen title page with a scrollable overview, progress bar, and **Open in …** button.
 
 ![Title page](docs/screenshots/title-page.png)
 
-- **Works without direct TMDB access**: automatically falls back through mirrors (`apitmdb.cub.red`, `imagetmdb.com`, etc.), or uses custom API/image proxies from Settings.
-- **Full localisation**: Russian, English, and Arabic (RTL) for both UI and TMDB metadata.
-- **Ad & dead-app filtering**: drops Kinopoisk promo banners and rows from uninstalled apps; hold `OK` on any card to hide it from the shelf.
+The **All apps** tile at the end of the top row opens every installed app in a clean centred grid.
 
-## Settings
+![All apps](docs/screenshots/launcher-all-apps.png)
 
-Behind **`◆ tvhistory`** in the top-right corner. A frosted-glass drawer slides in on the right with **4 sections**:
+### TV & HDMI-CEC inputs
+
+Click **TV & inputs** in the top bar to switch sources. Connected HDMI-CEC devices show their **device name** as the title (for example, `Yandex.Station`, `PlayStation 4`, `Nintendo Switch`) with the port number and status underneath.
+
+Switching goes through the system TV player, so sleeping devices **wake up automatically** and respond to your TV remote over HDMI-CEC.
+
+![TV and HDMI-CEC inputs](docs/screenshots/launcher-inputs.png)
+
+### Remote controls
+
+| Button | Action |
+|---|---|
+| **D-pad ← → ↑ ↓** | Move across apps, posters, header buttons, and menus |
+| **OK** | Open an app, title page, or switch TV input |
+| **Hold OK on an app** | Menu: *Move*, *Hide from shelf*, *App info*, *Uninstall* |
+| **Hold OK on a card** | Hide the card from the shelf (undo button appears below) |
+| **Back** | Close a dialog/settings and return to where you were |
+| **Home** | Return to the launcher home screen |
+
+![App tile menu](docs/screenshots/launcher-app-menu.png)
+
+![Moving an app tile](docs/screenshots/launcher-app-move.png)
+
+### Settings & updates
+
+Open **`◆ tvhistory`** in the top-right corner for 4 clear sections:
+
+- **Home screen** — wallpaper, backdrop dimming, weather & city, weather provider, "TV & inputs" button mode, language (Russian / English / Arabic with RTL), 6 colour themes, poster size.
+- **Apps & shelves** — app order and visibility, Continue Watching / Favourites toggles, sorting, Kinopoisk ad filter.
+- **Metadata & network** — TMDB language, mirrors/proxies, custom TMDB & OMDb keys, rating toggles, real disk cache size/limit and clear buttons.
+- **System** — set as default home screen, update check, startup check toggle, About info.
 
 ![Launcher settings](docs/screenshots/settings.png)
 
-- **Home screen** — custom wallpaper, TMDB backdrop artwork toggle and dim level (`Low` / `Medium` / `High`), header weather toggle (icon, temperature, sky conditions, precipitation / `no precipitation`, feels-like temperature and wind speed in two compact lines), city (manual or auto by IP), **Weather provider** (`Auto`, `Yandex Weather`, `Yr.no`, `Open-Meteo`, `wttr.in`) and Yandex API key, "TV & inputs" pill mode, UI language, 6 colour themes, poster size, right details panel toggle, and season/episode badge.
-- **Apps & shelves** — **App order**, **Apps on the shelf**, Continue Watching / Favourites toggles, which shelf comes first, card sorting (`Recent` / `By title`), and Kinopoisk ad filter.
-- **Metadata & network** — TMDB language, proxy mode and active source host, custom TMDB & OMDb keys, custom API/image proxies, rating toggles (`TMDB`, `IMDb`, `Rotten Tomatoes`, `Metacritic`), metadata cache TTL, **Image cache** with real disk size and configurable limit (`128`–`1024 MB`), and **Descriptions cache** with file count and clear button.
-- **System** — **Set as default home screen** showing the current default launcher and launching the system home chooser (`ResolverActivity` / `RoleManager` / defaults reset even on Android TV firmwares with `EmptyStubActivity`), update check, startup update toggle, and About info.
-
 ![Home and weather settings](docs/screenshots/settings-home.png)
 
-![Image and descriptions cache settings](docs/screenshots/settings-cache.png)
+![Cache settings](docs/screenshots/settings-cache.png)
 
-## Where to get API keys (Yandex Weather & OMDb)
+When a new release is out, a frosted-glass dialog shows release notes from [CHANGELOG.md](CHANGELOG.md) (D-pad scrollable) and an **Install** button.
 
-### Yandex Weather (optional, accurate weather for RU/CIS)
+![Update dialog](docs/screenshots/update-offer.png)
 
-1. Open [Yandex Weather for Smart Home](https://yandex.ru/pogoda/b2b/smarthome) (free tier for personal non-commercial use; the commercial business portal is paid).
-2. Sign in with a Yandex ID (use a separate account if yours was previously registered for commercial Weather API).
-3. Confirm your phone number and accept the non-commercial terms — the key appears in your dashboard and activates in 2–5 minutes.
-4. Enter it in the app: **`Settings → Home screen → Yandex Weather key`**.
+---
 
-Without a key, `Auto` mode falls back to **Yr.no (MET Norway)**, **Open-Meteo**, and **wttr.in**.
+## Optional free API keys
 
-### OMDb (optional, IMDb / Rotten Tomatoes / Metacritic ratings)
+The app works **out of the box with no keys**. Optionally you can add:
+
+### 1. Yandex Weather (more accurate for RU/CIS)
+
+1. Open [Yandex Weather for Smart Home](https://yandex.ru/pogoda/b2b/smarthome) (free personal non-commercial tier).
+2. Sign in with a Yandex ID (use a separate account if yours was used for commercial Weather API).
+3. Confirm your phone number and accept the terms — the key activates in 2–5 minutes.
+4. Enter it at: **`◆ tvhistory` → Home screen → Yandex Weather key**.
+
+*Yandex Weather responses are cached for **6 hours** to stay well within free limits. Without a key, Auto mode uses Yr.no (MET Norway), Open-Meteo, or wttr.in.*
+
+### 2. OMDb (IMDb, Rotten Tomatoes & Metacritic ratings)
 
 1. Open [omdbapi.com/apikey.aspx](https://www.omdbapi.com/apikey.aspx).
-2. Select **`FREE! (1,000 daily limit)`**, enter your email, name, and brief use description (e.g., personal Android TV app).
-3. Click the activation link sent to your email.
-4. Enter the key in the app: **`Settings → Metadata & network → OMDb key`**.
+2. Select **`FREE! (1,000 daily limit)`**, enter your email, name, and a short note (e.g. `Personal Android TV app`).
+3. Click the activation link in your email.
+4. Enter it at: **`◆ tvhistory` → Metadata & network → OMDb key**.
 
-## Updates
+---
 
-The app checks GitHub releases itself and offers a frosted-glass update dialog with release notes from [CHANGELOG.md](CHANGELOG.md) (scrollable with the remote D-pad) and an **Install** button.
+## FAQ
 
-![Update offered](docs/screenshots/update-offer.png)
+- **Why do some apps show rows and others don't?**
+  tvhistory reads what apps publish to Android TV (Kinopoisk, Lampa, Plex, YouTube, TorrServe, etc.). Other apps still appear in the top app shelf for quick launching.
+- **How do I switch back to the stock TV launcher?**
+  Open TV Settings → *Apps* → *tvhistory* → *Open by default* → *Clear defaults*, then press **Home**.
+- **Does it work if TMDB is blocked by my ISP?**
+  Yes — requests and posters automatically fall back to mirrors (`apitmdb.cub.red`, `imagetmdb.com`, etc.), or you can set your own proxy in Settings.
+- **Supported devices:** Android TV / Google TV, Android 5.0+.
 
-## Version and releases
+---
 
-[![Latest release](https://img.shields.io/github/v/release/korobcov/tvhistory)](https://github.com/korobcov/tvhistory/releases/latest)
+## What's new
 
-Version numbers come from `build.sh` (`VERSION_NAME`, `VERSION_CODE`) and are built automatically by `.github/workflows/release.yml` when pushing a `vX.Y.Z` tag.
+See [CHANGELOG.md](CHANGELOG.md).
+
+<details>
+<summary><b>For developers: build from source, ADB & releases</b></summary>
+
+Pure Java (Android Views / Canvas) with no Gradle. Build with `./build.sh` (`aapt2` + `javac` + `d8` + `zipalign` + `apksigner`).
 
 ```bash
-git tag vX.Y.Z && git push origin vX.Y.Z   # builds and publishes signed APK
-./build.sh                                 # or build locally: out/app.apk
+echo YOUR_TMDB_V3_KEY > tmdb.key
+./build.sh            # -> out/app.apk
 ```
 
-## Requirements & Build
-
-- Android 5.0+ (`minSdk 21`), Android TV / Google TV device.
-- No Gradle needed (`aapt2`, `javac`, `d8`, `zipalign`, `apksigner`): put a TMDB v3 key in `tmdb.key` and run `./build.sh` → `out/app.apk`.
-
-## Install
-
-Download `tvhistory-<version>.apk` from [Releases](https://github.com/korobcov/tvhistory/releases/latest) via USB or install over ADB:
+Install over ADB:
 
 ```bash
 adb connect <device-ip>:5555
@@ -109,7 +153,15 @@ adb install -r out/app.apk
 adb shell pm grant com.nsof.tvhistory android.permission.READ_TV_LISTINGS
 ```
 
-Open **`◆ tvhistory` → System → Set as default home screen** to make it your TV home screen.
+GitHub Actions (`.github/workflows/release.yml`) builds and publishes signed APKs automatically when pushing a `vX.Y.Z` tag:
+
+```bash
+git tag vX.Y.Z && git push origin vX.Y.Z
+```
+
+Contributor & AI agent guidelines live in [AGENTS.md](AGENTS.md).
+
+</details>
 
 ## License
 
