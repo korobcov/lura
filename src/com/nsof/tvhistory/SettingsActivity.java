@@ -237,6 +237,12 @@ public class SettingsActivity extends Activity {
             rebuild();
             return;
         }
+        if (level == 6) {
+            level = 1;
+            focusRow = T.of("Поля погоды");
+            rebuild();
+            return;
+        }
         if (level == 4) {
             level = 1;
             focusRow = T.of("Приложения на полке");
@@ -280,6 +286,9 @@ public class SettingsActivity extends Activity {
         } else if (level == 5) {
             title.setText(T.of("Порядок приложений"));
             buildAppOrderRows();
+        } else if (level == 6) {
+            title.setText(T.of("Поля погоды"));
+            buildWeatherFieldsRows();
         } else {
             title.setText(secs[section]);
             buildSectionRows();
@@ -396,6 +405,12 @@ public class SettingsActivity extends Activity {
                 group(T.of("Шапка и погода"));
                 switchRow(T.of("Погода в шапке"), prefs.showWeather(), new Setter() {
                     @Override public void set(boolean v) { prefs.showWeather(v); }
+                });
+                drillRow(T.of("Поля погоды"), weatherFieldsSummary(), new Runnable() {
+                    @Override public void run() {
+                        level = 6;
+                        rebuild();
+                    }
                 });
                 row(T.of("Город"), citySummary(),
                         new Runnable() {
@@ -1457,6 +1472,40 @@ public class SettingsActivity extends Activity {
         } catch (Exception e) {
             return "?";
         }
+    }
+
+    private void buildWeatherFieldsRows() {
+        switchRow(T.of("Город"), prefs.weatherShowCity(), new Setter() {
+            @Override public void set(boolean v) { prefs.weatherShowCity(v); }
+        });
+        switchRow(T.of("Условия и осадки"), prefs.weatherShowCondition(), new Setter() {
+            @Override public void set(boolean v) { prefs.weatherShowCondition(v); }
+        });
+        switchRow(T.of("Ощущается как"), prefs.weatherShowFeels(), new Setter() {
+            @Override public void set(boolean v) { prefs.weatherShowFeels(v); }
+        });
+        switchRow(T.of("Ветер"), prefs.weatherShowWind(), new Setter() {
+            @Override public void set(boolean v) { prefs.weatherShowWind(v); }
+        });
+        switchRow(T.of("Влажность"), prefs.weatherShowHumidity(), new Setter() {
+            @Override public void set(boolean v) { prefs.weatherShowHumidity(v); }
+        });
+        switchRow(T.of("Давление"), prefs.weatherShowPressure(), new Setter() {
+            @Override public void set(boolean v) { prefs.weatherShowPressure(v); }
+        });
+    }
+
+    private String weatherFieldsSummary() {
+        int count = 0;
+        if (prefs.weatherShowCity()) count++;
+        if (prefs.weatherShowCondition()) count++;
+        if (prefs.weatherShowFeels()) count++;
+        if (prefs.weatherShowWind()) count++;
+        if (prefs.weatherShowHumidity()) count++;
+        if (prefs.weatherShowPressure()) count++;
+        if (count == 6) return T.of("все");
+        if (count == 0) return T.of("только температура");
+        return count + " / 6";
     }
 
     private String citySummary() {

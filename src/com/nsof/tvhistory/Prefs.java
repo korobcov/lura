@@ -279,6 +279,19 @@ final class Prefs {
     String yandexWeatherKey() { return sp.getString("yandex_weather_key", ""); }
     void yandexWeatherKey(String v) { sp.edit().putString("yandex_weather_key", v == null ? "" : v.trim()).apply(); }
 
+    boolean weatherShowCity() { return sp.getBoolean("weather_show_city", true); }
+    void weatherShowCity(boolean v) { sp.edit().putBoolean("weather_show_city", v).apply(); }
+    boolean weatherShowCondition() { return sp.getBoolean("weather_show_condition", true); }
+    void weatherShowCondition(boolean v) { sp.edit().putBoolean("weather_show_condition", v).apply(); }
+    boolean weatherShowFeels() { return sp.getBoolean("weather_show_feels", true); }
+    void weatherShowFeels(boolean v) { sp.edit().putBoolean("weather_show_feels", v).apply(); }
+    boolean weatherShowWind() { return sp.getBoolean("weather_show_wind", true); }
+    void weatherShowWind(boolean v) { sp.edit().putBoolean("weather_show_wind", v).apply(); }
+    boolean weatherShowHumidity() { return sp.getBoolean("weather_show_humidity", true); }
+    void weatherShowHumidity(boolean v) { sp.edit().putBoolean("weather_show_humidity", v).apply(); }
+    boolean weatherShowPressure() { return sp.getBoolean("weather_show_pressure", true); }
+    void weatherShowPressure(boolean v) { sp.edit().putBoolean("weather_show_pressure", v).apply(); }
+
     boolean showTmdb() { return sp.getBoolean("rating_tmdb", true); }
     void showTmdb(boolean v) { sp.edit().putBoolean("rating_tmdb", v).apply(); }
     boolean showImdb() { return sp.getBoolean("rating_imdb", true); }

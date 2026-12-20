@@ -97,7 +97,8 @@ final class Weather {
         long ttl = usesYandex(ctx) ? YANDEX_TTL_MS : TTL_MS;
         if (System.currentTimeMillis() - f.lastModified() > ttl) return null;
         String text = read(f);
-        return text == null || text.isEmpty() ? null : text;
+        if (text == null || text.isEmpty() || !text.trim().startsWith("{")) return null;
+        return fromJson(text, new Prefs(ctx));
     }
 
     private static boolean usesYandex(Context ctx) {
@@ -115,7 +116,6 @@ final class Weather {
         new Thread(new Runnable() {
             @Override public void run() {
                 final String line = fetch(ctx);
-                if (line != null) write(file(ctx), line);
                 ui.post(new Runnable() {
                     @Override public void run() { cb.onResult(line); }
                 });
@@ -186,7 +186,10 @@ final class Weather {
         }
 
         Data data = fetchFromProviders(prefs, lat, lon, country);
-        return data == null ? null : format(data, city);
+        if (data == null) return null;
+        String json = toJson(data, city);
+        if (json != null) write(file(ctx), json);
+        return format(data, city, prefs);
     }
 
     private static Data fetchFromProviders(Prefs prefs, double lat, double lon, String country) {
@@ -518,44 +521,101 @@ final class Weather {
         return new Data(temp, "☁", T.of("облачно"), precip, true);
     }
 
-    private static String format(Data d, String city) {
+    private static String toJson(Data d, String city) {
+        try {
+            JSONObject o = new JSONObject();
+            o.put("v", 2);
+            o.put("city", city == null ? "" : city);
+            o.put("temp", d.temp);
+            o.put("icon", d.icon == null ? "" : d.icon);
+            o.put("condition", d.condition == null ? "" : d.condition);
+            o.put("precipMm", d.precipMm);
+            o.put("dry", d.dryCondition);
+            o.put("feels", d.feelsLike);
+            if (!Double.isNaN(d.windMs)) o.put("windMs", d.windMs);
+            o.put("windDir", d.windDir == null ? "" : d.windDir);
+            o.put("humidity", d.humidity);
+            o.put("pressure", d.pressureMm);
+            return o.toString();
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    private static String fromJson(String text, Prefs prefs) {
+        try {
+            JSONObject o = new JSONObject(text);
+            if (o.optInt("v", 0) != 2) return null;
+            double windMs = o.isNull("windMs") ? Double.NaN : o.optDouble("windMs", Double.NaN);
+            Data d = new Data(
+                    o.optInt("temp", 0),
+                    o.optString("icon", ""),
+                    o.optString("condition", ""),
+                    o.optDouble("precipMm", 0.0),
+                    o.optBoolean("dry", false),
+                    o.optInt("feels", Integer.MIN_VALUE),
+                    windMs,
+                    o.optString("windDir", ""),
+                    o.optInt("humidity", -1),
+                    o.optInt("pressure", -1));
+            return format(d, o.optString("city", ""), prefs);
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    private static String format(Data d, String city, Prefs prefs) {
         StringBuilder sb = new StringBuilder();
         if (d.icon != null && !d.icon.isEmpty()) sb.append(d.icon).append(' ');
-        sb.append(fmtTemp(d.temp)).append(" · ").append(city);
+        sb.append(fmtTemp(d.temp));
+        if (prefs.weatherShowCity() && city != null && !city.isEmpty()) {
+            sb.append(" · ").append(city);
+        }
 
-        StringBuilder sub = new StringBuilder();
-        boolean hasCond = d.condition != null && !d.condition.isEmpty();
-        boolean hasMm = d.precipMm >= 0.1;
-        if (hasCond) {
-            sub.append(d.condition);
-            if (!d.dryCondition && hasMm) {
-                sub.append(' ').append(fmtMm(d.precipMm));
-            } else if (d.dryCondition && hasMm) {
-                sub.append(", ").append(T.of("осадки")).append(' ').append(fmtMm(d.precipMm));
-            } else if (d.dryCondition) {
-                sub.append(", ").append(T.of("без осадков"));
+        List<String> parts = new ArrayList<>();
+        if (prefs.weatherShowCondition()) {
+            boolean hasCond = d.condition != null && !d.condition.isEmpty();
+            boolean hasMm = d.precipMm >= 0.1;
+            if (hasCond) {
+                if (!d.dryCondition && hasMm) {
+                    parts.add(d.condition + ' ' + fmtMm(d.precipMm));
+                } else if (d.dryCondition && hasMm) {
+                    parts.add(d.condition + ", " + T.of("осадки") + ' ' + fmtMm(d.precipMm));
+                } else if (d.dryCondition) {
+                    parts.add(d.condition + ", " + T.of("без осадков"));
+                } else {
+                    parts.add(d.condition);
+                }
+            } else if (hasMm) {
+                parts.add(T.of("осадки") + ' ' + fmtMm(d.precipMm));
+            } else {
+                parts.add(T.of("без осадков"));
             }
-        } else if (hasMm) {
-            sub.append(T.of("осадки")).append(' ').append(fmtMm(d.precipMm));
-        } else {
-            sub.append(T.of("без осадков"));
         }
-        if (d.feelsLike != Integer.MIN_VALUE) {
-            sub.append(" · ").append(T.of("Ощущается")).append(' ').append(fmtTemp(d.feelsLike));
+        if (prefs.weatherShowFeels() && d.feelsLike != Integer.MIN_VALUE) {
+            parts.add(T.of("Ощущается") + ' ' + fmtTemp(d.feelsLike));
         }
-        if (!Double.isNaN(d.windMs)) {
-            sub.append(" · ").append(T.of("Ветер")).append(' ').append(fmtWind(d.windMs));
-            if (!d.windDir.isEmpty()) sub.append(' ').append(d.windDir);
+        if (prefs.weatherShowWind() && !Double.isNaN(d.windMs)) {
+            String wind = T.of("Ветер") + ' ' + fmtWind(d.windMs);
+            if (!d.windDir.isEmpty()) wind += ' ' + d.windDir;
+            parts.add(wind);
         }
-        if (d.humidity >= 0 && d.humidity <= 100) {
-            sub.append(" · 💧 ").append(d.humidity).append('%');
+        if (prefs.weatherShowHumidity() && d.humidity >= 0 && d.humidity <= 100) {
+            parts.add("💧 " + d.humidity + '%');
         }
-        if (d.pressureMm > 0) {
-            sub.append(" · ").append(d.pressureMm).append(' ').append(T.of("мм"));
+        if (prefs.weatherShowPressure() && d.pressureMm > 0) {
+            parts.add(d.pressureMm + " " + T.of("мм"));
         }
-        if (sub.length() > 0) {
+        if (!parts.isEmpty()) {
+            StringBuilder sub = new StringBuilder();
+            for (int i = 0; i < parts.size(); i++) {
+                if (i > 0) sub.append(" · ");
+                sub.append(parts.get(i));
+            }
             String line2 = sub.toString();
-            line2 = line2.substring(0, 1).toUpperCase(Locale.forLanguageTag(T.code())) + line2.substring(1);
+            if (!line2.isEmpty() && Character.isLetter(line2.charAt(0))) {
+                line2 = line2.substring(0, 1).toUpperCase(Locale.forLanguageTag(T.code())) + line2.substring(1);
+            }
             sb.append('\n').append(line2);
         }
         return sb.toString();
