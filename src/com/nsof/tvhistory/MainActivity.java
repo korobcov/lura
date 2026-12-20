@@ -780,12 +780,6 @@ public class MainActivity extends Activity {
         updateBadge(selectedPkg);
         if (shown.isEmpty()) {
             if (details != null) details.clearBackdrop();
-            TextView none = new TextView(this);
-            none.setText(T.of("Пока пусто. Запустите фильм — он появится здесь."));
-            none.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
-            none.setTextColor(0xFF7C7C85);
-            none.setPadding(dp(8), dp(24), dp(40), dp(24));
-            root.addView(none);
             View target = focusAfterRebuild != null ? focusAfterRebuild : firstCard;
             focusAfterRebuild = null;
             restoreFocus(target, restoreAppPkg, !keepApps);
