@@ -119,6 +119,46 @@ public class MainActivity extends Activity {
     private String firstAppPkg;
     private boolean initialFocusDone;
     private boolean resumed;
+    private boolean livePrefsNeedRebuild;
+    private final Runnable livePrefsApply = new Runnable() {
+        @Override public void run() {
+            boolean full = livePrefsNeedRebuild;
+            livePrefsNeedRebuild = false;
+            if (isFinishing()) return;
+            if (full) {
+                T.init(prefs);
+                updateClock();
+                updateHeaderPrefs();
+                showWeather();
+                if (details != null) details.applyPrefs(prefs);
+                paintWallpaper();
+                rebuild();
+            } else {
+                updateHeaderPrefs();
+                showWeather();
+                if (details != null) details.applyPrefs(prefs);
+                paintWallpaper();
+            }
+        }
+    };
+    private final android.content.SharedPreferences.OnSharedPreferenceChangeListener prefListener =
+            new android.content.SharedPreferences.OnSharedPreferenceChangeListener() {
+                @Override public void onSharedPreferenceChanged(android.content.SharedPreferences sp, String key) {
+                    if (key == null || resumed || isFinishing()) return;
+                    if ("default_bg_refresh".equals(key) || "geo_ts".equals(key)) return;
+                    boolean light = key.equals("show_weather")
+                            || key.startsWith("weather_")
+                            || key.startsWith("geo_")
+                            || key.equals("tv_inputs_mode")
+                            || key.equals("default_bg_theme")
+                            || key.equals("wallpaper_ver")
+                            || key.equals("backdrop_dim")
+                            || key.equals("show_backdrop");
+                    if (!light) livePrefsNeedRebuild = true;
+                    clockHandler.removeCallbacks(livePrefsApply);
+                    clockHandler.postDelayed(livePrefsApply, 60);
+                }
+            };
     private android.media.tv.TvInputManager tvInputManager;
     private final android.media.tv.TvInputManager.TvInputCallback tvInputCallback =
             new android.media.tv.TvInputManager.TvInputCallback() {
@@ -263,6 +303,7 @@ public class MainActivity extends Activity {
         });
         setContentView(frame);
         clockHandler.postDelayed(tick, 20_000);
+        prefs.register(prefListener);
         try {
             tvInputManager = (android.media.tv.TvInputManager) getSystemService(Context.TV_INPUT_SERVICE);
             if (tvInputManager != null) {
@@ -279,6 +320,10 @@ public class MainActivity extends Activity {
     @Override protected void onDestroy() {
         clockHandler.removeCallbacks(tick);
         clockHandler.removeCallbacks(listingsReload);
+        clockHandler.removeCallbacks(livePrefsApply);
+        try {
+            prefs.unregister(prefListener);
+        } catch (Throwable ignored) {}
         try {
             if (tvInputManager != null) tvInputManager.unregisterCallback(tvInputCallback);
         } catch (Throwable ignored) {}

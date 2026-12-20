@@ -207,6 +207,7 @@ public class SettingsActivity extends Activity {
         if (request != REQ_WALLPAPER || result != RESULT_OK || data == null || data.getData() == null) return;
         try {
             boolean ok = Wallpaper.save(this, getContentResolver().openInputStream(data.getData()));
+            if (ok) prefs.bumpWallpaperVersion();
             Toast.makeText(this, ok ? T.of("Обои сохранены") : T.of("Не удалось сохранить"),
                     Toast.LENGTH_SHORT).show();
             focusRow = T.of("Фон экрана");
@@ -363,6 +364,7 @@ public class SettingsActivity extends Activity {
                                     final boolean ok = Wallpaper.refreshOnlineSync(host);
                                     host.runOnUiThread(new Runnable() {
                                         @Override public void run() {
+                                            if (ok) prefs.bumpWallpaperVersion();
                                             Toast.makeText(host,
                                                     ok ? T.of("Фон обновлён") : T.of("Не удалось загрузить фон"),
                                                     Toast.LENGTH_SHORT).show();

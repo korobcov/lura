@@ -127,6 +127,16 @@ final class Prefs {
 
     void defaultBgForceRefresh(boolean v) { sp.edit().putBoolean("default_bg_refresh", v).apply(); }
 
+    void bumpWallpaperVersion() { sp.edit().putLong("wallpaper_ver", System.currentTimeMillis()).apply(); }
+
+    void register(SharedPreferences.OnSharedPreferenceChangeListener l) {
+        sp.registerOnSharedPreferenceChangeListener(l);
+    }
+
+    void unregister(SharedPreferences.OnSharedPreferenceChangeListener l) {
+        sp.unregisterOnSharedPreferenceChangeListener(l);
+    }
+
     boolean showWeather() { return sp.getBoolean("show_weather", true); }
 
     void showWeather(boolean v) { sp.edit().putBoolean("show_weather", v).apply(); }
