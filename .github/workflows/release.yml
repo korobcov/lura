@@ -65,7 +65,7 @@ jobs:
         run: |
           chmod +x build.sh
           ./build.sh
-          cp out/app.apk "tvhistory-${{ steps.version.outputs.name }}.apk"
+          cp out/app.apk "lura-${{ steps.version.outputs.name }}.apk"
 
       - name: Release notes from the changelog
         run: |
@@ -82,8 +82,8 @@ jobs:
       - name: Publish
         uses: softprops/action-gh-release@v2
         with:
-          name: "tvhistory ${{ steps.version.outputs.name }}"
+          name: "Lura ${{ steps.version.outputs.name }}"
           tag_name: ${{ github.ref_name }}
-          files: "tvhistory-*.apk"
+          files: "lura-*.apk"
           body_path: notes.md
           draft: false

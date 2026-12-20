@@ -72,10 +72,10 @@
 
 ## الإصدار والتوثيق
 
-[![Latest release](https://img.shields.io/github/v/release/korobcov/tvhistory)](https://github.com/korobcov/tvhistory/releases/latest)
+[![Latest release](https://img.shields.io/github/v/release/korobcov/lura)](https://github.com/korobcov/lura/releases/latest)
 
 لا يُكرَّر رقم الإصدار في النص: الشارة أعلاه وصفحة
-[Releases](https://github.com/korobcov/tvhistory/releases/latest) تعرضان الإصدار الحالي. ويُمرَّر
+[Releases](https://github.com/korobcov/lura/releases/latest) تعرضان الإصدار الحالي. ويُمرَّر
 الرقم إلى البناء من `build.sh` (`VERSION_NAME`، `VERSION_CODE`) ويظهر في «حول التطبيق».
 
 الإصدارات يبنيها GitHub Actions (`.github/workflows/release.yml`): ضع وسمًا — ويُرفَق ملف APK
@@ -90,8 +90,8 @@ git tag vX.Y.Z && git push origin vX.Y.Z   # بناء الإصدار ونشره
 
 الطريقة الأسهل — دون حاسوب:
 
-1. نزّل أحدث إصدار من [Releases](https://github.com/korobcov/tvhistory/releases/latest)
-   ← ملف `tvhistory-<الإصدار>.apk`.
+1. نزّل أحدث إصدار من [Releases](https://github.com/korobcov/lura/releases/latest)
+   ← ملف `lura-<الإصدار>.apk`.
 2. انسخه إلى ذاكرة USB (أي ذاكرة بنظام FAT32 أو exFAT).
 3. أدخل الذاكرة في الجهاز وافتحها بمدير ملفات (Files أو X-plore أو مدير الجهاز نفسه). وإن لم يكن
    هناك مدير ملفات، ثبّته من Google Play.

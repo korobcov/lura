@@ -24,7 +24,7 @@ import java.util.List;
 final class Updater {
 
     private static final String RELEASES =
-            "https://api.github.com/repos/korobcov/tvhistory/releases?per_page=30";
+            "https://api.github.com/repos/korobcov/lura/releases?per_page=30";
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
 
     static final class Release {

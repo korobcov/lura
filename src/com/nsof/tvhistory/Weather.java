@@ -74,7 +74,7 @@ final class Weather {
     private static final double DEFAULT_LAT = 55.7558;
     private static final double DEFAULT_LON = 37.6173;
     private static final String DEFAULT_CITY = "Москва";
-    private static final String UA = "tvhistory/0.8 (https://github.com/korobcov/tvhistory)";
+    private static final String UA = "Lura/0.8 (https://github.com/korobcov/lura)";
 
     private static final Set<String> MET_NO_REGIONS = new HashSet<>(Arrays.asList(
             "RU", "BY", "KZ", "UA", "FI", "NO", "SE", "DE", "PL", "FR", "GB",

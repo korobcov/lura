@@ -6,7 +6,7 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
-    <application android:supportsRtl="true" android:usesCleartextTraffic="true" android:label="История" android:icon="@drawable/icon" android:banner="@drawable/banner">
+    <application android:supportsRtl="true" android:usesCleartextTraffic="true" android:label="Lura" android:icon="@drawable/icon" android:banner="@drawable/banner">
         <activity android:name=".MainActivity" android:exported="true"
             android:launchMode="singleTask"
             android:stateNotNeeded="true"
@@ -32,7 +32,7 @@
         <activity android:name=".SettingsActivity" android:exported="false"
             android:theme="@style/SidePanel" />
         <service android:name=".Screensaver" android:exported="true"
-            android:label="История"
+            android:label="Lura"
             android:permission="android.permission.BIND_DREAM_SERVICE">
             <intent-filter>
                 <action android:name="android.service.dreams.DreamService" />

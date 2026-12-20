@@ -34,7 +34,7 @@ final class Wallpaper {
     private static final long ONLINE_TTL_MS = 6 * 60 * 60 * 1000L;
     private static final int MAX_W = 1920;
     private static final int MAX_H = 1080;
-    private static final String UA = "tvhistory/0.8 (https://github.com/korobcov/tvhistory)";
+    private static final String UA = "Lura/0.8 (https://github.com/korobcov/lura)";
     private static final AtomicInteger TOKEN = new AtomicInteger();
 
     private Wallpaper() {}

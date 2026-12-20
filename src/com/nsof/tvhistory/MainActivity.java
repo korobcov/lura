@@ -2026,7 +2026,7 @@ public class MainActivity extends Activity {
             @Override public void run() { openSystemSettings(); }
         }, true);
         buttons.addView(systemSettingsView);
-        TextView gear = pill("◆", "tvhistory", new Runnable() {
+        TextView gear = pill("◆", "Lura", new Runnable() {
             @Override public void run() {
                 markReturnToAppsTile();
                 startActivity(new Intent(MainActivity.this, SettingsActivity.class));

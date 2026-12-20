@@ -677,11 +677,11 @@ public class SettingsActivity extends Activity {
                         + " " + T.of("записей"), null);
                 row(T.of("Избранное"), countRows("content://android.media.tv/preview_program")
                         + " " + T.of("записей"), null);
-                row(T.of("GitHub"), "github.com/korobcov/tvhistory", new Runnable() {
+                row(T.of("GitHub"), "github.com/korobcov/lura", new Runnable() {
                     @Override public void run() {
                         try {
                             startActivity(new android.content.Intent(android.content.Intent.ACTION_VIEW,
-                                    android.net.Uri.parse("https://github.com/korobcov/tvhistory")));
+                                    android.net.Uri.parse("https://github.com/korobcov/lura")));
                         } catch (Exception ignored) {
                         }
                     }

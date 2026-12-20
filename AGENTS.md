@@ -1,11 +1,11 @@
-# AGENTS.md — Правила работы с репозиторием `tvhistory`
+# AGENTS.md — Правила работы с репозиторием `lura`
 
 Этот файл фиксирует обязательные правила разработки, тестирования, оформления интерфейса, ведения
-`CHANGELOG.md` и публикации релизов для `tvhistory`.
+`CHANGELOG.md` и публикации релизов для **Lura** (бывший `tvhistory`; `package` остаётся `com.nsof.tvhistory` для совместимости обновлений).
 
 ## 1. О проекте и стеке
 
-- **Репозиторий:** https://github.com/korobcov/tvhistory (публичный, лицензия MIT).
+- **Репозиторий:** https://github.com/korobcov/lura (публичный, лицензия MIT).
 - **Единственная активная ветка:** `main` (ветка `launcher` объединена в `main` и удалена).
 - **Стек:** чистый Java (классические Android Views / Canvas), **без Gradle** и тяжёлых сторонних UI-фреймворков.
 - **Сборка:** `./build.sh` (`aapt2` + `javac` + `d8` + `zipalign` + `apksigner` → `out/app.apk`).
