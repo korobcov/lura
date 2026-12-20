@@ -2051,22 +2051,15 @@ public class MainActivity extends Activity {
     /** True when the box has live TV at all: sticks and most boxes do not. */
     private boolean hasTuner() {
         try {
-            if (getPackageManager().hasSystemFeature(PackageManager.FEATURE_LIVE_TV)) return true;
-        } catch (Throwable ignored) {
-        }
-        try {
             android.media.tv.TvInputManager tim =
                     (android.media.tv.TvInputManager) getSystemService(Context.TV_INPUT_SERVICE);
-            if (tim != null && !tim.getTvInputList().isEmpty()) return true;
-        } catch (Throwable ignored) {
-        }
-        try {
-            if (new Intent(Intent.ACTION_VIEW, android.media.tv.TvContract.Channels.CONTENT_URI)
-                    .resolveActivity(getPackageManager()) != null) return true;
-        } catch (Throwable ignored) {
-        }
-        try {
-            if (getPackageManager().getLeanbackLaunchIntentForPackage("com.android.tv") != null) return true;
+            if (tim == null) return false;
+            for (android.media.tv.TvInputInfo info : tim.getTvInputList()) {
+                if (info == null) continue;
+                if (info.isPassthroughInput()) return true;
+                String id = info.getId();
+                if (id != null && id.matches(".*/HW\\d+$")) return true;
+            }
         } catch (Throwable ignored) {
         }
         return false;
