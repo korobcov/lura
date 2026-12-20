@@ -94,9 +94,26 @@ final class Prefs {
 
     void showBackdrop(boolean v) { sp.edit().putBoolean("show_backdrop", v).apply(); }
 
-    boolean appRowMovieBackdrop() { return sp.getBoolean("app_row_movie_backdrop", false); }
+    static final String APP_ROW_BG_DEFAULT = "default";
+    static final String APP_ROW_BG_FIRST = "first";
+    static final String APP_ROW_BG_RANDOM = "random";
 
-    void appRowMovieBackdrop(boolean v) { sp.edit().putBoolean("app_row_movie_backdrop", v).apply(); }
+    boolean appRowMovieBackdrop() {
+        return !APP_ROW_BG_DEFAULT.equals(appRowBackdropMode());
+    }
+
+    String appRowBackdropMode() {
+        String v = sp.getString("app_row_backdrop_mode", null);
+        if (v != null) return v;
+        return sp.getBoolean("app_row_movie_backdrop", false) ? APP_ROW_BG_FIRST : APP_ROW_BG_DEFAULT;
+    }
+
+    void appRowBackdropMode(String v) {
+        sp.edit()
+                .putString("app_row_backdrop_mode", v)
+                .putBoolean("app_row_movie_backdrop", !APP_ROW_BG_DEFAULT.equals(v))
+                .apply();
+    }
 
     String backdropDim() { return sp.getString("backdrop_dim", DIM_MEDIUM); }
 

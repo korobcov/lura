@@ -364,11 +364,21 @@ public class SettingsActivity extends Activity {
                         }
                     });
                 }
+                String appRowMode = prefs.appRowBackdropMode();
+                int appRowIdx = Prefs.APP_ROW_BG_FIRST.equals(appRowMode) ? 1
+                        : Prefs.APP_ROW_BG_RANDOM.equals(appRowMode) ? 2 : 0;
                 choice(T.of("Фон полки приложений"),
-                        new String[]{T.of("Стандартный фон"), T.of("Кадр первого фильма")},
-                        prefs.appRowMovieBackdrop() ? 1 : 0, new Picker() {
+                        new String[]{
+                                T.of("Стандартный фон"),
+                                T.of("Кадр первого фильма"),
+                                T.of("Случайный кадр приложения")
+                        },
+                        appRowIdx, new Picker() {
                             @Override public void pick(int i) {
-                                prefs.appRowMovieBackdrop(i == 1);
+                                String mode = i == 1 ? Prefs.APP_ROW_BG_FIRST
+                                        : i == 2 ? Prefs.APP_ROW_BG_RANDOM
+                                        : Prefs.APP_ROW_BG_DEFAULT;
+                                prefs.appRowBackdropMode(mode);
                             }
                         });
                 switchRow(T.of("Фоновый кадр фильма"), prefs.showBackdrop(), new Setter() {

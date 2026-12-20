@@ -74,6 +74,8 @@ public class MainActivity extends Activity {
     private final Map<String, String> appLabels = new HashMap<>();
     /** The app whose shelves are shown; null means every shelf. */
     private String selectedPkg;
+    private final java.util.Random bgRandom = new java.util.Random();
+    private String lastAppRandomBgKey;
     private String focusAppPkg;
     private boolean building;
     /** The tile picked up for reordering: arrows move it, OK puts it down. */
@@ -815,10 +817,25 @@ public class MainActivity extends Activity {
         }
         for (int i = 0; i < shown.size(); i++) addShelfBlock(shown.get(i), i);
 
-        // Show first card's backdrop on the apps row only if the user opted in; otherwise keep the standard background.
+        // Show first or random card's backdrop on the apps row if enabled; otherwise keep the standard background.
         if (details != null) {
             boolean found = false;
-            if (prefs.appRowMovieBackdrop()) {
+            String bgMode = prefs.appRowBackdropMode();
+            if (Prefs.APP_ROW_BG_RANDOM.equals(bgMode)) {
+                List<Card.Item> pool = new ArrayList<>();
+                for (Shelf shelf : shown) {
+                    for (Card.Item item : shelf.items) {
+                        if (item != null) pool.add(item);
+                    }
+                }
+                if (!pool.isEmpty()) {
+                    Card.Item picked = pickRandomBackdropItem(pool);
+                    if (picked != null) {
+                        details.showBackdrop(picked);
+                        found = true;
+                    }
+                }
+            } else if (Prefs.APP_ROW_BG_FIRST.equals(bgMode)) {
                 for (Shelf shelf : shown) {
                     if (!shelf.items.isEmpty()) {
                         details.showBackdrop(shelf.items.get(0));
@@ -877,6 +894,22 @@ public class MainActivity extends Activity {
         }
         if (target == null) target = firstCard;
         restoreFocus(target, restoreAppPkg, !keepApps);
+    }
+
+    private Card.Item pickRandomBackdropItem(List<Card.Item> pool) {
+        if (pool == null || pool.isEmpty()) return null;
+        List<Card.Item> candidates = pool;
+        if (pool.size() > 1 && lastAppRandomBgKey != null) {
+            List<Card.Item> fresh = new ArrayList<>(pool.size() - 1);
+            for (Card.Item item : pool) {
+                String k = item.pkg + "|" + item.title + "|" + item.poster;
+                if (!k.equals(lastAppRandomBgKey)) fresh.add(item);
+            }
+            if (!fresh.isEmpty()) candidates = fresh;
+        }
+        Card.Item picked = candidates.get(bgRandom.nextInt(candidates.size()));
+        lastAppRandomBgKey = picked.pkg + "|" + picked.title + "|" + picked.poster;
+        return picked;
     }
 
     private void restoreFocus(final View target, final String appPkg, final boolean centerTile) {

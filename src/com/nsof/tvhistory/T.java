@@ -205,6 +205,7 @@ final class T {
         EN.put("Фон полки приложений", "Apps row background");
         EN.put("Стандартный фон", "Standard background");
         EN.put("Кадр первого фильма", "First movie backdrop");
+        EN.put("Случайный кадр приложения", "Random app backdrop");
         EN.put("Фото дня (Bing)", "Bing Photo of the Day");
         EN.put("Кадры из кино", "Cinema backdrops");
         EN.put("Природа", "Nature");
@@ -508,6 +509,7 @@ final class T {
         AR.put("Фон полки приложений", "خلفية صف التطبيقات");
         AR.put("Стандартный фон", "الخلفية القياسية");
         AR.put("Кадр первого фильма", "خلفية الفيلم الأول");
+        AR.put("Случайный кадр приложения", "خلفية عشوائية للتطبيق");
         AR.put("Фото дня (Bing)", "صورة اليوم (Bing)");
         AR.put("Кадры из кино", "لقطات أفلام");
         AR.put("Природа", "طبيعة");
