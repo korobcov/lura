@@ -2032,23 +2032,24 @@ public class MainActivity extends Activity {
 
     private void paintWallpaper() {
         if (wallpaperView == null) return;
-        java.io.File file = Wallpaper.file(this);
-        if (file == null) {
-            wallpaperView.setImageDrawable(null);
-            if (wallpaperScrim != null) wallpaperScrim.setVisibility(View.GONE);
-            return;
-        }
-        try {
-            wallpaperView.setImageBitmap(android.graphics.BitmapFactory.decodeFile(file.getAbsolutePath()));
-            if (wallpaperScrim != null) {
-                String dim = prefs.backdropDim();
-                int color = Prefs.DIM_LOW.equals(dim) ? 0x730E0E10
-                        : Prefs.DIM_HIGH.equals(dim) ? 0xD90E0E10 : 0xB30E0E10;
-                wallpaperScrim.setBackgroundColor(color);
-                wallpaperScrim.setVisibility(View.VISIBLE);
+        Wallpaper.loadActive(this, new Wallpaper.Callback() {
+            @Override public void onReady(android.graphics.Bitmap bmp) {
+                if (wallpaperView == null || isFinishing()) return;
+                if (bmp == null) {
+                    wallpaperView.setImageDrawable(null);
+                    if (wallpaperScrim != null) wallpaperScrim.setVisibility(View.GONE);
+                    return;
+                }
+                wallpaperView.setImageBitmap(bmp);
+                if (wallpaperScrim != null) {
+                    String dim = prefs.backdropDim();
+                    int color = Prefs.DIM_LOW.equals(dim) ? 0x730E0E10
+                            : Prefs.DIM_HIGH.equals(dim) ? 0xD90E0E10 : 0xB30E0E10;
+                    wallpaperScrim.setBackgroundColor(color);
+                    wallpaperScrim.setVisibility(View.VISIBLE);
+                }
             }
-        } catch (Throwable ignored) {
-        }
+        });
     }
 
     private void updateClock() {

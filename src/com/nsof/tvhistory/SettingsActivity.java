@@ -317,6 +317,47 @@ public class SettingsActivity extends Activity {
         switch (section) {
             case 0:
                 group(T.of("Фон"));
+                choice(T.of("Фон по умолчанию"),
+                        new String[]{
+                                T.of("Фото дня (Bing)"), T.of("Кадры из кино"),
+                                T.of("Природа"), T.of("Космос"),
+                                T.of("Ночной город"), T.of("Горы"),
+                                T.of("Океан"), T.of("Минимализм"),
+                                T.of("Нет (тёмный)")
+                        },
+                        defaultBgThemeIndex(), new Picker() {
+                            @Override public void pick(int i) {
+                                String[] keys = {
+                                        Prefs.BG_BING, Prefs.BG_CINEMA,
+                                        Prefs.BG_NATURE, Prefs.BG_SPACE,
+                                        Prefs.BG_CITY, Prefs.BG_MOUNTAINS,
+                                        Prefs.BG_OCEAN, Prefs.BG_MINIMAL,
+                                        Prefs.BG_NONE
+                                };
+                                prefs.defaultBgTheme(keys[Math.max(0, Math.min(i, keys.length - 1))]);
+                                prefs.defaultBgForceRefresh(true);
+                            }
+                        });
+                if (!Wallpaper.has(this) && !Prefs.BG_NONE.equals(prefs.defaultBgTheme())) {
+                    row(T.of("Обновить фон"), T.of("новая картинка"), new Runnable() {
+                        @Override public void run() {
+                            final SettingsActivity host = SettingsActivity.this;
+                            Toast.makeText(host, T.of("Загрузка…"), Toast.LENGTH_SHORT).show();
+                            new Thread(new Runnable() {
+                                @Override public void run() {
+                                    final boolean ok = Wallpaper.refreshOnlineSync(host);
+                                    host.runOnUiThread(new Runnable() {
+                                        @Override public void run() {
+                                            Toast.makeText(host,
+                                                    ok ? T.of("Фон обновлён") : T.of("Не удалось загрузить фон"),
+                                                    Toast.LENGTH_SHORT).show();
+                                        }
+                                    });
+                                }
+                            }).start();
+                        }
+                    });
+                }
                 row(T.of("Обои"), Wallpaper.has(this) ? T.of("выбраны") : T.of("нет"),
                         new Runnable() {
                             @Override public void run() { pickWallpaper(); }
@@ -1429,6 +1470,19 @@ public class SettingsActivity extends Activity {
     private int dimIndex() {
         String v = prefs.backdropDim();
         return Prefs.DIM_LOW.equals(v) ? 0 : Prefs.DIM_HIGH.equals(v) ? 2 : 1;
+    }
+
+    private int defaultBgThemeIndex() {
+        String v = prefs.defaultBgTheme();
+        if (Prefs.BG_CINEMA.equals(v)) return 1;
+        if (Prefs.BG_NATURE.equals(v)) return 2;
+        if (Prefs.BG_SPACE.equals(v)) return 3;
+        if (Prefs.BG_CITY.equals(v)) return 4;
+        if (Prefs.BG_MOUNTAINS.equals(v)) return 5;
+        if (Prefs.BG_OCEAN.equals(v)) return 6;
+        if (Prefs.BG_MINIMAL.equals(v)) return 7;
+        if (Prefs.BG_NONE.equals(v)) return 8;
+        return 0;
     }
 
     private int tvInputsIndex() {

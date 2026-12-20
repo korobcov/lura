@@ -46,9 +46,9 @@ public class Screensaver extends DreamService {
 
         ImageView wallpaper = new ImageView(this);
         wallpaper.setScaleType(ImageView.ScaleType.CENTER_CROP);
-        File file = Wallpaper.file(this);
+        File file = Wallpaper.activeFile(this);
         if (file != null) {
-            Bitmap bmp = BitmapFactory.decodeFile(file.getAbsolutePath());
+            Bitmap bmp = Wallpaper.decodeFile(file);
             if (bmp != null) wallpaper.setImageBitmap(bmp);
         }
         screen.addView(wallpaper, new FrameLayout.LayoutParams(

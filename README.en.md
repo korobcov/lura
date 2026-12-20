@@ -80,7 +80,7 @@ Switching goes through the system TV player, so sleeping devices **wake up autom
 
 Open **`◆ tvhistory`** in the top-right corner for 4 clear sections:
 
-- **Home screen** — wallpaper, backdrop dimming, weather & city, weather provider, "TV & inputs" button mode, language (Russian / English / Arabic with RTL), 6 colour themes, poster size.
+- **Home screen** — **themed online default background** (Bing Photo of the Day, Cinema backdrops, Nature, Space, Night city, Mountains, Ocean, Minimalism, or dark), custom wallpaper, backdrop dimming, weather & city, weather provider, "TV & inputs" button mode, language (Russian / English / Arabic with RTL), 6 colour themes, poster size.
 - **Apps & shelves** — app order and visibility, Continue Watching / Favourites toggles, sorting, Kinopoisk ad filter.
 - **Metadata & network** — TMDB language, mirrors/proxies, custom TMDB & OMDb keys, rating toggles, real disk cache size/limit and clear buttons.
 - **System** — set as default home screen, update check, startup check toggle, About info.

@@ -16,6 +16,9 @@ final class Prefs {
     static final String TV_INPUTS_AUTO = "auto", TV_INPUTS_SHOW = "show", TV_INPUTS_HIDE = "hide";
     static final String WEATHER_AUTO = "auto", WEATHER_YANDEX = "yandex",
             WEATHER_MET_NO = "met_no", WEATHER_OPEN_METEO = "open_meteo", WEATHER_WTTR = "wttr";
+    static final String BG_BING = "bing", BG_CINEMA = "cinema", BG_NATURE = "nature",
+            BG_SPACE = "space", BG_CITY = "city", BG_MOUNTAINS = "mountains",
+            BG_OCEAN = "ocean", BG_MINIMAL = "minimal", BG_NONE = "none";
 
     private static final String FILE = "settings";
 
@@ -94,6 +97,14 @@ final class Prefs {
     String backdropDim() { return sp.getString("backdrop_dim", DIM_MEDIUM); }
 
     void backdropDim(String v) { sp.edit().putString("backdrop_dim", v).apply(); }
+
+    String defaultBgTheme() { return sp.getString("default_bg_theme", BG_BING); }
+
+    void defaultBgTheme(String v) { sp.edit().putString("default_bg_theme", v).apply(); }
+
+    boolean defaultBgForceRefresh() { return sp.getBoolean("default_bg_refresh", false); }
+
+    void defaultBgForceRefresh(boolean v) { sp.edit().putBoolean("default_bg_refresh", v).apply(); }
 
     boolean showWeather() { return sp.getBoolean("show_weather", true); }
 
