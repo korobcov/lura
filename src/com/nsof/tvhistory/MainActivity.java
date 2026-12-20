@@ -761,6 +761,7 @@ public class MainActivity extends Activity {
         }
 
         if (shelves.isEmpty() || allEmpty()) {
+            if (details != null) details.clearBackdrop();
             TextView none = new TextView(this);
             none.setText(T.of("Пока нечего показывать.\n\nЗапустите фильм или серию в Кинопоиске или Plex — ")
                     + T.of("просмотр появится здесь, а приложения добавят своё в избранное."));
@@ -778,6 +779,7 @@ public class MainActivity extends Activity {
         List<Shelf> shown = shelvesFor(selectedPkg);
         updateBadge(selectedPkg);
         if (shown.isEmpty()) {
+            if (details != null) details.clearBackdrop();
             TextView none = new TextView(this);
             none.setText(T.of("Пока пусто. Запустите фильм — он появится здесь."));
             none.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
@@ -793,12 +795,15 @@ public class MainActivity extends Activity {
 
         // The atmosphere is there from the start, not only once a poster is focused.
         if (details != null) {
+            boolean found = false;
             for (Shelf shelf : shown) {
                 if (!shelf.items.isEmpty()) {
                     details.showBackdrop(shelf.items.get(0));
+                    found = true;
                     break;
                 }
             }
+            if (!found) details.clearBackdrop();
         }
 
         if (hideStore.countAll() > 0) {

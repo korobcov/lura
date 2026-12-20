@@ -447,6 +447,19 @@ final class Panel {
         reveal(false);
     }
 
+    void clearBackdrop() {
+        backdropKey = null;
+        token++;
+        backdrop.animate().cancel();
+        backdrop.setTag(null);
+        backdrop.setImageDrawable(null);
+        backdrop.setVisibility(View.GONE);
+        scrim.setVisibility(View.GONE);
+        leftScrim.setVisibility(View.GONE);
+        topScrim.setVisibility(View.GONE);
+        bottomScrim.setVisibility(View.GONE);
+    }
+
     private void revealBackdrop() {
         backdrop.setVisibility(View.VISIBLE);
         scrim.setVisibility(View.VISIBLE);
@@ -457,12 +470,23 @@ final class Panel {
 
     /** The card's own still is the fallback when TMDB has no backdrop for it. */
     private void loadPicture(final Card.Item item, final int mine) {
-        if (item.poster != null && !item.poster.isEmpty()) paintBackdrop(item.poster);
+        final boolean hasPoster = item.poster != null && !item.poster.isEmpty();
+        if (hasPoster) {
+            paintBackdrop(item.poster);
+        } else {
+            backdrop.animate().cancel();
+            backdrop.setTag(null);
+            backdrop.setImageDrawable(null);
+        }
         Tmdb.find(host, item.title, item.series, new Tmdb.Callback() {
             @Override public void onResult(JSONObject json) {
-                if (mine != token || json == null) return;
-                String bg = Tmdb.backdropUrl(json);
-                if (bg != null) paintBackdrop(bg);
+                if (mine != token) return;
+                String bg = json == null ? null : Tmdb.backdropUrl(json);
+                if (bg != null) {
+                    paintBackdrop(bg);
+                } else if (!hasPoster) {
+                    clearBackdrop();
+                }
             }
         });
     }
