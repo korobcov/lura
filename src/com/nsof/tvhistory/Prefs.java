@@ -149,6 +149,14 @@ final class Prefs {
 
     void showDetailsPanel(boolean v) { sp.edit().putBoolean("show_details_panel", v).apply(); }
 
+    boolean showPanelGenres() { return sp.getBoolean("show_panel_genres", false); }
+
+    void showPanelGenres(boolean v) { sp.edit().putBoolean("show_panel_genres", v).apply(); }
+
+    boolean showDetailGenres() { return sp.getBoolean("show_detail_genres", true); }
+
+    void showDetailGenres(boolean v) { sp.edit().putBoolean("show_detail_genres", v).apply(); }
+
     // — shelves —
 
     String shelfSort() { return sp.getString("shelf_sort", SORT_NAME); }

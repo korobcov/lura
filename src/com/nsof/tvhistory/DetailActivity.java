@@ -34,6 +34,7 @@ public class DetailActivity extends Activity {
     private ImageView poster;
     private ImageView backdrop;
     private TextView meta;
+    private TextView genres;
     private TextView overview;
     private ScrollView description;
     private View openButton;
@@ -187,8 +188,17 @@ public class DetailActivity extends Activity {
         meta = new TextView(this);
         meta.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
         meta.setTextColor(0xFFB8C0CC);
-        meta.setPadding(0, dp(8), 0, dp(14));
+        meta.setPadding(0, dp(8), 0, dp(6));
         card.addView(meta);
+
+        genres = new TextView(this);
+        genres.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+        genres.setTextColor(0xFFA5B4C8);
+        genres.setSingleLine(true);
+        genres.setEllipsize(TextUtils.TruncateAt.END);
+        genres.setPadding(0, 0, 0, dp(12));
+        genres.setVisibility(View.GONE);
+        card.addView(genres);
 
         card.addView(dividerLine(0x1FFFFFFF, 0, 0));
 
@@ -364,6 +374,13 @@ public class DetailActivity extends Activity {
                 final String kind = Youtube.isYoutube(appPackage) ? null : Tmdb.kind(item);
                 final double tmdb = prefs.showTmdb() ? Tmdb.rating(item) : 0;
                 meta.setText(metaLine(year, kind, tmdb, null));
+                if (prefs.showDetailGenres() && !Youtube.isYoutube(appPackage)) {
+                    String g = Tmdb.genres(item, 4);
+                    if (!g.isEmpty()) {
+                        genres.setText(g);
+                        genres.setVisibility(View.VISIBLE);
+                    }
+                }
                 if (!Youtube.isYoutube(appPackage)) {
                     String omdbTitle = Tmdb.text(item, "original_title");
                     if (omdbTitle == null) omdbTitle = Tmdb.text(item, "original_name");

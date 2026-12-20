@@ -504,6 +504,12 @@ public class SettingsActivity extends Activity {
                 switchRow(T.of("Панель описания справа"), prefs.showDetailsPanel(), new Setter() {
                     @Override public void set(boolean v) { prefs.showDetailsPanel(v); }
                 });
+                switchRow(T.of("Жанры в панели описания"), prefs.showPanelGenres(), new Setter() {
+                    @Override public void set(boolean v) { prefs.showPanelGenres(v); }
+                });
+                switchRow(T.of("Жанры на странице фильма"), prefs.showDetailGenres(), new Setter() {
+                    @Override public void set(boolean v) { prefs.showDetailGenres(v); }
+                });
                 switchRow(T.of("Сезон и серия на карточке"), prefs.showEpisode(), new Setter() {
                     @Override public void set(boolean v) { prefs.showEpisode(v); }
                 });

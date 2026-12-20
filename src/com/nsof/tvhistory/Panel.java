@@ -29,6 +29,7 @@ final class Panel {
     private final LinearLayout panel;
     private final TextView title;
     private final TextView meta;
+    private final TextView genres;
     private final TextView overview;
     private final TextView progress;
     private final View divider;
@@ -146,6 +147,15 @@ final class Panel {
         meta.setEllipsize(android.text.TextUtils.TruncateAt.END);
         meta.setPadding(0, dp(6), 0, dp(10));
         panel.addView(meta);
+
+        genres = new TextView(host);
+        genres.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
+        genres.setTextColor(0xFFA5B4C8);
+        genres.setSingleLine(true);
+        genres.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        genres.setPadding(0, 0, 0, dp(8));
+        genres.setVisibility(View.GONE);
+        panel.addView(genres);
 
         overview = new TextView(host);
         overview.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
@@ -300,6 +310,8 @@ final class Panel {
             String kind = Youtube.isYoutube(item.pkg) ? null : item.series ? T.of("сериал") : T.of("фильм");
             meta.setText(RatingLine.make(host, null, kind,
                     item.season, item.episode, item.app, 0, null));
+            genres.setText("");
+            genres.setVisibility(View.GONE);
             setOverviewText("", hasProgress ? 4 : 5);
             progress.setText(progressText);
             progress.setVisibility(hasProgress ? View.VISIBLE : View.GONE);
@@ -340,6 +352,19 @@ final class Panel {
                     String name = Tmdb.localizedTitle(json);
                     if (name != null && !name.isEmpty()) setTitleText(name);
                     showMeta(item, json, null);
+                    boolean showGenres = false;
+                    if (new Prefs(host).showPanelGenres() && !Youtube.isYoutube(item.pkg)) {
+                        String g = Tmdb.genres(json, 3);
+                        if (!g.isEmpty()) {
+                            genres.setText(g);
+                            genres.setVisibility(View.VISIBLE);
+                            showGenres = true;
+                        }
+                    }
+                    if (!showGenres) {
+                        genres.setText("");
+                        genres.setVisibility(View.GONE);
+                    }
                     if (!Youtube.isYoutube(item.pkg)) {
                         String omdbTitle = Tmdb.text(json, "original_title");
                         if (omdbTitle == null) omdbTitle = Tmdb.text(json, "original_name");
@@ -351,7 +376,8 @@ final class Panel {
                             }
                         });
                     }
-                    setOverviewText(Tmdb.text(json, "overview"), currentHasProgress ? 4 : 5);
+                    setOverviewText(Tmdb.text(json, "overview"),
+                            showGenres ? (currentHasProgress ? 3 : 4) : (currentHasProgress ? 4 : 5));
                     loadYoutubeOverview(item, mine);
                 }
                 if (wantBackdrop) {

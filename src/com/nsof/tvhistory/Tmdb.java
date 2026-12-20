@@ -285,6 +285,74 @@ final class Tmdb {
         return T.of("tv".equals(item.optString("media_type")) ? "сериал" : "фильм");
     }
 
+    static String genres(JSONObject item, int maxCount) {
+        if (item == null || maxCount <= 0) return "";
+        java.util.List<String> out = new java.util.ArrayList<>();
+        java.util.Set<String> seen = new java.util.HashSet<>();
+        JSONArray ids = item.optJSONArray("genre_ids");
+        if (ids != null) {
+            for (int i = 0; i < ids.length() && out.size() < maxCount; i++) {
+                String name = genreName(ids.optInt(i, -1));
+                if (name != null && seen.add(name)) out.add(name);
+            }
+        }
+        if (out.isEmpty()) {
+            JSONArray objs = item.optJSONArray("genres");
+            if (objs != null) {
+                for (int i = 0; i < objs.length() && out.size() < maxCount; i++) {
+                    JSONObject g = objs.optJSONObject(i);
+                    if (g == null) continue;
+                    String name = genreName(g.optInt("id", -1));
+                    if (name == null) {
+                        String raw = g.optString("name", "").trim();
+                        if (!raw.isEmpty()) name = raw;
+                    }
+                    if (name != null && seen.add(name)) out.add(name);
+                }
+            }
+        }
+        if (out.isEmpty()) return "";
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < out.size(); i++) {
+            if (i > 0) sb.append(", ");
+            sb.append(out.get(i));
+        }
+        return sb.toString();
+    }
+
+    private static String genreName(int id) {
+        switch (id) {
+            case 28: return T.of("Боевик");
+            case 12: return T.of("Приключения");
+            case 16: return T.of("Мультфильм");
+            case 35: return T.of("Комедия");
+            case 80: return T.of("Криминал");
+            case 99: return T.of("Документальный");
+            case 18: return T.of("Драма");
+            case 10751: return T.of("Семейный");
+            case 14: return T.of("Фэнтези");
+            case 36: return T.of("Исторический");
+            case 27: return T.of("Ужасы");
+            case 10402: return T.of("Музыка");
+            case 9648: return T.of("Детектив");
+            case 10749: return T.of("Мелодрама");
+            case 878: return T.of("Фантастика");
+            case 10770: return T.of("Телефильм");
+            case 53: return T.of("Триллер");
+            case 10752: return T.of("Военный");
+            case 37: return T.of("Вестерн");
+            case 10759: return T.of("Боевик и приключения");
+            case 10762: return T.of("Детский");
+            case 10763: return T.of("Новости");
+            case 10764: return T.of("Реалити-шоу");
+            case 10765: return T.of("Фантастика и фэнтези");
+            case 10766: return T.of("Мыльная опера");
+            case 10767: return T.of("Ток-шоу");
+            case 10768: return T.of("Война и политика");
+            default: return null;
+        }
+    }
+
     static String baseApi() { return API; }
     static Uri none() { return null; }
 }
