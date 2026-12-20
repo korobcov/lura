@@ -37,12 +37,27 @@ final class Weather {
         final String icon;
         final String condition;
         final double precipMm;
+        final int feelsLike;
+        final double windMs;
+        final boolean dryCondition;
 
-        Data(int temp, String icon, String condition, double precipMm) {
+        Data(int temp, String icon, String condition, double precipMm, boolean dryCondition) {
+            this(temp, icon, condition, precipMm, dryCondition, Integer.MIN_VALUE, Double.NaN);
+        }
+
+        Data(int temp, String icon, String condition, double precipMm, boolean dryCondition,
+             int feelsLike, double windMs) {
             this.temp = temp;
             this.icon = icon;
             this.condition = condition;
             this.precipMm = precipMm;
+            this.dryCondition = dryCondition;
+            this.feelsLike = feelsLike;
+            this.windMs = windMs;
+        }
+
+        Data withExtras(int feelsLike, double windMs) {
+            return new Data(temp, icon, condition, precipMm, dryCondition, feelsLike, windMs);
         }
     }
 
@@ -281,7 +296,11 @@ final class Weather {
         String cond = fact.optString("condition", "");
         boolean day = !"n".equals(fact.optString("daytime", "d"));
         double precip = fact.optDouble("prec_mm", 0.0);
-        return mapYandexCondition(temp, cond, day, precip);
+        int feelsLike = fact.has("feels_like") && !fact.isNull("feels_like")
+                ? (int) Math.round(fact.optDouble("feels_like", Double.NaN)) : Integer.MIN_VALUE;
+        double windMs = fact.has("wind_speed") && !fact.isNull("wind_speed")
+                ? Math.max(0.0, fact.optDouble("wind_speed", Double.NaN)) : Double.NaN;
+        return mapYandexCondition(temp, cond, day, precip).withExtras(feelsLike, windMs);
     }
 
     private static Data fetchMetNo(double lat, double lon) {
@@ -298,6 +317,8 @@ final class Weather {
         if (details == null || !details.has("air_temperature")) return null;
 
         int temp = (int) Math.round(details.optDouble("air_temperature", 0.0));
+        double windMs = details.has("wind_speed") && !details.isNull("wind_speed")
+                ? Math.max(0.0, details.optDouble("wind_speed", Double.NaN)) : Double.NaN;
         JSONObject period = data.optJSONObject("next_1_hours");
         if (period == null) period = data.optJSONObject("next_6_hours");
 
@@ -309,13 +330,14 @@ final class Weather {
             JSONObject pDetails = period.optJSONObject("details");
             if (pDetails != null) precip = Math.max(0.0, pDetails.optDouble("precipitation_amount", 0.0));
         }
-        return mapMetSymbol(temp, symbol, precip);
+        return mapMetSymbol(temp, symbol, precip).withExtras(Integer.MIN_VALUE, windMs);
     }
 
     private static Data fetchOpenMeteo(double lat, double lon) {
         String url = String.format(Locale.US,
                 "https://api.open-meteo.com/v1/forecast?latitude=%.4f&longitude=%.4f"
-                        + "&current=temperature_2m,weather_code,precipitation,is_day&timezone=auto",
+                        + "&current=temperature_2m,apparent_temperature,weather_code,precipitation,wind_speed_10m,is_day"
+                        + "&wind_speed_unit=ms&timezone=auto",
                 lat, lon);
         JSONObject root = getJson(url, null, null);
         JSONObject current = root == null ? null : root.optJSONObject("current");
@@ -326,7 +348,11 @@ final class Weather {
         int code = current.optInt("weather_code", 0);
         boolean day = current.optInt("is_day", 1) != 0;
         double precip = Math.max(0.0, current.optDouble("precipitation", 0.0));
-        return mapWmoCode(temp, code, day, precip);
+        int feelsLike = current.has("apparent_temperature") && !current.isNull("apparent_temperature")
+                ? (int) Math.round(current.optDouble("apparent_temperature", Double.NaN)) : Integer.MIN_VALUE;
+        double windMs = current.has("wind_speed_10m") && !current.isNull("wind_speed_10m")
+                ? Math.max(0.0, current.optDouble("wind_speed_10m", Double.NaN)) : Double.NaN;
+        return mapWmoCode(temp, code, day, precip).withExtras(feelsLike, windMs);
     }
 
     private static Data fetchWttr(double lat, double lon) {
@@ -341,86 +367,134 @@ final class Weather {
         int temp = (int) Math.round(t);
         int code = (int) parseDouble(first.optString("weatherCode", "113"), 113);
         double precip = Math.max(0.0, parseDouble(first.optString("precipMM", "0"), 0.0));
-        return mapWwoCode(temp, code, precip);
+        double fl = parseDouble(first.optString("FeelsLikeC", ""), Double.NaN);
+        int feelsLike = Double.isNaN(fl) ? Integer.MIN_VALUE : (int) Math.round(fl);
+        double kmh = parseDouble(first.optString("windspeedKmph", ""), Double.NaN);
+        double windMs = Double.isNaN(kmh) ? Double.NaN : Math.max(0.0, kmh / 3.6);
+        return mapWwoCode(temp, code, precip).withExtras(feelsLike, windMs);
     }
 
     private static Data mapYandexCondition(int temp, String cond, boolean day, double precip) {
         String c = cond == null ? "" : cond;
-        if (c.contains("thunder")) return new Data(temp, "⛈", T.of("гроза"), precip);
-        if (c.contains("hail")) return new Data(temp, "⛈", T.of("град"), precip);
-        if (c.contains("wet-snow")) return new Data(temp, "🌨", T.of("мокрый снег"), precip);
-        if (c.contains("snow")) return new Data(temp, "❄", T.of("снег"), precip);
-        if (c.contains("rain") || c.contains("showers")) return new Data(temp, "🌧", T.of("дождь"), precip);
-        if ("drizzle".equals(c)) return new Data(temp, "🌦", T.of("морось"), precip);
-        if ("overcast".equals(c) || "cloudy".equals(c)) return new Data(temp, "☁", "", precip);
-        if ("partly-cloudy".equals(c)) return new Data(temp, day ? "⛅" : "☁", "", precip);
-        return new Data(temp, day ? "☀" : "☾", "", precip);
+        if (c.contains("thunder")) return new Data(temp, "⛈", T.of("гроза"), precip, false);
+        if (c.contains("hail")) return new Data(temp, "⛈", T.of("град"), precip, false);
+        if (c.contains("wet-snow")) return new Data(temp, "🌨", T.of("мокрый снег"), precip, false);
+        if ("snow-showers".equals(c)) return new Data(temp, "❄", T.of("снегопад"), precip, false);
+        if ("light-snow".equals(c)) return new Data(temp, "❄", T.of("небольшой снег"), precip, false);
+        if (c.contains("snow")) return new Data(temp, "❄", T.of("снег"), precip, false);
+        if ("heavy-rain".equals(c) || "showers".equals(c)) {
+            return new Data(temp, "🌧", T.of("сильный дождь"), precip, false);
+        }
+        if ("light-rain".equals(c)) return new Data(temp, "🌦", T.of("небольшой дождь"), precip, false);
+        if (c.contains("rain")) return new Data(temp, "🌧", T.of("дождь"), precip, false);
+        if ("drizzle".equals(c)) return new Data(temp, "🌦", T.of("морось"), precip, false);
+        if ("overcast".equals(c)) return new Data(temp, "☁", T.of("пасмурно"), precip, true);
+        if ("cloudy".equals(c)) return new Data(temp, "☁", T.of("облачно"), precip, true);
+        if ("partly-cloudy".equals(c)) return new Data(temp, day ? "⛅" : "☁", T.of("малооблачно"), precip, true);
+        return new Data(temp, day ? "☀" : "☾", T.of("ясно"), precip, true);
     }
 
     private static Data mapMetSymbol(int temp, String symbol, double precip) {
         String s = symbol == null ? "" : symbol.toLowerCase(Locale.US);
-        if (s.contains("thunder")) return new Data(temp, "⛈", T.of("гроза"), precip);
-        if (s.contains("sleet")) return new Data(temp, "🌨", T.of("мокрый снег"), precip);
-        if (s.contains("snow")) return new Data(temp, "❄", T.of("снег"), precip);
-        if (s.contains("rain") || s.contains("drizzle")) return new Data(temp, "🌧", T.of("дождь"), precip);
-        if (s.contains("fog")) return new Data(temp, "🌫", T.of("туман"), precip);
-        if (s.contains("cloudy")) return new Data(temp, s.contains("partly") ? "⛅" : "☁", "", precip);
-        if (s.contains("fair")) return new Data(temp, s.contains("night") ? "☾" : "⛅", "", precip);
-        if (s.contains("clearsky")) return new Data(temp, s.contains("night") ? "☾" : "☀", "", precip);
-        return new Data(temp, "☁", "", precip);
+        if (s.contains("thunder")) return new Data(temp, "⛈", T.of("гроза"), precip, false);
+        if (s.contains("sleet")) return new Data(temp, "🌨", T.of("мокрый снег"), precip, false);
+        if (s.contains("lightsnow")) return new Data(temp, "❄", T.of("небольшой снег"), precip, false);
+        if (s.contains("snow")) return new Data(temp, "❄", T.of("снег"), precip, false);
+        if (s.contains("heavyrain")) return new Data(temp, "🌧", T.of("сильный дождь"), precip, false);
+        if (s.contains("lightrain")) return new Data(temp, "🌦", T.of("небольшой дождь"), precip, false);
+        if (s.contains("rain") || s.contains("drizzle")) return new Data(temp, "🌧", T.of("дождь"), precip, false);
+        if (s.contains("fog")) return new Data(temp, "🌫", T.of("туман"), precip, false);
+        if (s.contains("partlycloudy")) return new Data(temp, s.contains("night") ? "☁" : "⛅", T.of("малооблачно"), precip, true);
+        if (s.contains("cloudy")) return new Data(temp, "☁", T.of("облачно"), precip, true);
+        if (s.contains("fair")) return new Data(temp, s.contains("night") ? "☾" : "⛅", T.of("малооблачно"), precip, true);
+        if (s.contains("clearsky")) return new Data(temp, s.contains("night") ? "☾" : "☀", T.of("ясно"), precip, true);
+        return new Data(temp, "☁", T.of("облачно"), precip, true);
     }
 
     private static Data mapWmoCode(int temp, int code, boolean day, double precip) {
-        if (code == 0) return new Data(temp, day ? "☀" : "☾", "", precip);
-        if (code == 1 || code == 2) return new Data(temp, day ? "⛅" : "☁", "", precip);
-        if (code == 3) return new Data(temp, "☁", "", precip);
-        if (code == 45 || code == 48) return new Data(temp, "🌫", T.of("туман"), precip);
-        if (code >= 51 && code <= 55) return new Data(temp, "🌦", T.of("морось"), precip);
-        if (code == 56 || code == 57 || code == 66 || code == 67) return new Data(temp, "🌨", T.of("мокрый снег"), precip);
-        if ((code >= 61 && code <= 65) || (code >= 80 && code <= 82)) return new Data(temp, "🌧", T.of("дождь"), precip);
-        if ((code >= 71 && code <= 77) || code == 85 || code == 86) return new Data(temp, "❄", T.of("снег"), precip);
-        if (code == 96 || code == 99) return new Data(temp, "⛈", T.of("град"), precip);
-        if (code >= 95) return new Data(temp, "⛈", T.of("гроза"), precip);
-        return new Data(temp, "☁", "", precip);
+        if (code == 0) return new Data(temp, day ? "☀" : "☾", T.of("ясно"), precip, true);
+        if (code == 1 || code == 2) return new Data(temp, day ? "⛅" : "☁", T.of("малооблачно"), precip, true);
+        if (code == 3) return new Data(temp, "☁", T.of("пасмурно"), precip, true);
+        if (code == 45 || code == 48) return new Data(temp, "🌫", T.of("туман"), precip, false);
+        if (code >= 51 && code <= 55) return new Data(temp, "🌦", T.of("морось"), precip, false);
+        if (code == 56 || code == 57 || code == 66 || code == 67) return new Data(temp, "🌨", T.of("мокрый снег"), precip, false);
+        if (code == 61 || code == 80) return new Data(temp, "🌦", T.of("небольшой дождь"), precip, false);
+        if (code == 65 || code == 82) return new Data(temp, "🌧", T.of("сильный дождь"), precip, false);
+        if (code >= 61 && code <= 65 || code == 81) return new Data(temp, "🌧", T.of("дождь"), precip, false);
+        if (code == 71) return new Data(temp, "❄", T.of("небольшой снег"), precip, false);
+        if (code == 75 || code == 86) return new Data(temp, "❄", T.of("снегопад"), precip, false);
+        if ((code >= 72 && code <= 77) || code == 85) return new Data(temp, "❄", T.of("снег"), precip, false);
+        if (code == 96 || code == 99) return new Data(temp, "⛈", T.of("град"), precip, false);
+        if (code >= 95) return new Data(temp, "⛈", T.of("гроза"), precip, false);
+        return new Data(temp, "☁", T.of("облачно"), precip, true);
     }
 
     private static Data mapWwoCode(int temp, int code, double precip) {
-        if (code == 113) return new Data(temp, "☀", "", precip);
-        if (code == 116) return new Data(temp, "⛅", "", precip);
-        if (code == 119 || code == 122) return new Data(temp, "☁", "", precip);
-        if (code == 143 || code == 248 || code == 260) return new Data(temp, "🌫", T.of("туман"), precip);
-        if (code == 263 || code == 266 || code == 281 || code == 284) return new Data(temp, "🌦", T.of("морось"), precip);
+        if (code == 113) return new Data(temp, "☀", T.of("ясно"), precip, true);
+        if (code == 116) return new Data(temp, "⛅", T.of("малооблачно"), precip, true);
+        if (code == 119) return new Data(temp, "☁", T.of("облачно"), precip, true);
+        if (code == 122) return new Data(temp, "☁", T.of("пасмурно"), precip, true);
+        if (code == 143 || code == 248 || code == 260) return new Data(temp, "🌫", T.of("туман"), precip, false);
+        if (code == 263 || code == 266 || code == 281 || code == 284) return new Data(temp, "🌦", T.of("морось"), precip, false);
         if (code == 179 || code == 182 || code == 185 || code == 317 || code == 320 || code == 362 || code == 365) {
-            return new Data(temp, "🌨", T.of("мокрый снег"), precip);
+            return new Data(temp, "🌨", T.of("мокрый снег"), precip, false);
         }
-        if (code == 200 || code >= 386) return new Data(temp, "⛈", T.of("гроза"), precip);
+        if (code == 200 || code >= 386) return new Data(temp, "⛈", T.of("гроза"), precip, false);
         if (code == 227 || code == 230 || code == 323 || code == 326 || code == 329 || code == 332
                 || code == 335 || code == 338 || code == 368 || code == 371) {
-            return new Data(temp, "❄", T.of("снег"), precip);
+            return new Data(temp, "❄", T.of("снег"), precip, false);
         }
         if (code == 176 || (code >= 293 && code <= 314) || (code >= 353 && code <= 359)) {
-            return new Data(temp, "🌧", T.of("дождь"), precip);
+            return new Data(temp, "🌧", T.of("дождь"), precip, false);
         }
-        return new Data(temp, "☁", "", precip);
+        return new Data(temp, "☁", T.of("облачно"), precip, true);
     }
 
     private static String format(Data d, String city) {
-        String tempStr = (d.temp > 0 ? "+" : "") + d.temp + "°";
         StringBuilder sb = new StringBuilder();
         if (d.icon != null && !d.icon.isEmpty()) sb.append(d.icon).append(' ');
-        sb.append(tempStr);
+        sb.append(fmtTemp(d.temp)).append(" · ").append(city);
+
+        StringBuilder sub = new StringBuilder();
         boolean hasCond = d.condition != null && !d.condition.isEmpty();
         boolean hasMm = d.precipMm >= 0.1;
         if (hasCond) {
-            sb.append(", ").append(d.condition);
-            if (hasMm) sb.append(' ').append(fmtMm(d.precipMm));
+            sub.append(d.condition);
+            if (!d.dryCondition && hasMm) {
+                sub.append(' ').append(fmtMm(d.precipMm));
+            } else if (d.dryCondition && hasMm) {
+                sub.append(", ").append(T.of("осадки")).append(' ').append(fmtMm(d.precipMm));
+            } else if (d.dryCondition) {
+                sub.append(", ").append(T.of("без осадков"));
+            }
         } else if (hasMm) {
-            sb.append(", ").append(T.of("осадки")).append(' ').append(fmtMm(d.precipMm));
+            sub.append(T.of("осадки")).append(' ').append(fmtMm(d.precipMm));
         } else {
-            sb.append(", ").append(T.of("без осадков"));
+            sub.append(T.of("без осадков"));
         }
-        sb.append(" · ").append(city);
+        if (d.feelsLike != Integer.MIN_VALUE) {
+            sub.append(" · ").append(T.of("Ощущается")).append(' ').append(fmtTemp(d.feelsLike));
+        }
+        if (!Double.isNaN(d.windMs)) {
+            sub.append(" · ").append(T.of("Ветер")).append(' ').append(fmtWind(d.windMs));
+        }
+        if (sub.length() > 0) {
+            String line2 = sub.toString();
+            line2 = line2.substring(0, 1).toUpperCase(Locale.forLanguageTag(T.code())) + line2.substring(1);
+            sb.append('\n').append(line2);
+        }
         return sb.toString();
+    }
+
+    private static String fmtTemp(int temp) {
+        return (temp > 0 ? "+" : "") + temp + "°";
+    }
+
+    private static String fmtWind(double ms) {
+        String val = (ms >= 10.0 || Math.abs(ms - Math.round(ms)) < 0.05)
+                ? String.valueOf(Math.round(ms))
+                : String.format(Locale.US, "%.1f", ms);
+        return val + " " + T.of("м/с");
     }
 
     private static String fmtMm(double mm) {
@@ -467,7 +541,7 @@ final class Weather {
     }
 
     private static File file(Context ctx) {
-        return new File(new File(ctx.getFilesDir(), "cache"), "weather_v3.txt");
+        return new File(new File(ctx.getFilesDir(), "cache"), "weather_v5.txt");
     }
 
     private static String read(File f) {

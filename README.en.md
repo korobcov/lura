@@ -50,7 +50,7 @@ Behind **`◆ tvhistory`** in the top-right corner. A frosted-glass drawer slide
 
 ![Launcher settings](docs/screenshots/settings.png)
 
-- **Home screen** — custom wallpaper, TMDB backdrop artwork toggle and dim level (`Low` / `Medium` / `High`), header weather toggle, city (manual or auto by IP), **Weather provider** (`Auto`, `Yandex Weather`, `Yr.no`, `Open-Meteo`, `wttr.in`) and Yandex API key, "TV & inputs" pill mode, UI language, 6 colour themes, poster size, right details panel toggle, and season/episode badge.
+- **Home screen** — custom wallpaper, TMDB backdrop artwork toggle and dim level (`Low` / `Medium` / `High`), header weather toggle (icon, temperature, sky conditions, precipitation / `no precipitation`, feels-like temperature and wind speed in two compact lines), city (manual or auto by IP), **Weather provider** (`Auto`, `Yandex Weather`, `Yr.no`, `Open-Meteo`, `wttr.in`) and Yandex API key, "TV & inputs" pill mode, UI language, 6 colour themes, poster size, right details panel toggle, and season/episode badge.
 - **Apps & shelves** — **App order**, **Apps on the shelf**, Continue Watching / Favourites toggles, which shelf comes first, card sorting (`Recent` / `By title`), and Kinopoisk ad filter.
 - **Metadata & network** — TMDB language, proxy mode and active source host, custom TMDB & OMDb keys, custom API/image proxies, rating toggles (`TMDB`, `IMDb`, `Rotten Tomatoes`, `Metacritic`), metadata cache TTL, **Image cache** with real disk size and configurable limit (`128`–`1024 MB`), and **Descriptions cache** with file count and clear button.
 - **System** — **Set as default home screen** showing the current default launcher and launching the system home chooser (`ResolverActivity` / `RoleManager` / defaults reset even on Android TV firmwares with `EmptyStubActivity`), update check, startup update toggle, and About info.
@@ -58,6 +58,24 @@ Behind **`◆ tvhistory`** in the top-right corner. A frosted-glass drawer slide
 ![Home and weather settings](docs/screenshots/settings-home.png)
 
 ![Image and descriptions cache settings](docs/screenshots/settings-cache.png)
+
+## Where to get API keys (Yandex Weather & OMDb)
+
+### Yandex Weather (optional, accurate weather for RU/CIS)
+
+1. Open [Yandex Weather for Smart Home](https://yandex.ru/pogoda/b2b/smarthome) (free tier for personal non-commercial use; the commercial business portal is paid).
+2. Sign in with a Yandex ID (use a separate account if yours was previously registered for commercial Weather API).
+3. Confirm your phone number and accept the non-commercial terms — the key appears in your dashboard and activates in 2–5 minutes.
+4. Enter it in the app: **`Settings → Home screen → Yandex Weather key`**.
+
+Without a key, `Auto` mode falls back to **Yr.no (MET Norway)**, **Open-Meteo**, and **wttr.in**.
+
+### OMDb (optional, IMDb / Rotten Tomatoes / Metacritic ratings)
+
+1. Open [omdbapi.com/apikey.aspx](https://www.omdbapi.com/apikey.aspx).
+2. Select **`FREE! (1,000 daily limit)`**, enter your email, name, and brief use description (e.g., personal Android TV app).
+3. Click the activation link sent to your email.
+4. Enter the key in the app: **`Settings → Metadata & network → OMDb key`**.
 
 ## Updates
 

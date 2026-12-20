@@ -61,6 +61,7 @@ public class MainActivity extends Activity {
     private TextView clockView;
     private TextView dateView;
     private TextView weatherView;
+    private TextView weatherSubView;
     private boolean weatherAsked;
     private Panel details;
     private View headerView;
@@ -1850,6 +1851,15 @@ public class MainActivity extends Activity {
         weatherView.setPadding(dp(12), 0, dp(16), 0);
         line.addView(weatherView);
         left.addView(line);
+        weatherSubView = new TextView(this);
+        weatherSubView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+        weatherSubView.setTextColor(0xFFB0B8C4);
+        weatherSubView.setTypeface(android.graphics.Typeface.create("sans-serif-light", android.graphics.Typeface.NORMAL));
+        weatherSubView.setSingleLine(true);
+        weatherSubView.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        weatherSubView.setPadding(0, dp(2), dp(16), 0);
+        weatherSubView.setVisibility(View.GONE);
+        left.addView(weatherSubView);
         header.addView(left, new LinearLayout.LayoutParams(0,
                 LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
 
@@ -2053,12 +2063,13 @@ public class MainActivity extends Activity {
         if (weatherView == null) return;
         if (!prefs.showWeather()) {
             weatherView.setVisibility(View.GONE);
+            if (weatherSubView != null) weatherSubView.setVisibility(View.GONE);
             return;
         }
         weatherView.setVisibility(View.VISIBLE);
         String cached = Weather.cached(this);
         if (cached != null) {
-            weatherView.setText(cached);
+            applyWeather(cached);
             return;
         }
         if (weatherAsked) return;
@@ -2066,9 +2077,38 @@ public class MainActivity extends Activity {
         Weather.load(this, new Weather.Callback() {
             @Override public void onResult(String line) {
                 weatherAsked = false;
-                if (line != null && weatherView != null && prefs.showWeather()) weatherView.setText(line);
+                if (line != null && weatherView != null && prefs.showWeather()) applyWeather(line);
             }
         });
+    }
+
+    private void applyWeather(String raw) {
+        String[] parts = raw.split("\n", 2);
+        weatherView.setText(parts[0]);
+        if (weatherSubView != null) {
+            String sub = parts.length > 1 ? parts[1].trim() : "";
+            if (!sub.isEmpty()) {
+                weatherSubView.setText(sub);
+                weatherSubView.setVisibility(View.VISIBLE);
+            } else {
+                weatherSubView.setText("");
+                weatherSubView.setVisibility(View.GONE);
+            }
+        }
+        if (headerView != null && scroller != null) {
+            headerView.post(new Runnable() {
+                @Override public void run() {
+                    int h = headerView.getHeight();
+                    if (h > 0 && scroller.getLayoutParams() instanceof FrameLayout.LayoutParams) {
+                        FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) scroller.getLayoutParams();
+                        if (lp.topMargin != h) {
+                            lp.topMargin = h;
+                            scroller.setLayoutParams(lp);
+                        }
+                    }
+                }
+            });
+        }
     }
 
     private void askMenu(final Card.Item item, final Shelf shelf) {
