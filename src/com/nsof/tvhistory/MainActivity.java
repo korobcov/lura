@@ -468,6 +468,12 @@ public class MainActivity extends Activity {
                 // Always consume Down from the apps row: if the selected app has no shelves,
                 // ScrollView must not scroll the ПРИЛОЖЕНИЯ header off-screen.
                 return true;
+            } else if (focus != null && isDescendantOf(focus, root)) {
+                View next = focus.focusSearch(View.FOCUS_DOWN);
+                if (next == null || next == focus || !isDescendantOf(next, root)) {
+                    // Bottom-most focusable item: do not let ScrollView scroll into empty padding.
+                    return true;
+                }
             }
         }
         if (event.getAction() == android.view.KeyEvent.ACTION_DOWN
@@ -499,10 +505,14 @@ public class MainActivity extends Activity {
     }
 
     private boolean isInAppsRow(View v) {
-        if (v == null || allAppsRow == null) return false;
-        View p = v;
+        return isDescendantOf(v, allAppsRow);
+    }
+
+    private boolean isDescendantOf(View child, View ancestor) {
+        if (child == null || ancestor == null) return false;
+        View p = child;
         while (p != null) {
-            if (p == allAppsRow) return true;
+            if (p == ancestor) return true;
             p = p.getParent() instanceof View ? (View) p.getParent() : null;
         }
         return false;
@@ -982,7 +992,7 @@ public class MainActivity extends Activity {
                 int hi = Math.min(max, Math.max(0, tile.getLeft()));
                 int snapped = Math.round((float) Math.max(0, ideal) / step) * step;
                 if (snapped < lo) snapped = ((lo + step - 1) / step) * step;
-                if (snapped > hi) snapped = (hi / step) * step;
+                if (snapped > hi) snapped = hi;
                 int x = Math.max(0, Math.min(snapped, max));
                 if (Math.abs(x - strip.getScrollX()) > dp(2)) strip.smoothScrollTo(x, 0);
             }

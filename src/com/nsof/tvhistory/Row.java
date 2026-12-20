@@ -86,11 +86,12 @@ final class Row extends HorizontalScrollView {
         int hi = Math.min(max, Math.max(0, focused.getLeft()));
         if (lo > hi) return;
 
-        // Nearest such boundary to where the system left the row.
+        // Nearest such boundary to where the system left the row. If no step boundary falls inside
+        // [lo, hi] (e.g. the last tile in the row), clamp to hi so the whole tile stays visible.
         int target = Math.min(Math.max(fromX, lo), hi);
         target = (target / step) * step;
         if (target < lo) target += step;
-        if (target > hi) target -= step;
+        if (target > hi) target = hi;
         if (target < 0) target = 0;
         if (target > max) target = max;
 
