@@ -112,7 +112,9 @@ public class TvInputsActivity extends Activity {
             } else if (input.getType() == TvInputInfo.TYPE_HDMI && input.getParentId() != null) {
                 key = "cec|" + input.getId();
             } else {
-                key = input.getType() + "|" + labelOf(input).toLowerCase(Locale.ROOT);
+                String name = input.getType() == TvInputInfo.TYPE_HDMI
+                        ? portLabelOf(input) : labelOf(input);
+                key = input.getType() + "|" + name.toLowerCase(Locale.ROOT);
             }
             TvInputInfo old = unique.get(key);
             if (old == null || (isVirtual(old) && !isVirtual(input))) unique.put(key, input);
@@ -469,18 +471,26 @@ public class TvInputsActivity extends Activity {
         return device.toUpperCase(Locale.ROOT).startsWith("HDMI") ? "" : device;
     }
 
-    private String labelOf(TvInputInfo input) {
-        if (input.getType() == TvInputInfo.TYPE_TUNER) return T.of("ТВ-каналы");
-        if (input.getType() == TvInputInfo.TYPE_HDMI && port(input) != Integer.MAX_VALUE) {
+    private String portLabelOf(TvInputInfo input) {
+        if (input.getType() != TvInputInfo.TYPE_HDMI) return "";
+        if (port(input) != Integer.MAX_VALUE) {
             TvInputInfo parent = parentOf(input);
             boolean isArc = rawLabelOf(input).toUpperCase(Locale.ROOT).contains("ARC")
                     || (parent != null && rawLabelOf(parent).toUpperCase(Locale.ROOT).contains("ARC"));
             String arc = isArc ? " (ARC)" : "";
             return "HDMI " + port(input) + arc;
         }
+        return "HDMI";
+    }
+
+    private String labelOf(TvInputInfo input) {
+        if (input.getType() == TvInputInfo.TYPE_TUNER) return T.of("ТВ-каналы");
+        if (input.getType() == TvInputInfo.TYPE_HDMI) {
+            String device = deviceNameOf(input);
+            return device.isEmpty() ? portLabelOf(input) : device;
+        }
         String value = rawLabelOf(input);
         if (!value.isEmpty()) return value;
-        if (input.getType() == TvInputInfo.TYPE_HDMI) return "HDMI";
         if (input.getType() == TvInputInfo.TYPE_COMPOSITE) return "AV";
         if (input.getType() == TvInputInfo.TYPE_SVIDEO) return "S-Video";
         if (input.getType() == TvInputInfo.TYPE_SCART) return "SCART";
@@ -500,17 +510,24 @@ public class TvInputsActivity extends Activity {
         if (input.getType() == TvInputInfo.TYPE_TUNER) return T.of("Эфирное и кабельное ТВ");
         if (input.getType() == TvInputInfo.TYPE_HDMI && manager != null) {
             String device = deviceNameOf(input);
+            String portLabel = portLabelOf(input);
             int state = manager.getInputState(input.getId());
+            String stateText;
+            String emptyFallback;
             if (state == TvInputManager.INPUT_STATE_CONNECTED) {
-                return device.isEmpty() ? T.of("Устройство подключено")
-                        : device + " • " + T.of("подключено");
+                stateText = T.of("подключено");
+                emptyFallback = T.of("Устройство подключено");
+            } else if (state == TvInputManager.INPUT_STATE_CONNECTED_STANDBY) {
+                stateText = T.of("в режиме ожидания");
+                emptyFallback = T.of("Нет активного устройства");
+            } else {
+                stateText = T.of("нет активного устройства");
+                emptyFallback = T.of("Нет активного устройства");
             }
-            if (state == TvInputManager.INPUT_STATE_CONNECTED_STANDBY) {
-                return device.isEmpty() ? T.of("Нет активного устройства")
-                        : device + " • " + T.of("в режиме ожидания");
+            if (!device.isEmpty()) {
+                return portLabel.isEmpty() ? stateText : portLabel + " • " + stateText;
             }
-            return device.isEmpty() ? T.of("Нет активного устройства")
-                    : device + " • " + T.of("нет активного устройства");
+            return emptyFallback;
         }
         if (input.getType() == TvInputInfo.TYPE_COMPOSITE) return T.of("Аналоговый видеовход");
         return T.of("Внешний источник сигнала");
