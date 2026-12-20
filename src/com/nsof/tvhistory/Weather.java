@@ -39,14 +39,17 @@ final class Weather {
         final double precipMm;
         final int feelsLike;
         final double windMs;
+        final String windDir;
+        final int humidity;
+        final int pressureMm;
         final boolean dryCondition;
 
         Data(int temp, String icon, String condition, double precipMm, boolean dryCondition) {
-            this(temp, icon, condition, precipMm, dryCondition, Integer.MIN_VALUE, Double.NaN);
+            this(temp, icon, condition, precipMm, dryCondition, Integer.MIN_VALUE, Double.NaN, "", -1, -1);
         }
 
         Data(int temp, String icon, String condition, double precipMm, boolean dryCondition,
-             int feelsLike, double windMs) {
+             int feelsLike, double windMs, String windDir, int humidity, int pressureMm) {
             this.temp = temp;
             this.icon = icon;
             this.condition = condition;
@@ -54,10 +57,14 @@ final class Weather {
             this.dryCondition = dryCondition;
             this.feelsLike = feelsLike;
             this.windMs = windMs;
+            this.windDir = windDir == null ? "" : windDir;
+            this.humidity = humidity;
+            this.pressureMm = pressureMm;
         }
 
-        Data withExtras(int feelsLike, double windMs) {
-            return new Data(temp, icon, condition, precipMm, dryCondition, feelsLike, windMs);
+        Data withExtras(int feelsLike, double windMs, String windDir, int humidity, int pressureMm) {
+            return new Data(temp, icon, condition, precipMm, dryCondition,
+                    feelsLike, windMs, windDir, humidity, pressureMm);
         }
     }
 
@@ -312,7 +319,11 @@ final class Weather {
                 ? (int) Math.round(fact.optDouble("feels_like", Double.NaN)) : Integer.MIN_VALUE;
         double windMs = fact.has("wind_speed") && !fact.isNull("wind_speed")
                 ? Math.max(0.0, fact.optDouble("wind_speed", Double.NaN)) : Double.NaN;
-        return mapYandexCondition(temp, cond, day, precip).withExtras(feelsLike, windMs);
+        String windDir = yandexWindDir(fact.optString("wind_dir", ""));
+        int humidity = fact.has("humidity") && !fact.isNull("humidity") ? fact.optInt("humidity", -1) : -1;
+        int pressureMm = fact.has("pressure_mm") && !fact.isNull("pressure_mm") ? fact.optInt("pressure_mm", -1) : -1;
+        return mapYandexCondition(temp, cond, day, precip)
+                .withExtras(feelsLike, windMs, windDir, humidity, pressureMm);
     }
 
     private static Data fetchMetNo(double lat, double lon) {
@@ -331,6 +342,13 @@ final class Weather {
         int temp = (int) Math.round(details.optDouble("air_temperature", 0.0));
         double windMs = details.has("wind_speed") && !details.isNull("wind_speed")
                 ? Math.max(0.0, details.optDouble("wind_speed", Double.NaN)) : Double.NaN;
+        String windDir = details.has("wind_from_direction") && !details.isNull("wind_from_direction")
+                ? degWindDir(details.optDouble("wind_from_direction", Double.NaN)) : "";
+        int humidity = details.has("relative_humidity") && !details.isNull("relative_humidity")
+                ? (int) Math.round(details.optDouble("relative_humidity", -1)) : -1;
+        double hpa = details.has("air_pressure_at_sea_level") && !details.isNull("air_pressure_at_sea_level")
+                ? details.optDouble("air_pressure_at_sea_level", -1) : -1;
+        int pressureMm = hpa > 0 ? (int) Math.round(hpa * 0.750062) : -1;
         JSONObject period = data.optJSONObject("next_1_hours");
         if (period == null) period = data.optJSONObject("next_6_hours");
 
@@ -342,13 +360,15 @@ final class Weather {
             JSONObject pDetails = period.optJSONObject("details");
             if (pDetails != null) precip = Math.max(0.0, pDetails.optDouble("precipitation_amount", 0.0));
         }
-        return mapMetSymbol(temp, symbol, precip).withExtras(Integer.MIN_VALUE, windMs);
+        return mapMetSymbol(temp, symbol, precip)
+                .withExtras(Integer.MIN_VALUE, windMs, windDir, humidity, pressureMm);
     }
 
     private static Data fetchOpenMeteo(double lat, double lon) {
         String url = String.format(Locale.US,
                 "https://api.open-meteo.com/v1/forecast?latitude=%.4f&longitude=%.4f"
-                        + "&current=temperature_2m,apparent_temperature,weather_code,precipitation,wind_speed_10m,is_day"
+                        + "&current=temperature_2m,apparent_temperature,relative_humidity_2m,surface_pressure,"
+                        + "weather_code,precipitation,wind_speed_10m,wind_direction_10m,is_day"
                         + "&wind_speed_unit=ms&timezone=auto",
                 lat, lon);
         JSONObject root = getJson(url, null, null);
@@ -364,7 +384,15 @@ final class Weather {
                 ? (int) Math.round(current.optDouble("apparent_temperature", Double.NaN)) : Integer.MIN_VALUE;
         double windMs = current.has("wind_speed_10m") && !current.isNull("wind_speed_10m")
                 ? Math.max(0.0, current.optDouble("wind_speed_10m", Double.NaN)) : Double.NaN;
-        return mapWmoCode(temp, code, day, precip).withExtras(feelsLike, windMs);
+        String windDir = current.has("wind_direction_10m") && !current.isNull("wind_direction_10m")
+                ? degWindDir(current.optDouble("wind_direction_10m", Double.NaN)) : "";
+        int humidity = current.has("relative_humidity_2m") && !current.isNull("relative_humidity_2m")
+                ? (int) Math.round(current.optDouble("relative_humidity_2m", -1)) : -1;
+        double hpa = current.has("surface_pressure") && !current.isNull("surface_pressure")
+                ? current.optDouble("surface_pressure", -1) : -1;
+        int pressureMm = hpa > 0 ? (int) Math.round(hpa * 0.750062) : -1;
+        return mapWmoCode(temp, code, day, precip)
+                .withExtras(feelsLike, windMs, windDir, humidity, pressureMm);
     }
 
     private static Data fetchWttr(double lat, double lon) {
@@ -383,7 +411,35 @@ final class Weather {
         int feelsLike = Double.isNaN(fl) ? Integer.MIN_VALUE : (int) Math.round(fl);
         double kmh = parseDouble(first.optString("windspeedKmph", ""), Double.NaN);
         double windMs = Double.isNaN(kmh) ? Double.NaN : Math.max(0.0, kmh / 3.6);
-        return mapWwoCode(temp, code, precip).withExtras(feelsLike, windMs);
+        String windDir = degWindDir(parseDouble(first.optString("winddirDegree", ""), Double.NaN));
+        double hum = parseDouble(first.optString("humidity", ""), Double.NaN);
+        int humidity = Double.isNaN(hum) ? -1 : (int) Math.round(hum);
+        double hpa = parseDouble(first.optString("pressure", ""), Double.NaN);
+        int pressureMm = (!Double.isNaN(hpa) && hpa > 0) ? (int) Math.round(hpa * 0.750062) : -1;
+        return mapWwoCode(temp, code, precip)
+                .withExtras(feelsLike, windMs, windDir, humidity, pressureMm);
+    }
+
+    private static String yandexWindDir(String code) {
+        if (code == null) return "";
+        String c = code.trim().toLowerCase(Locale.US);
+        if ("n".equals(c)) return T.of("С");
+        if ("ne".equals(c)) return T.of("СВ");
+        if ("e".equals(c)) return T.of("В");
+        if ("se".equals(c)) return T.of("ЮВ");
+        if ("s".equals(c)) return T.of("Ю");
+        if ("sw".equals(c)) return T.of("ЮЗ");
+        if ("w".equals(c)) return T.of("З");
+        if ("nw".equals(c)) return T.of("СЗ");
+        return "";
+    }
+
+    private static String degWindDir(double deg) {
+        if (Double.isNaN(deg)) return "";
+        String[] dirs = {"С", "СВ", "В", "ЮВ", "Ю", "ЮЗ", "З", "СЗ"};
+        double norm = ((deg % 360.0) + 360.0) % 360.0;
+        int idx = (int) Math.round(norm / 45.0) % 8;
+        return T.of(dirs[idx]);
     }
 
     private static Data mapYandexCondition(int temp, String cond, boolean day, double precip) {
@@ -489,6 +545,13 @@ final class Weather {
         }
         if (!Double.isNaN(d.windMs)) {
             sub.append(" · ").append(T.of("Ветер")).append(' ').append(fmtWind(d.windMs));
+            if (!d.windDir.isEmpty()) sub.append(' ').append(d.windDir);
+        }
+        if (d.humidity >= 0 && d.humidity <= 100) {
+            sub.append(" · 💧 ").append(d.humidity).append('%');
+        }
+        if (d.pressureMm > 0) {
+            sub.append(" · ").append(d.pressureMm).append(' ').append(T.of("мм"));
         }
         if (sub.length() > 0) {
             String line2 = sub.toString();
@@ -553,7 +616,7 @@ final class Weather {
     }
 
     private static File file(Context ctx) {
-        return new File(new File(ctx.getFilesDir(), "cache"), "weather_v5.txt");
+        return new File(new File(ctx.getFilesDir(), "cache"), "weather_v6.txt");
     }
 
     private static String read(File f) {
