@@ -127,7 +127,7 @@ The app works **out of the box with no keys**. Optionally you can add:
   Open TV Settings → *Apps* → *Lura* → *Open by default* → *Clear defaults*, then press **Home**.
 - **Does it work if TMDB is blocked by my ISP?**
   Yes — requests and posters automatically fall back to mirrors (`apitmdb.cub.red`, `imagetmdb.com`, etc.), or you can set your own proxy in Settings.
-- **Supported devices:** Android TV / Google TV, Android 5.0+.
+- **Supported devices:** Android TV / Google TV, Android 9+.
 
 ---
 

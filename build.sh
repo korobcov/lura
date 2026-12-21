@@ -3,7 +3,7 @@
 # Works locally and in CI: SDK paths come from env, everything else has sane defaults.
 set -e
 
-VERSION_NAME="${VERSION_NAME:-0.8.81}"
+VERSION_NAME="${VERSION_NAME:-0.8.82}"
 # The code is derived from the name (0.4.1 → 401, 0.4 → 400) so that a local build and a CI build
 # of the same version compare equal, and every release still updates over the previous one.
 if [ -z "${VERSION_CODE:-}" ]; then
@@ -44,7 +44,7 @@ JAVA
 
 "$BT/aapt2" compile --dir res -o build/res.zip
 "$BT/aapt2" link -o out/base.apk -I "$PLATFORM" --manifest AndroidManifest.xml \
-  --min-sdk-version 21 --target-sdk-version 28 \
+  --min-sdk-version 28 --target-sdk-version 28 \
   --version-code "$VERSION_CODE" --version-name "$VERSION_NAME" \
   --java build/gen build/res.zip
 

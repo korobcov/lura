@@ -125,5 +125,5 @@ adb shell pm grant com.nsof.tvhistory android.permission.READ_TV_LISTINGS
 
 - تطبيق واحد على الأقل يكتب فعليًا في هذه الجداول: «متابعة المشاهدة» تكتبها Kinopoisk وLampa
   وYouTube، و«المفضلة» تكتبها Lampa وKinopoisk وPlex وTorrServe.
-- جُرِّب على Android TV 9 (Android 9، SDK 28)؛ الحد الأدنى Android 5.0 (SDK 21).
+- أجهزة التلفاز والـ TV Box بنظام Android TV / Google TV بإصدار Android 9 (SDK 28) فما فوق.
 - مساحة صغيرة جدًا، مفتاح TMDB API (مضمَّن أو خاص).
