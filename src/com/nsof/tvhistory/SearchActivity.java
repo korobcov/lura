@@ -416,9 +416,10 @@ public class SearchActivity extends Activity {
 
     private void stopVoice() {
         if (recognizer == null) return;
-        try { recognizer.cancel(); } catch (Exception ignored) { }
-        try { recognizer.destroy(); } catch (Exception ignored) { }
+        SpeechRecognizer r = recognizer;
         recognizer = null;
+        try { r.stopListening(); } catch (Exception ignored) { }
+        try { r.destroy(); } catch (Exception ignored) { }
     }
 
     @Override protected void onStop() {
