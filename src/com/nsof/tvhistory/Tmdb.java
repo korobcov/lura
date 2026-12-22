@@ -51,6 +51,7 @@ final class Tmdb {
             };
 
     interface Callback { void onResult(JSONObject result); }
+    interface ListCallback { void onResults(java.util.List<JSONObject> results); }
 
     private Tmdb() {}
 
@@ -132,6 +133,66 @@ final class Tmdb {
      * Variants worth looking up. A single-word cut ("Луана" out of "Луана. Специальные эпизоды")
      * brings back an unrelated film of the same name, so a cut must keep at least two words.
      */
+    /** Live search: several titles for a query, for the search screen (not the "best match" above). */
+    static void searchList(final android.content.Context ctx, final String title, final ListCallback cb) {
+        if (title == null || title.trim().isEmpty()) { cb.onResults(null); return; }
+        POOL.execute(new Runnable() {
+            @Override public void run() {
+                java.util.List<JSONObject> found = null;
+                for (String base : Proxy.apiBases(new Prefs(ctx))) {
+                    java.util.List<JSONObject> hit = searchAt(ctx, base, title);
+                    if (hit != null && !hit.isEmpty()) {
+                        Proxy.markApi(base);
+                        found = hit;
+                        break;
+                    }
+                }
+                final java.util.List<JSONObject> result = found;
+                MAIN.post(new Runnable() {
+                    @Override public void run() { cb.onResults(result); }
+                });
+            }
+        });
+    }
+
+    private static java.util.List<JSONObject> searchAt(android.content.Context ctx, String base, String title) {
+        HttpURLConnection c = null;
+        try {
+            String url = base + "/search/multi?api_key=" + key(ctx) + "&language=" + new Prefs(ctx).tmdbLanguage()
+                    + "&include_adult=false&query=" + URLEncoder.encode(title, "UTF-8");
+            c = (HttpURLConnection) new URL(url).openConnection();
+            c.setConnectTimeout(8000);
+            c.setReadTimeout(10000);
+            int code = c.getResponseCode();
+            if (code != 200) return null;
+            StringBuilder body = new StringBuilder();
+            BufferedReader r = new BufferedReader(new InputStreamReader(c.getInputStream(), "UTF-8"));
+            String line;
+            while ((line = r.readLine()) != null) body.append(line);
+            r.close();
+
+            JSONArray results = new JSONObject(body.toString()).optJSONArray("results");
+            if (results == null || results.length() == 0) return null;
+            java.util.List<JSONObject> out = new java.util.ArrayList<>();
+            for (int i = 0; i < results.length() && out.size() < 20; i++) {
+                JSONObject o = results.optJSONObject(i);
+                if (o == null) continue;
+                if ("person".equals(o.optString("media_type"))) continue;
+                String name = o.optString("title", o.optString("name", ""));
+                if (name.trim().isEmpty()) continue;
+                if (o.optString("poster_path", null) == null || o.optString("poster_path").isEmpty()) continue;
+                String date = o.optString("release_date", o.optString("first_air_date", ""));
+                if (date != null && date.length() >= 4) o.put("year", date.substring(0, 4));
+                out.add(o);
+            }
+            return out.isEmpty() ? null : out;
+        } catch (Exception e) {
+            return null;
+        } finally {
+            if (c != null) c.disconnect();
+        }
+    }
+
     private static java.util.List<String> attempts(String title) {
         java.util.List<String> out = new java.util.ArrayList<>();
         out.add(title);

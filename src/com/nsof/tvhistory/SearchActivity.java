@@ -30,6 +30,8 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
+import org.json.JSONObject;
+
 /**
  * Search: a query field (clear + search buttons), a full-screen on-screen keyboard for input and,
  * after the search button is pressed, the results as poster cards. Built by hand on classic Views —
@@ -195,6 +197,16 @@ public class SearchActivity extends Activity {
         rlp.topMargin = dp(12);
         row.setLayoutParams(rlp);
 
+        micView = key("🎤", new Runnable() {
+            @Override public void run() { startVoice(); }
+        });
+        LinearLayout.LayoutParams mlp = new LinearLayout.LayoutParams(dp(60), dp(52));
+        mlp.rightMargin = dp(8);
+        row.addView(micView, mlp);
+        if (!SpeechRecognizer.isRecognitionAvailable(this)) {
+            micView.setVisibility(View.GONE);
+        }
+
         queryView = new TextView(this);
         queryView.setSingleLine(true);
         queryView.setEllipsize(TextUtils.TruncateAt.END);
@@ -228,16 +240,6 @@ public class SearchActivity extends Activity {
         LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(dp(60), dp(52));
         slp.leftMargin = dp(8);
         row.addView(search, slp);
-
-        micView = key("🎤", new Runnable() {
-            @Override public void run() { startVoice(); }
-        });
-        LinearLayout.LayoutParams mlp = new LinearLayout.LayoutParams(dp(60), dp(52));
-        mlp.leftMargin = dp(8);
-        row.addView(micView, mlp);
-        if (!SpeechRecognizer.isRecognitionAvailable(this)) {
-            micView.setVisibility(View.GONE);
-        }
         return row;
     }
 
@@ -409,7 +411,42 @@ public class SearchActivity extends Activity {
         if (query == null || query.trim().isEmpty()) return;
         ensureLoaded();
         renderResults();
+        tmdbSearch();
         showResults();
+    }
+
+    /** Live TMDB: titles not already in the local shelves, appended once the network answers. */
+    private void tmdbSearch() {
+        final String q = query.trim();
+        final Set<String> local = new HashSet<>();
+        for (Card.Item it : media) {
+            if (it.title != null) local.add(it.title.toLowerCase(java.util.Locale.ROOT));
+        }
+        Tmdb.searchList(this, q, new Tmdb.ListCallback() {
+            @Override public void onResults(java.util.List<JSONObject> found) {
+                if (isFinishing() || found == null || found.isEmpty()) return;
+                if (!q.equals(query.trim())) return;
+                java.util.List<Card.Item> items = new java.util.ArrayList<>();
+                for (JSONObject o : found) {
+                    String t = Tmdb.localizedTitle(o);
+                    if (t == null || local.contains(t.toLowerCase(java.util.Locale.ROOT))) continue;
+                    items.add(itemFromTmdb(o));
+                }
+                if (items.isEmpty()) return;
+                Row shelf = mediaShelf(items);
+                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+                lp.topMargin = dp(12);
+                results.addView(shelf, lp);
+            }
+        });
+    }
+
+    private Card.Item itemFromTmdb(JSONObject o) {
+        String title = Tmdb.localizedTitle(o);
+        String poster = Tmdb.posterUrl(o);
+        boolean series = "tv".equals(o.optString("media_type"));
+        return new Card.Item(title, poster, null, 0, 0, null, series, 0, 0, null, null);
     }
 
     private void updateQueryView() {
