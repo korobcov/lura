@@ -99,6 +99,8 @@ public class SearchActivity extends Activity {
     private View micView;
     private boolean systemIme;
     private SpeechRecognizer recognizer;
+    private ImageView wallpaperView;
+    private View wallpaperScrim;
 
     private boolean loaded;
     private final List<AppList.App> apps = new ArrayList<>();
@@ -112,6 +114,16 @@ public class SearchActivity extends Activity {
 
         FrameLayout screen = new FrameLayout(this);
         screen.setBackgroundColor(0xFF0D1015);
+
+        wallpaperView = new ImageView(this);
+        wallpaperView.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        screen.addView(wallpaperView, new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        wallpaperScrim = new View(this);
+        wallpaperScrim.setBackgroundColor(0xB30E0E10);
+        wallpaperScrim.setVisibility(View.GONE);
+        screen.addView(wallpaperScrim, new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
 
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
@@ -164,10 +176,33 @@ public class SearchActivity extends Activity {
         Ui.rtl(screen);
         setContentView(screen);
 
+        paintWallpaper();
         updateQueryView();
         showKeyboard();
         queryView.post(new Runnable() {
             @Override public void run() { queryView.requestFocus(); }
+        });
+    }
+
+    private void paintWallpaper() {
+        if (wallpaperView == null) return;
+        Wallpaper.loadActive(this, new Wallpaper.Callback() {
+            @Override public void onReady(android.graphics.Bitmap bmp) {
+                if (wallpaperView == null || isFinishing()) return;
+                if (bmp == null) {
+                    wallpaperView.setImageDrawable(null);
+                    if (wallpaperScrim != null) wallpaperScrim.setVisibility(View.GONE);
+                    return;
+                }
+                wallpaperView.setImageBitmap(bmp);
+                if (wallpaperScrim != null) {
+                    String dim = prefs.backdropDim();
+                    int color = Prefs.DIM_LOW.equals(dim) ? 0x730E0E10
+                            : Prefs.DIM_HIGH.equals(dim) ? 0xD90E0E10 : 0xB30E0E10;
+                    wallpaperScrim.setBackgroundColor(color);
+                    wallpaperScrim.setVisibility(View.VISIBLE);
+                }
+            }
         });
     }
 
