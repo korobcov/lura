@@ -666,6 +666,7 @@ public class SearchActivity extends Activity {
         box.setOnFocusChangeListener(new View.OnFocusChangeListener() {
             @Override public void onFocusChange(View v, boolean focused) {
                 v.setBackground(face(focused));
+                if (focused && panel != null) panel.hide();
             }
         });
         box.setOnClickListener(new View.OnClickListener() {
