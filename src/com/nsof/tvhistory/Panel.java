@@ -308,8 +308,13 @@ final class Panel {
         if (wantPanel) {
             setTitleText(item.title);
             String kind = Youtube.isYoutube(item.pkg) ? null : item.series ? T.of("сериал") : T.of("фильм");
-            meta.setText(RatingLine.make(host, null, kind,
-                    item.season, item.episode, item.app, 0, null));
+            if (Youtube.isYoutube(item.pkg)) {
+                meta.setText(youtubeMeta(item));
+                loadYoutubeChannel(item, mine);
+            } else {
+                meta.setText(RatingLine.make(host, null, kind,
+                        item.season, item.episode, item.app, 0, null));
+            }
             genres.setText("");
             genres.setVisibility(View.GONE);
             setOverviewText("", hasProgress ? 4 : 5);
@@ -464,6 +469,26 @@ final class Panel {
             @Override public void onResult(String text) {
                 if (mine == token && !host.isFinishing() && text != null && !text.isEmpty()) {
                     setOverviewText(text, currentHasProgress ? 4 : 5);
+                }
+            }
+        });
+    }
+
+    /** The YouTube meta line: the app name and, once known, the channel the video came from. */
+    private CharSequence youtubeMeta(Card.Item item) {
+        String app = item.app == null || item.app.isEmpty() ? "YouTube" : item.app;
+        String channel = item.channel == null || item.channel.isEmpty() ? null : item.channel;
+        return RatingLine.make(host, null, null, 0, 0,
+                channel == null ? app : app + " • " + channel, 0, null);
+    }
+
+    private void loadYoutubeChannel(final Card.Item item, final int mine) {
+        if (!Youtube.isYoutube(item.pkg)) return;
+        Youtube.channel(host, item.intentUri, new Youtube.Callback() {
+            @Override public void onResult(String channel) {
+                if (mine == token && !host.isFinishing() && channel != null && !channel.isEmpty()) {
+                    item.channel = channel;
+                    meta.setText(youtubeMeta(item));
                 }
             }
         });

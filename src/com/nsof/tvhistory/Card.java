@@ -32,8 +32,6 @@ final class Card extends LinearLayout {
     private int titleToken;
     private final int widthPx;
     private View ring;
-    private TextView channelChip;
-    private String appName;
 
     Card(Context ctx, Item item, View.OnClickListener click, final Runnable longPress, Prefs prefs) {
         this(ctx, item, click, longPress, prefs, false);
@@ -61,7 +59,6 @@ final class Card extends LinearLayout {
         super(ctx);
         final int W = wPx;
         pkg = item.pkg;
-        appName = item.app;
         setOrientation(VERTICAL);
         setFocusable(true);
         setPadding(dp(6), dp(6), dp(6), dp(6));
@@ -123,28 +120,6 @@ final class Card extends LinearLayout {
             clp.setMargins(dp(6), 0, 0, dp(9));
             app.setLayoutParams(clp);
             art.addView(app);
-        }
-
-        if (landscape) {
-            TextView yt = new TextView(ctx);
-            yt.setText(channelLabel(item.app, item.channel));
-            yt.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
-            yt.setTextColor(0xFFE6E1E6);
-            yt.setPadding(dp(7), dp(2), dp(7), dp(2));
-            GradientDrawable ytChip = new GradientDrawable();
-            ytChip.setColor(0xCC000000);
-            ytChip.setCornerRadius(dp(5));
-            yt.setBackground(ytChip);
-            yt.setSingleLine(true);
-            yt.setEllipsize(TextUtils.TruncateAt.END);
-            yt.setMaxWidth(widthPx - dp(12));
-            FrameLayout.LayoutParams ytLp = new FrameLayout.LayoutParams(
-                    LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT);
-            ytLp.gravity = Gravity.BOTTOM | Gravity.START;
-            ytLp.setMargins(dp(6), 0, 0, dp(9));
-            yt.setLayoutParams(ytLp);
-            channelChip = yt;
-            art.addView(yt);
         }
 
         // Last child: the focus frame must sit above the poster, the chip and the progress bar —
@@ -264,17 +239,6 @@ final class Card extends LinearLayout {
     /** TMDB knows the title in the chosen language; the provider's own may be in another one. */
     void setTitle(String name) {
         if (name != null && !name.isEmpty() && titleView != null) setCardTitle(name);
-    }
-
-    /** Shows the fetched channel next to the app name on a YouTube card. */
-    void setChannel(String channel) {
-        if (channelChip == null || channel == null || channel.isEmpty()) return;
-        channelChip.setText(channelLabel(appName, channel));
-    }
-
-    private static String channelLabel(String app, String channel) {
-        String name = app == null || app.isEmpty() ? "YouTube" : app;
-        return channel == null || channel.isEmpty() ? name : name + " • " + channel;
     }
 
     /** Trims a card title strictly at a word boundary once TextView lays out its two lines. */
