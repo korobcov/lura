@@ -1,6 +1,10 @@
 package com.nsof.tvhistory;
 
 import android.app.Activity;
+import android.app.SearchManager;
+import android.app.SearchableInfo;
+import android.content.ComponentName;
+import android.content.Context;
 import android.content.Intent;
 import android.graphics.ColorMatrix;
 import android.graphics.ColorMatrixColorFilter;
@@ -45,6 +49,8 @@ public class DetailActivity extends Activity {
     private String providerPoster;
     private String appPackage;
     private boolean hasOverview;
+    private String searchQuery;
+    private LinearLayout appSearchRow;
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
@@ -261,12 +267,20 @@ public class DetailActivity extends Activity {
         buttons.setClipChildren(false);
         buttons.setClipToPadding(false);
 
-        String openLabel = "▶  " + (appName == null
-                ? T.of("Перейти в приложение") : T.of("Перейти в ") + appName);
-        openButton = makeButton(openLabel, new Runnable() {
-            @Override public void run() { openService(); }
-        });
-        buttons.addView(openButton);
+        if (intentUri == null || intentUri.isEmpty()) {
+            // A TMDB-only page has no app to open: offer a global search instead.
+            openButton = makeButton(T.of("Искать через Google"), new Runnable() {
+                @Override public void run() { searchGoogle(); }
+            });
+            buttons.addView(openButton);
+        } else {
+            String openLabel = "▶  " + (appName == null
+                    ? T.of("Перейти в приложение") : T.of("Перейти в ") + appName);
+            openButton = makeButton(openLabel, new Runnable() {
+                @Override public void run() { openService(); }
+            });
+            buttons.addView(openButton);
+        }
 
         View backButton = makeButton(T.of("Назад"), new Runnable() {
             @Override public void run() { finish(); }
@@ -277,6 +291,16 @@ public class DetailActivity extends Activity {
         buttons.addView(backButton);
 
         card.addView(buttons);
+
+        if (intentUri == null || intentUri.isEmpty()) {
+            appSearchRow = new LinearLayout(this);
+            appSearchRow.setOrientation(LinearLayout.HORIZONTAL);
+            appSearchRow.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
+            appSearchRow.setPadding(0, dp(14), 0, 0);
+            appSearchRow.setClipChildren(false);
+            appSearchRow.setClipToPadding(false);
+            card.addView(appSearchRow);
+        }
         return card;
     }
 
@@ -381,6 +405,10 @@ public class DetailActivity extends Activity {
                         genres.setVisibility(View.VISIBLE);
                     }
                 }
+                if (intentUri == null || intentUri.isEmpty()) {
+                    searchQuery = buildSearchQuery(item, title);
+                    populateSearchApps();
+                }
                 if (!Youtube.isYoutube(appPackage)) {
                     String omdbTitle = Tmdb.text(item, "original_title");
                     if (omdbTitle == null) omdbTitle = Tmdb.text(item, "original_name");
@@ -470,6 +498,70 @@ public class DetailActivity extends Activity {
 
     private CharSequence metaLine(String year, String kind, double rating, String ratings) {
         return RatingLine.make(this, year, kind, season, episode, appName, rating, ratings);
+    }
+
+    private String buildSearchQuery(JSONObject item, String fallback) {
+        String original = Tmdb.text(item, "original_title");
+        if (original == null) original = Tmdb.text(item, "original_name");
+        if (original == null) original = Tmdb.text(item, "title");
+        if (original == null) original = Tmdb.text(item, "name");
+        if (original == null) original = fallback;
+        String year = Tmdb.year(item);
+        return year == null ? original : original + " (" + year + ")";
+    }
+
+    private void searchGoogle() {
+        Intent intent = new Intent(Intent.ACTION_WEB_SEARCH);
+        intent.putExtra(SearchManager.QUERY, currentSearchQuery());
+        try {
+            startActivity(intent);
+        } catch (Exception ignored) {
+        }
+    }
+
+    private String currentSearchQuery() {
+        return searchQuery != null && !searchQuery.isEmpty()
+                ? searchQuery : getIntent().getStringExtra("title");
+    }
+
+    private void searchIn(ComponentName searchActivity) {
+        Intent intent = new Intent(Intent.ACTION_SEARCH);
+        intent.setComponent(searchActivity);
+        intent.putExtra(SearchManager.QUERY, currentSearchQuery());
+        try {
+            startActivity(intent);
+        } catch (Exception ignored) {
+        }
+    }
+
+    /** The installed apps that really support search, in the order the launcher lists them. */
+    private void populateSearchApps() {
+        if (appSearchRow == null) return;
+        appSearchRow.removeAllViews();
+        SearchManager sm = (SearchManager) getSystemService(Context.SEARCH_SERVICE);
+        if (sm == null) return;
+        boolean any = false;
+        for (AppList.App app : AppList.launchers(this)) {
+            ComponentName launch = app.launch != null ? app.launch.getComponent() : null;
+            if (launch == null) continue;
+            SearchableInfo info;
+            try {
+                info = sm.getSearchableInfo(launch);
+            } catch (Exception e) {
+                continue;
+            }
+            if (info == null) continue;
+            final ComponentName searchActivity = info.getSearchActivity();
+            if (searchActivity == null) continue;
+            View b = makeButton(T.of("Искать в ") + app.label, new Runnable() {
+                @Override public void run() { searchIn(searchActivity); }
+            });
+            LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) b.getLayoutParams();
+            lp.setMarginStart(any ? dp(12) : 0);
+            b.setLayoutParams(lp);
+            appSearchRow.addView(b);
+            any = true;
+        }
     }
 
     private boolean pageSupported() {

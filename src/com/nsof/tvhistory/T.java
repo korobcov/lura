@@ -27,6 +27,8 @@ final class T {
         EN.put("Начните вводить запрос", "Start typing to search");
         EN.put("Пробел", "Space");
         EN.put("Ничего не найдено", "Nothing found");
+        EN.put("Искать через Google", "Search with Google");
+        EN.put("Искать в ", "Search in ");
         EN.put("Назад", "Back");
         EN.put("Назад — к списку настроек", "Back to the settings list");
         EN.put("Отмена", "Cancel");
@@ -463,6 +465,8 @@ final class T {
         AR.put("Начните вводить запрос", "ابدأ الكتابة للبحث");
         AR.put("Пробел", "مسافة");
         AR.put("Ничего не найдено", "لا نتائج");
+        AR.put("Искать через Google", "ابحث في Google");
+        AR.put("Искать в ", "ابحث في ");
         AR.put("Язык данных TMDB", "لغة بيانات TMDB");
         AR.put("Описания обновлять", "تحديث الأوصاف");
         AR.put("7 дней", "7 أيام");
