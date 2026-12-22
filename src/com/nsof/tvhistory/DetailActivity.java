@@ -268,15 +268,7 @@ public class DetailActivity extends Activity {
         buttons.setClipChildren(false);
         buttons.setClipToPadding(false);
 
-        if (intentUri == null || intentUri.isEmpty()) {
-            // A TMDB-only page has no app to open: offer a global search, when one is available.
-            if (hasGoogleSearch()) {
-                openButton = makeButton(T.of("Искать через Google"), new Runnable() {
-                    @Override public void run() { searchGoogle(); }
-                });
-                buttons.addView(openButton);
-            }
-        } else {
+        if (intentUri != null && !intentUri.isEmpty()) {
             String openLabel = "▶  " + (appName == null
                     ? T.of("Перейти в приложение") : T.of("Перейти в ") + appName);
             openButton = makeButton(openLabel, new Runnable() {
@@ -511,25 +503,6 @@ public class DetailActivity extends Activity {
         if (original == null) original = fallback;
         String year = Tmdb.year(item);
         return year == null ? original : original + " (" + year + ")";
-    }
-
-    private void searchGoogle() {
-        Intent intent = new Intent(Intent.ACTION_WEB_SEARCH);
-        intent.putExtra(SearchManager.QUERY, currentSearchQuery());
-        try {
-            startActivity(intent);
-        } catch (Exception ignored) {
-        }
-    }
-
-    private boolean hasGoogleSearch() {
-        Intent probe = new Intent(Intent.ACTION_WEB_SEARCH);
-        probe.putExtra(SearchManager.QUERY, "test");
-        android.content.pm.ResolveInfo ri = getPackageManager().resolveActivity(probe, 0);
-        if (ri == null || ri.activityInfo == null) return false;
-        String pkg = ri.activityInfo.packageName;
-        // Android TV ships a non-functional framework stub for web search — hide the button then.
-        return pkg != null && !pkg.contains("frameworkpackagestubs");
     }
 
     private void focusPrimaryButton() {

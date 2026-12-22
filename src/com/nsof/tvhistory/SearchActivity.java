@@ -655,16 +655,8 @@ public class SearchActivity extends Activity {
         }
     }
 
-    /** True when the box has a system IME to type with — then we use it instead of our keyboard. */
+    /** We keep our own keyboard: the system IME on TV grabs the D-pad and hides the mic. */
     private boolean hasSystemIme() {
-        try {
-            InputMethodManager imm = (InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
-            if (imm == null) return false;
-            for (InputMethodInfo imi : imm.getEnabledInputMethodList()) {
-                if (imi != null && !getPackageName().equals(imi.getPackageName())) return true;
-            }
-        } catch (Exception ignored) {
-        }
         return false;
     }
 
