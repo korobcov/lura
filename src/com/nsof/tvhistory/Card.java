@@ -122,6 +122,28 @@ final class Card extends LinearLayout {
             art.addView(app);
         }
 
+        if (landscape && item.channel != null && !item.channel.isEmpty()) {
+            TextView yt = new TextView(ctx);
+            String name = item.app != null && !item.app.isEmpty() ? item.app : "YouTube";
+            yt.setText(name + " • " + item.channel);
+            yt.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+            yt.setTextColor(0xFFE6E1E6);
+            yt.setPadding(dp(7), dp(2), dp(7), dp(2));
+            GradientDrawable ytChip = new GradientDrawable();
+            ytChip.setColor(0xCC000000);
+            ytChip.setCornerRadius(dp(5));
+            yt.setBackground(ytChip);
+            yt.setSingleLine(true);
+            yt.setEllipsize(TextUtils.TruncateAt.END);
+            yt.setMaxWidth(widthPx - dp(12));
+            FrameLayout.LayoutParams ytLp = new FrameLayout.LayoutParams(
+                    LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT);
+            ytLp.gravity = Gravity.BOTTOM | Gravity.START;
+            ytLp.setMargins(dp(6), 0, 0, dp(9));
+            yt.setLayoutParams(ytLp);
+            art.addView(yt);
+        }
+
         // Last child: the focus frame must sit above the poster, the chip and the progress bar —
         // drawn earlier, they covered its bottom edge and it looked cut.
         art.addView(ring, new FrameLayout.LayoutParams(widthPx, artH));
@@ -140,17 +162,6 @@ final class Card extends LinearLayout {
         artSlot.addView(art);
         addView(artSlot);
         addView(title);
-
-        if (item.channel != null && !item.channel.isEmpty()) {
-            TextView channel = new TextView(ctx);
-            channel.setText(item.channel);
-            channel.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
-            channel.setTextColor(0xFFCAC4CE);
-            channel.setPadding(0, dp(2), 0, 0);
-            channel.setSingleLine(true);
-            channel.setEllipsize(TextUtils.TruncateAt.END);
-            addView(channel);
-        }
 
         if (item.duration > 0 && item.position > 0) {
             TextView left = new TextView(ctx);
