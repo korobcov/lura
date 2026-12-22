@@ -302,6 +302,8 @@ final class Card extends LinearLayout {
         long engagement;
         /** The YouTube channel the video belongs to (the @handle from the title); null for films. */
         String channel;
+        /** The year carried from a live TMDB search hit, so the panel shows the right entry. */
+        String year;
 
         Item(String title, String poster, String intentUri, long position, long duration, String app,
              boolean series, int season, int episode, String episodeTitle, String pkg) {

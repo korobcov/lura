@@ -459,7 +459,8 @@ final class Panel {
     private void showMeta(Card.Item item, JSONObject json, String ratings) {
         double tmdb = new Prefs(host).showTmdb() ? Tmdb.rating(json) : 0;
         String kind = Youtube.isYoutube(item.pkg) ? null : Tmdb.kind(json);
-        meta.setText(RatingLine.make(host, Tmdb.year(json), kind,
+        String year = item.year != null && !item.year.isEmpty() ? item.year : Tmdb.year(json);
+        meta.setText(RatingLine.make(host, year, kind,
                 item.season, item.episode, item.app, tmdb, ratings));
     }
 

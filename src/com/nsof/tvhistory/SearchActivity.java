@@ -683,7 +683,9 @@ public class SearchActivity extends Activity {
         String title = Tmdb.localizedTitle(o);
         String poster = Tmdb.posterUrl(o);
         boolean series = "tv".equals(o.optString("media_type"));
-        return new Card.Item(title, poster, null, 0, 0, null, series, 0, 0, null, null);
+        Card.Item item = new Card.Item(title, poster, null, 0, 0, null, series, 0, 0, null, null);
+        item.year = Tmdb.year(o);
+        return item;
     }
 
     private void updateQueryView() {
