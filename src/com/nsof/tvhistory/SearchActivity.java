@@ -381,17 +381,13 @@ public class SearchActivity extends Activity {
                 @Override public void onBufferReceived(byte[] buffer) { }
                 @Override public void onEndOfSpeech() { }
                 @Override public void onError(int error) {
-                    android.util.Log.i("TVHISTORY", "voice error " + error);
                     stopVoice();
                 }
                 @Override public void onResults(Bundle results) {
                     List<String> matches = results.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
                     if (matches != null && !matches.isEmpty()) {
                         query = matches.get(0);
-                        android.util.Log.i("TVHISTORY", "voice result «" + query + "»");
                         updateQueryView();
-                    } else {
-                        android.util.Log.i("TVHISTORY", "voice result empty");
                     }
                     stopVoice();
                     hideIme();
