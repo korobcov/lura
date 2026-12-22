@@ -24,7 +24,6 @@ final class T {
         EN.put("Настройки", "Settings");
         EN.put("Поиск", "Search");
         EN.put("Введите запрос", "Type a query");
-        EN.put("Начните вводить запрос", "Start typing to search");
         EN.put("Пробел", "Space");
         EN.put("Ничего не найдено", "Nothing found");
         EN.put("Искать через Google", "Search with Google");
@@ -469,7 +468,6 @@ final class T {
         AR.put("запрос", "طلب");
         AR.put("Поиск", "بحث");
         AR.put("Введите запрос", "اكتب للبحث");
-        AR.put("Начните вводить запрос", "ابدأ الكتابة للبحث");
         AR.put("Пробел", "مسافة");
         AR.put("Ничего не найдено", "لا نتائج");
         AR.put("Искать через Google", "ابحث في Google");
