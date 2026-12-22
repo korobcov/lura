@@ -421,6 +421,11 @@ public class SearchActivity extends Activity {
         recognizer = null;
     }
 
+    @Override protected void onStop() {
+        stopVoice();
+        super.onStop();
+    }
+
     @Override protected void onDestroy() {
         stopVoice();
         super.onDestroy();
