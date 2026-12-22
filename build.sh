@@ -43,10 +43,23 @@ final class TmdbKey {
 JAVA
 
 "$BT/aapt2" compile --dir res -o build/res.zip
-"$BT/aapt2" link -o out/base.apk -I "$PLATFORM" --manifest AndroidManifest.xml \
+
+# Debug build: DEBUG_SUFFIX=".debug" renames the package and relabels the app, so the debug APK
+# installs next to the release one (a different application id sidesteps the signature clash).
+MANIFEST="AndroidManifest.xml"
+RENAME_PKG=()
+if [ -n "${DEBUG_SUFFIX:-}" ]; then
+  MANIFEST="build/gen/AndroidManifest.debug.xml"
+  sed -e "s/android:label=\"Lura\"/android:label=\"Lura dev\"/" \
+      -e "s/android:authorities=\"com.nsof.tvhistory.files\"/android:authorities=\"com.nsof.tvhistory${DEBUG_SUFFIX}.files\"/" \
+      AndroidManifest.xml > "$MANIFEST"
+  RENAME_PKG=(--rename-manifest-package "com.nsof.tvhistory${DEBUG_SUFFIX}")
+fi
+
+"$BT/aapt2" link -o out/base.apk -I "$PLATFORM" --manifest "$MANIFEST" \
   --min-sdk-version 28 --target-sdk-version 28 \
   --version-code "$VERSION_CODE" --version-name "$VERSION_NAME" \
-  --java build/gen build/res.zip
+  "${RENAME_PKG[@]}" --java build/gen build/res.zip
 
 javac -source 8 -target 8 -nowarn -bootclasspath "$PLATFORM" -d build/classes \
   $(find src build/gen -name '*.java')
