@@ -345,6 +345,9 @@ public class SettingsActivity extends Activity {
                                 prefs.searchBackground(i == 0 ? Prefs.SEARCH_BG_BLACK : Prefs.SEARCH_BG_WALLPAPER);
                             }
                         });
+                switchRow(T.of("Добавлять год в поиск"), prefs.searchYear(), new Setter() {
+                    @Override public void set(boolean v) { prefs.searchYear(v); }
+                });
                 group(T.of("Фон"));
                 choice(T.of("Фон экрана"),
                         new String[]{

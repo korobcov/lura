@@ -44,6 +44,10 @@ final class Prefs {
 
     void searchBackground(String v) { sp.edit().putString("search_bg", v).apply(); }
 
+    boolean searchYear() { return sp.getBoolean("search_year", false); }
+
+    void searchYear(boolean v) { sp.edit().putBoolean("search_year", v).apply(); }
+
     boolean showAppLabel() { return sp.getBoolean("show_app", false); }
 
     void showAppLabel(boolean v) { sp.edit().putBoolean("show_app", v).apply(); }

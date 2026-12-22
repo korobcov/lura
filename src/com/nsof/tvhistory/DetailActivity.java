@@ -536,6 +536,7 @@ public class DetailActivity extends Activity {
         if (original == null) original = Tmdb.text(item, "title");
         if (original == null) original = Tmdb.text(item, "name");
         if (original == null) original = fallback;
+        if (!new Prefs(this).searchYear()) return original;
         String year = Tmdb.year(item);
         return year == null ? original : original + " (" + year + ")";
     }
