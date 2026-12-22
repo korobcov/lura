@@ -111,19 +111,22 @@ public class SearchActivity extends Activity {
         prefs = new Prefs(this);
         T.init(prefs);
         systemIme = hasSystemIme();
+        boolean wallpaperBg = Prefs.SEARCH_BG_WALLPAPER.equals(prefs.searchBackground());
 
         FrameLayout screen = new FrameLayout(this);
-        screen.setBackgroundColor(0xFF0D1015);
+        screen.setBackgroundColor(0xFF000000);
 
-        wallpaperView = new ImageView(this);
-        wallpaperView.setScaleType(ImageView.ScaleType.CENTER_CROP);
-        screen.addView(wallpaperView, new FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
-        wallpaperScrim = new View(this);
-        wallpaperScrim.setBackgroundColor(0xB30E0E10);
-        wallpaperScrim.setVisibility(View.GONE);
-        screen.addView(wallpaperScrim, new FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        if (wallpaperBg) {
+            wallpaperView = new ImageView(this);
+            wallpaperView.setScaleType(ImageView.ScaleType.CENTER_CROP);
+            screen.addView(wallpaperView, new FrameLayout.LayoutParams(
+                    FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+            wallpaperScrim = new View(this);
+            wallpaperScrim.setBackgroundColor(0xB30E0E10);
+            wallpaperScrim.setVisibility(View.GONE);
+            screen.addView(wallpaperScrim, new FrameLayout.LayoutParams(
+                    FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        }
 
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
@@ -155,11 +158,6 @@ public class SearchActivity extends Activity {
         if (!systemIme) {
             keyboard = new LinearLayout(this);
             keyboard.setOrientation(LinearLayout.VERTICAL);
-            keyboard.setPadding(dp(12), dp(12), dp(12), dp(12));
-            GradientDrawable kbBg = new GradientDrawable();
-            kbBg.setColor(0xFF151A22);
-            kbBg.setCornerRadius(dp(16));
-            keyboard.setBackground(kbBg);
             LinearLayout.LayoutParams klp = new LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
             klp.topMargin = dp(12);

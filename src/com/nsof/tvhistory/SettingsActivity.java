@@ -338,6 +338,13 @@ public class SettingsActivity extends Activity {
                                         : i == 2 ? Prefs.SCOPE_GLOBAL : Prefs.SCOPE_BOTH);
                             }
                         });
+                choice(T.of("Фон поиска"),
+                        new String[]{T.of("Чёрный"), T.of("Как на главном")},
+                        searchBgIndex(), new Picker() {
+                            @Override public void pick(int i) {
+                                prefs.searchBackground(i == 0 ? Prefs.SEARCH_BG_BLACK : Prefs.SEARCH_BG_WALLPAPER);
+                            }
+                        });
                 group(T.of("Фон"));
                 choice(T.of("Фон экрана"),
                         new String[]{
@@ -1550,6 +1557,10 @@ public class SettingsActivity extends Activity {
     private int scopeIndex() {
         String v = prefs.searchScope();
         return Prefs.SCOPE_LOCAL.equals(v) ? 0 : Prefs.SCOPE_GLOBAL.equals(v) ? 2 : 1;
+    }
+
+    private int searchBgIndex() {
+        return Prefs.SEARCH_BG_WALLPAPER.equals(prefs.searchBackground()) ? 1 : 0;
     }
 
     private int defaultBgThemeIndex() {

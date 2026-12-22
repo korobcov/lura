@@ -20,6 +20,7 @@ final class Prefs {
             BG_SPACE = "space", BG_CITY = "city", BG_MOUNTAINS = "mountains",
             BG_OCEAN = "ocean", BG_MINIMAL = "minimal", BG_NONE = "none";
     static final String SCOPE_LOCAL = "local", SCOPE_BOTH = "both", SCOPE_GLOBAL = "global";
+    static final String SEARCH_BG_BLACK = "black", SEARCH_BG_WALLPAPER = "wallpaper";
 
     private static final String FILE = "settings";
 
@@ -38,6 +39,10 @@ final class Prefs {
     String searchScope() { return sp.getString("search_scope", SCOPE_BOTH); }
 
     void searchScope(String v) { sp.edit().putString("search_scope", v).apply(); }
+
+    String searchBackground() { return sp.getString("search_bg", SEARCH_BG_BLACK); }
+
+    void searchBackground(String v) { sp.edit().putString("search_bg", v).apply(); }
 
     boolean showAppLabel() { return sp.getBoolean("show_app", false); }
 
