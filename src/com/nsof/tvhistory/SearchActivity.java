@@ -1,6 +1,7 @@
 package com.nsof.tvhistory;
 
 import android.app.Activity;
+import android.content.ActivityNotFoundException;
 import android.content.ContentResolver;
 import android.content.Intent;
 import android.content.pm.ApplicationInfo;
@@ -11,6 +12,8 @@ import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
 import android.os.Bundle;
+import android.speech.RecognizerIntent;
+import android.speech.SpeechRecognizer;
 import android.text.TextUtils;
 import android.util.TypedValue;
 import android.view.Gravity;
@@ -36,6 +39,7 @@ import java.util.Set;
 public class SearchActivity extends Activity {
 
     private static final int LAYOUT_RU = 0, LAYOUT_EN = 1, LAYOUT_SYM = 2;
+    private static final int REQ_VOICE = 1;
 
     private static final String WATCH_NEXT = "content://android.media.tv/watch_next_program";
     private static final String PREVIEW = "content://android.media.tv/preview_program";
@@ -80,6 +84,7 @@ public class SearchActivity extends Activity {
     private View firstKey;
     private View firstResult;
     private Panel panel;
+    private View micView;
 
     private boolean loaded;
     private final List<AppList.App> apps = new ArrayList<>();
@@ -223,7 +228,40 @@ public class SearchActivity extends Activity {
         LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(dp(60), dp(52));
         slp.leftMargin = dp(8);
         row.addView(search, slp);
+
+        micView = key("🎤", new Runnable() {
+            @Override public void run() { startVoice(); }
+        });
+        LinearLayout.LayoutParams mlp = new LinearLayout.LayoutParams(dp(60), dp(52));
+        mlp.leftMargin = dp(8);
+        row.addView(micView, mlp);
+        if (!SpeechRecognizer.isRecognitionAvailable(this)) {
+            micView.setVisibility(View.GONE);
+        }
         return row;
+    }
+
+    private void startVoice() {
+        Intent intent = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
+        intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
+        String lang = T.isRussian() ? "ru-RU" : T.isArabic() ? "ar-SA" : "en-US";
+        intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, lang);
+        try {
+            startActivityForResult(intent, REQ_VOICE);
+        } catch (ActivityNotFoundException e) {
+            micView.setVisibility(View.GONE);
+        }
+    }
+
+    @Override protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        if (requestCode == REQ_VOICE && resultCode == RESULT_OK && data != null) {
+            List<String> results = data.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS);
+            if (results != null && !results.isEmpty()) {
+                query = results.get(0);
+                updateQueryView();
+            }
+        }
+        super.onActivityResult(requestCode, resultCode, data);
     }
 
     // — keyboard —
