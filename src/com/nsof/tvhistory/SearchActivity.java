@@ -51,6 +51,7 @@ import org.json.JSONObject;
 public class SearchActivity extends Activity {
 
     private static final int LAYOUT_RU = 0, LAYOUT_EN = 1, LAYOUT_SYM = 2;
+    private static final int REQ_RECORD_AUDIO = 2;
 
     private static final String WATCH_NEXT = "content://android.media.tv/watch_next_program";
     private static final String PREVIEW = "content://android.media.tv/preview_program";
@@ -190,6 +191,7 @@ public class SearchActivity extends Activity {
         if (systemIme) {
             keyboardMode = true;
             if (panel != null) panel.hide();
+            hideIme();
             queryView.requestFocus();
             return;
         }
@@ -242,6 +244,7 @@ public class SearchActivity extends Activity {
             edit.setSingleLine(true);
             edit.setInputType(InputType.TYPE_CLASS_TEXT);
             edit.setImeOptions(EditorInfo.IME_ACTION_SEARCH);
+            edit.setShowSoftInputOnFocus(false);
             edit.setHint(T.of("Введите запрос"));
             edit.setHintTextColor(0xFF9C9CA6);
             edit.setTextColor(0xFFFFFFFF);
@@ -255,9 +258,16 @@ public class SearchActivity extends Activity {
                     v.setBackground(face(focused));
                     if (focused) {
                         if (panel != null) panel.hide();
-                        InputMethodManager imm = (InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
-                        if (imm != null) imm.showSoftInput(v, InputMethodManager.SHOW_IMPLICIT);
+                        v.postDelayed(new Runnable() {
+                            @Override public void run() { hideIme(); }
+                        }, 150);
                     }
+                }
+            });
+            edit.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) {
+                    InputMethodManager imm = (InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
+                    if (imm != null) imm.showSoftInput(v, InputMethodManager.SHOW_IMPLICIT);
                 }
             });
             edit.addTextChangedListener(new TextWatcher() {
@@ -316,6 +326,12 @@ public class SearchActivity extends Activity {
     }
 
     private void startVoice() {
+        if (checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)
+                != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{android.Manifest.permission.RECORD_AUDIO}, REQ_RECORD_AUDIO);
+            return;
+        }
+        hideIme();
         try {
             if (recognizer != null) stopVoice();
             recognizer = SpeechRecognizer.createSpeechRecognizer(this);
@@ -325,14 +341,21 @@ public class SearchActivity extends Activity {
                 @Override public void onRmsChanged(float rmsdB) { }
                 @Override public void onBufferReceived(byte[] buffer) { }
                 @Override public void onEndOfSpeech() { }
-                @Override public void onError(int error) { stopVoice(); }
+                @Override public void onError(int error) {
+                    android.util.Log.i("TVHISTORY", "voice error " + error);
+                    stopVoice();
+                }
                 @Override public void onResults(Bundle results) {
                     List<String> matches = results.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
                     if (matches != null && !matches.isEmpty()) {
                         query = matches.get(0);
+                        android.util.Log.i("TVHISTORY", "voice result «" + query + "»");
                         updateQueryView();
+                    } else {
+                        android.util.Log.i("TVHISTORY", "voice result empty");
                     }
                     stopVoice();
+                    hideIme();
                 }
                 @Override public void onPartialResults(Bundle partialResults) { }
                 @Override public void onEvent(int eventType, Bundle params) { }
@@ -349,6 +372,13 @@ public class SearchActivity extends Activity {
         }
     }
 
+    private void hideIme() {
+        try {
+            InputMethodManager imm = (InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
+            if (imm != null) imm.hideSoftInputFromWindow(queryView.getWindowToken(), 0);
+        } catch (Exception ignored) { }
+    }
+
     private void stopVoice() {
         if (recognizer == null) return;
         try { recognizer.cancel(); } catch (Exception ignored) { }
@@ -359,6 +389,14 @@ public class SearchActivity extends Activity {
     @Override protected void onDestroy() {
         stopVoice();
         super.onDestroy();
+    }
+
+    @Override public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
+        if (requestCode == REQ_RECORD_AUDIO && grantResults.length > 0
+                && grantResults[0] == android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            startVoice();
+        }
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
     }
 
     // — keyboard —
