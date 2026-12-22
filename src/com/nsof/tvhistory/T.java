@@ -25,6 +25,7 @@ final class T {
         EN.put("Поиск", "Search");
         EN.put("Введите запрос", "Type a query");
         EN.put("Начните вводить запрос", "Start typing to search");
+        EN.put("Пробел", "Space");
         EN.put("Назад", "Back");
         EN.put("Назад — к списку настроек", "Back to the settings list");
         EN.put("Отмена", "Cancel");
@@ -459,6 +460,7 @@ final class T {
         AR.put("Поиск", "بحث");
         AR.put("Введите запрос", "اكتب للبحث");
         AR.put("Начните вводить запрос", "ابدأ الكتابة للبحث");
+        AR.put("Пробел", "مسافة");
         AR.put("Язык данных TMDB", "لغة بيانات TMDB");
         AR.put("Описания обновлять", "تحديث الأوصاف");
         AR.put("7 дней", "7 أيام");
