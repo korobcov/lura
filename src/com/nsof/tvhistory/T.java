@@ -35,6 +35,7 @@ final class T {
         EN.put("Только глобальный", "Global only");
         EN.put("История и избранное", "History and favourites");
         EN.put("Глобальный поиск", "Global search");
+        EN.put("Слушаю…", "Listening…");
         EN.put("Назад", "Back");
         EN.put("Назад — к списку настроек", "Back to the settings list");
         EN.put("Отмена", "Cancel");
@@ -479,6 +480,7 @@ final class T {
         AR.put("Только глобальный", "عام فقط");
         AR.put("История и избранное", "السجل والمفضلة");
         AR.put("Глобальный поиск", "البحث العام");
+        AR.put("Слушаю…", "أستمع…");
         AR.put("Язык данных TMDB", "لغة بيانات TMDB");
         AR.put("Описания обновлять", "تحديث الأوصاف");
         AR.put("7 дней", "7 أيام");

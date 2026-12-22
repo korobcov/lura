@@ -1,7 +1,6 @@
 package com.nsof.tvhistory;
 
 import android.app.Activity;
-import android.content.ActivityNotFoundException;
 import android.content.ContentResolver;
 import android.content.Context;
 import android.content.Intent;
@@ -13,6 +12,7 @@ import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
 import android.os.Bundle;
+import android.speech.RecognitionListener;
 import android.speech.RecognizerIntent;
 import android.speech.SpeechRecognizer;
 import android.text.Editable;
@@ -33,6 +33,7 @@ import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
+import android.widget.Toast;
 
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -50,7 +51,6 @@ import org.json.JSONObject;
 public class SearchActivity extends Activity {
 
     private static final int LAYOUT_RU = 0, LAYOUT_EN = 1, LAYOUT_SYM = 2;
-    private static final int REQ_VOICE = 1;
 
     private static final String WATCH_NEXT = "content://android.media.tv/watch_next_program";
     private static final String PREVIEW = "content://android.media.tv/preview_program";
@@ -97,6 +97,7 @@ public class SearchActivity extends Activity {
     private Panel panel;
     private View micView;
     private boolean systemIme;
+    private SpeechRecognizer recognizer;
 
     private boolean loaded;
     private final List<AppList.App> apps = new ArrayList<>();
@@ -315,26 +316,49 @@ public class SearchActivity extends Activity {
     }
 
     private void startVoice() {
-        Intent intent = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
-        intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
-        String lang = T.isRussian() ? "ru-RU" : T.isArabic() ? "ar-SA" : "en-US";
-        intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, lang);
         try {
-            startActivityForResult(intent, REQ_VOICE);
-        } catch (ActivityNotFoundException e) {
+            if (recognizer != null) stopVoice();
+            recognizer = SpeechRecognizer.createSpeechRecognizer(this);
+            recognizer.setRecognitionListener(new RecognitionListener() {
+                @Override public void onReadyForSpeech(Bundle params) { }
+                @Override public void onBeginningOfSpeech() { }
+                @Override public void onRmsChanged(float rmsdB) { }
+                @Override public void onBufferReceived(byte[] buffer) { }
+                @Override public void onEndOfSpeech() { }
+                @Override public void onError(int error) { stopVoice(); }
+                @Override public void onResults(Bundle results) {
+                    List<String> matches = results.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
+                    if (matches != null && !matches.isEmpty()) {
+                        query = matches.get(0);
+                        updateQueryView();
+                    }
+                    stopVoice();
+                }
+                @Override public void onPartialResults(Bundle partialResults) { }
+                @Override public void onEvent(int eventType, Bundle params) { }
+            });
+            Intent intent = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
+            intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
+            String lang = T.isRussian() ? "ru-RU" : T.isArabic() ? "ar-SA" : "en-US";
+            intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, lang);
+            recognizer.startListening(intent);
+            Toast.makeText(this, T.of("Слушаю…"), Toast.LENGTH_SHORT).show();
+        } catch (Exception e) {
+            stopVoice();
             micView.setVisibility(View.GONE);
         }
     }
 
-    @Override protected void onActivityResult(int requestCode, int resultCode, Intent data) {
-        if (requestCode == REQ_VOICE && resultCode == RESULT_OK && data != null) {
-            List<String> results = data.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS);
-            if (results != null && !results.isEmpty()) {
-                query = results.get(0);
-                updateQueryView();
-            }
-        }
-        super.onActivityResult(requestCode, resultCode, data);
+    private void stopVoice() {
+        if (recognizer == null) return;
+        try { recognizer.cancel(); } catch (Exception ignored) { }
+        try { recognizer.destroy(); } catch (Exception ignored) { }
+        recognizer = null;
+    }
+
+    @Override protected void onDestroy() {
+        stopVoice();
+        super.onDestroy();
     }
 
     // — keyboard —
