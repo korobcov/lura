@@ -274,6 +274,13 @@ public class SearchActivity extends Activity {
             micView.setVisibility(View.GONE);
         }
 
+        View search = key("🔍", new Runnable() {
+            @Override public void run() { search(); }
+        });
+        LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(dp(60), dp(52));
+        slp.rightMargin = dp(8);
+        row.addView(search, slp);
+
         if (systemIme) {
             EditText edit = new EditText(this);
             edit.setSingleLine(true);
@@ -351,12 +358,6 @@ public class SearchActivity extends Activity {
         clp.leftMargin = dp(8);
         row.addView(clear, clp);
 
-        View search = key("🔍", new Runnable() {
-            @Override public void run() { search(); }
-        });
-        LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(dp(60), dp(52));
-        slp.leftMargin = dp(8);
-        row.addView(search, slp);
         return row;
     }
 
