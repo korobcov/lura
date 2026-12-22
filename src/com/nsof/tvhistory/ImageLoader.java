@@ -338,22 +338,10 @@ final class ImageLoader {
                     c.setConnectTimeout(15000);
                     c.setReadTimeout(25000);
                     c.setInstanceFollowRedirects(true);
-                    int expected = c.getContentLength();
-                    java.io.ByteArrayOutputStream buf =
-                            new java.io.ByteArrayOutputStream(expected > 0 ? expected : 32768);
                     try (InputStream in = c.getInputStream()) {
-                        byte[] chunk = new byte[16384];
-                        int n;
-                        while ((n = in.read(chunk)) != -1) buf.write(chunk, 0, n);
+                        Bitmap bmp = BitmapFactory.decodeStream(in);
+                        if (bmp != null) return bmp;
                     }
-                    byte[] data = buf.toByteArray();
-                    // A truncated reply decodes as half a poster with grey below — drop it and retry.
-                    if (expected > 0 && data.length != expected) {
-                        if (attempt == 1) return null;
-                        continue;
-                    }
-                    Bitmap bmp = BitmapFactory.decodeByteArray(data, 0, data.length);
-                    if (bmp != null) return bmp;
                 } catch (Exception e) {
                     if (attempt == 1) return null;
                 } finally {
