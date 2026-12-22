@@ -42,6 +42,7 @@ public class DetailActivity extends Activity {
     private TextView overview;
     private ScrollView description;
     private View openButton;
+    private View backButtonView;
     private String intentUri;
     private String appName;
     private int season, episode;
@@ -115,7 +116,7 @@ public class DetailActivity extends Activity {
                 FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
         Ui.rtl(screen);
         setContentView(screen);
-        openButton.requestFocus();
+        focusPrimaryButton();
 
         if (getIntent().getBooleanExtra("openNow", false)) {
             getWindow().getDecorView().postDelayed(new Runnable() {
@@ -236,7 +237,7 @@ public class DetailActivity extends Activity {
                     if (description.canScrollVertically(1)) {
                         description.smoothScrollBy(0, step);
                     } else {
-                        openButton.requestFocus();
+                        focusPrimaryButton();
                     }
                     return true;
                 }
@@ -268,11 +269,13 @@ public class DetailActivity extends Activity {
         buttons.setClipToPadding(false);
 
         if (intentUri == null || intentUri.isEmpty()) {
-            // A TMDB-only page has no app to open: offer a global search instead.
-            openButton = makeButton(T.of("Искать через Google"), new Runnable() {
-                @Override public void run() { searchGoogle(); }
-            });
-            buttons.addView(openButton);
+            // A TMDB-only page has no app to open: offer a global search, when one is available.
+            if (hasGoogleSearch()) {
+                openButton = makeButton(T.of("Искать через Google"), new Runnable() {
+                    @Override public void run() { searchGoogle(); }
+                });
+                buttons.addView(openButton);
+            }
         } else {
             String openLabel = "▶  " + (appName == null
                     ? T.of("Перейти в приложение") : T.of("Перейти в ") + appName);
@@ -282,13 +285,13 @@ public class DetailActivity extends Activity {
             buttons.addView(openButton);
         }
 
-        View backButton = makeButton(T.of("Назад"), new Runnable() {
+        backButtonView = makeButton(T.of("Назад"), new Runnable() {
             @Override public void run() { finish(); }
         });
-        LinearLayout.LayoutParams blp = (LinearLayout.LayoutParams) backButton.getLayoutParams();
+        LinearLayout.LayoutParams blp = (LinearLayout.LayoutParams) backButtonView.getLayoutParams();
         blp.setMarginStart(dp(12));
-        backButton.setLayoutParams(blp);
-        buttons.addView(backButton);
+        backButtonView.setLayoutParams(blp);
+        buttons.addView(backButtonView);
 
         card.addView(buttons);
 
@@ -517,6 +520,21 @@ public class DetailActivity extends Activity {
             startActivity(intent);
         } catch (Exception ignored) {
         }
+    }
+
+    private boolean hasGoogleSearch() {
+        Intent probe = new Intent(Intent.ACTION_WEB_SEARCH);
+        probe.putExtra(SearchManager.QUERY, "test");
+        android.content.pm.ResolveInfo ri = getPackageManager().resolveActivity(probe, 0);
+        if (ri == null || ri.activityInfo == null) return false;
+        String pkg = ri.activityInfo.packageName;
+        // Android TV ships a non-functional framework stub for web search — hide the button then.
+        return pkg != null && !pkg.contains("frameworkpackagestubs");
+    }
+
+    private void focusPrimaryButton() {
+        if (openButton != null) openButton.requestFocus();
+        else if (backButtonView != null) backButtonView.requestFocus();
     }
 
     private String currentSearchQuery() {
