@@ -155,6 +155,11 @@ public class SearchActivity extends Activity {
         if (!systemIme) {
             keyboard = new LinearLayout(this);
             keyboard.setOrientation(LinearLayout.VERTICAL);
+            keyboard.setPadding(dp(12), dp(12), dp(12), dp(12));
+            GradientDrawable kbBg = new GradientDrawable();
+            kbBg.setColor(0xFF151A22);
+            kbBg.setCornerRadius(dp(16));
+            keyboard.setBackground(kbBg);
             LinearLayout.LayoutParams klp = new LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
             klp.topMargin = dp(12);
