@@ -410,20 +410,25 @@ public class SearchActivity extends Activity {
     private void search() {
         if (query == null || query.trim().isEmpty()) return;
         ensureLoaded();
+        results.removeAllViews();
+        firstResult = null;
+
         String scope = prefs.searchScope();
-        if (Prefs.SCOPE_GLOBAL.equals(scope)) {
-            results.removeAllViews();
-            firstResult = null;
-            tmdbSearch();
+        boolean wantLocal = !Prefs.SCOPE_GLOBAL.equals(scope);
+        boolean wantGlobal = !Prefs.SCOPE_LOCAL.equals(scope);
+
+        if (wantLocal) renderMediaSection();
+        if (wantGlobal) {
+            tmdbSearch(wantLocal);
         } else {
-            renderResults();
-            if (Prefs.SCOPE_BOTH.equals(scope)) tmdbSearch();
+            renderAppsSection();
+            maybeNothingFound();
         }
         showResults();
     }
 
-    /** Live TMDB: titles not already in the local shelves, appended once the network answers. */
-    private void tmdbSearch() {
+    /** Live TMDB: titles not in the local shelves. Apps render after it, once the network answers. */
+    private void tmdbSearch(final boolean wantLocal) {
         final String q = query.trim();
         final Set<String> local = new HashSet<>();
         for (Card.Item it : media) {
@@ -433,31 +438,71 @@ public class SearchActivity extends Activity {
             @Override public void onResults(java.util.List<JSONObject> found) {
                 if (isFinishing()) return;
                 if (!q.equals(query.trim())) return;
-                if (found == null || found.isEmpty()) {
-                    if (Prefs.SCOPE_GLOBAL.equals(prefs.searchScope()) && results.getChildCount() == 0) {
-                        results.addView(hint(T.of("Ничего не найдено")));
+                if (found != null && !found.isEmpty()) {
+                    java.util.List<Card.Item> items = new java.util.ArrayList<>();
+                    for (JSONObject o : found) {
+                        String t = Tmdb.localizedTitle(o);
+                        if (t == null || local.contains(t.toLowerCase(java.util.Locale.ROOT))) continue;
+                        items.add(itemFromTmdb(o));
                     }
-                    return;
+                    if (!items.isEmpty()) renderTmdbSection(items);
                 }
-                java.util.List<Card.Item> items = new java.util.ArrayList<>();
-                for (JSONObject o : found) {
-                    String t = Tmdb.localizedTitle(o);
-                    if (t == null || local.contains(t.toLowerCase(java.util.Locale.ROOT))) continue;
-                    items.add(itemFromTmdb(o));
-                }
-                if (items.isEmpty()) {
-                    if (Prefs.SCOPE_GLOBAL.equals(prefs.searchScope()) && results.getChildCount() == 0) {
-                        results.addView(hint(T.of("Ничего не найдено")));
-                    }
-                    return;
-                }
-                Row shelf = mediaShelf(items);
-                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-                        LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-                lp.topMargin = dp(12);
-                results.addView(shelf, lp);
+                if (wantLocal) renderAppsSection();
+                maybeNothingFound();
             }
         });
+    }
+
+    private void renderMediaSection() {
+        String q = query.trim().toLowerCase(java.util.Locale.ROOT);
+        java.util.List<Card.Item> hits = new java.util.ArrayList<>();
+        for (Card.Item item : media) {
+            String t = item.title == null ? "" : item.title.toLowerCase(java.util.Locale.ROOT);
+            String a = item.app == null ? "" : item.app.toLowerCase(java.util.Locale.ROOT);
+            if (t.contains(q) || a.contains(q)) hits.add(item);
+        }
+        if (hits.isEmpty()) return;
+        results.addView(sectionHeader(T.of("История и избранное")));
+        results.addView(mediaShelf(hits), shelfLp());
+    }
+
+    private void renderTmdbSection(java.util.List<Card.Item> items) {
+        results.addView(sectionHeader(T.of("Глобальный поиск")));
+        results.addView(mediaShelf(items), shelfLp());
+    }
+
+    private void renderAppsSection() {
+        String q = query.trim().toLowerCase(java.util.Locale.ROOT);
+        java.util.List<AppList.App> hits = new java.util.ArrayList<>();
+        for (AppList.App app : apps) {
+            if (app.label != null && app.label.toLowerCase(java.util.Locale.ROOT).contains(q)) hits.add(app);
+        }
+        if (hits.isEmpty()) return;
+        results.addView(sectionHeader(T.of("Приложения")));
+        results.addView(appsShelf(hits), shelfLp());
+    }
+
+    private LinearLayout.LayoutParams shelfLp() {
+        return new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+    }
+
+    private TextView sectionHeader(String label) {
+        TextView h = new TextView(this);
+        h.setText(label);
+        h.setTextSize(TypedValue.COMPLEX_UNIT_SP, 19);
+        h.setTextColor(0xFFE2E8F0);
+        h.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        h.setSingleLine(true);
+        h.setEllipsize(TextUtils.TruncateAt.END);
+        h.setPadding(0, dp(12), 0, dp(8));
+        return h;
+    }
+
+    private void maybeNothingFound() {
+        if (results.getChildCount() == 0) {
+            results.addView(hint(T.of("Ничего не найдено")));
+        }
     }
 
     private Card.Item itemFromTmdb(JSONObject o) {
@@ -525,44 +570,6 @@ public class SearchActivity extends Activity {
             if (c != null) c.close();
         }
         return out;
-    }
-
-    private void renderResults() {
-        results.removeAllViews();
-        firstResult = null;
-
-        String q = query.trim().toLowerCase(java.util.Locale.ROOT);
-        List<Card.Item> mediaHits = new ArrayList<>();
-        List<AppList.App> appHits = new ArrayList<>();
-        for (AppList.App app : apps) {
-            if (app.label != null && app.label.toLowerCase(java.util.Locale.ROOT).contains(q)) {
-                appHits.add(app);
-            }
-        }
-        for (Card.Item item : media) {
-            String t = item.title == null ? "" : item.title.toLowerCase(java.util.Locale.ROOT);
-            String a = item.app == null ? "" : item.app.toLowerCase(java.util.Locale.ROOT);
-            if (t.contains(q) || a.contains(q)) mediaHits.add(item);
-        }
-
-        if (mediaHits.isEmpty() && appHits.isEmpty()) {
-            results.addView(hint(T.of("Ничего не найдено")));
-            firstResult = null;
-            return;
-        }
-        if (!mediaHits.isEmpty()) {
-            Row shelf = mediaShelf(mediaHits);
-            LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-            results.addView(shelf, slp);
-        }
-        if (!appHits.isEmpty()) {
-            Row shelf = appsShelf(appHits);
-            LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-            slp.topMargin = dp(12);
-            results.addView(shelf, slp);
-        }
     }
 
     private Row mediaShelf(List<Card.Item> items) {
