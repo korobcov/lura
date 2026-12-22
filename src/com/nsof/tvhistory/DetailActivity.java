@@ -518,7 +518,9 @@ public class DetailActivity extends Activity {
     private void searchIn(ComponentName searchActivity) {
         Intent intent = new Intent(Intent.ACTION_SEARCH);
         intent.setComponent(searchActivity);
-        intent.putExtra(SearchManager.QUERY, currentSearchQuery());
+        String q = currentSearchQuery();
+        intent.putExtra(SearchManager.QUERY, q);
+        intent.putExtra(Intent.EXTRA_TEXT, q);
         try {
             startActivity(intent);
         } catch (Exception ignored) {
