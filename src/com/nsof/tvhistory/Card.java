@@ -300,6 +300,8 @@ final class Card extends LinearLayout {
         String tmdbPoster;
         final long position, duration;
         long engagement;
+        /** The YouTube channel the video belongs to (the @handle from the title); null for films. */
+        String channel;
 
         Item(String title, String poster, String intentUri, long position, long duration, String app,
              boolean series, int season, int episode, String episodeTitle, String pkg) {

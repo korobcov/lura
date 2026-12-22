@@ -1409,10 +1409,12 @@ public class MainActivity extends Activity {
                 // nowhere counts as dead.
                 if (pkg != null && !pkg.isEmpty() && ai == null) continue;
                 String title = str(c, "title");
-                // YouTube appends the channel handle to the title; it only eats room on a card.
+                String channel = null;
+                // YouTube appends the channel handle to the title; keep it on the card instead of dropping it.
                 if (title != null && ai != null && ai.packageName != null
                         && ai.packageName.contains("youtube")) {
-                    title = title.replaceAll("\\s+@[\\p{L}\\p{N}_.-]+\\s*$", "").trim();
+                    channel = Youtube.channelFromTitle(title);
+                    title = Youtube.stripChannel(title);
                 }
                 String intent = str(c, "intent_uri");
                 if (title == null && intent == null) continue;
@@ -1429,6 +1431,7 @@ public class MainActivity extends Activity {
                         ai == null ? T.of("Другое") : label(ai), series,
                         (int) num(c, "season_display_number"), (int) num(c, "episode_display_number"),
                         str(c, "episode_title"), pkg);
+                item.channel = channel;
                 if (groupByApp && prefs.hideKinopoiskAds() && isPromo(intent)) continue;
                 item.engagement = num(c, "last_engagement_time_utc_millis");
                 if (hideStore.isHidden(item, fromContinue)) continue;
