@@ -465,8 +465,8 @@ public class SearchActivity extends Activity {
             View k = key(ch, new Runnable() {
                 @Override public void run() { append(ch); }
             });
-            LinearLayout.LayoutParams klp = new LinearLayout.LayoutParams(dp(60), dp(52));
-            if (i > 0) klp.leftMargin = dp(5);
+            LinearLayout.LayoutParams klp = new LinearLayout.LayoutParams(dp(62), dp(58));
+            if (i > 0) klp.leftMargin = dp(6);
             line.addView(k, klp);
         }
         return line;
@@ -480,12 +480,12 @@ public class SearchActivity extends Activity {
         View lang = key(langLabel(), new Runnable() {
             @Override public void run() { toggleLang(); }
         });
-        line.addView(lang, new LinearLayout.LayoutParams(dp(88), dp(52)));
+        line.addView(lang, new LinearLayout.LayoutParams(dp(92), dp(58)));
 
         View space = key(T.of("Пробел"), new Runnable() {
             @Override public void run() { append(" "); }
         });
-        LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(0, dp(52), 1f);
+        LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(0, dp(58), 1f);
         slp.leftMargin = dp(8);
         slp.rightMargin = dp(8);
         line.addView(space, slp);
@@ -493,12 +493,12 @@ public class SearchActivity extends Activity {
         View backspace = key("⌫", new Runnable() {
             @Override public void run() { backspace(); }
         });
-        line.addView(backspace, new LinearLayout.LayoutParams(dp(88), dp(52)));
+        line.addView(backspace, new LinearLayout.LayoutParams(dp(92), dp(58)));
 
         View sym = key(symLabel(), new Runnable() {
             @Override public void run() { toggleSym(); }
         });
-        LinearLayout.LayoutParams sylp = new LinearLayout.LayoutParams(dp(88), dp(52));
+        LinearLayout.LayoutParams sylp = new LinearLayout.LayoutParams(dp(92), dp(58));
         sylp.leftMargin = dp(5);
         line.addView(sym, sylp);
         return line;
@@ -507,8 +507,8 @@ public class SearchActivity extends Activity {
     private View key(String label, final Runnable action) {
         TextView k = new TextView(this);
         k.setText(label);
-        k.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
-        k.setTextColor(0xFFEDF1F7);
+        k.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18);
+        k.setTextColor(0xFFF5F7FA);
         k.setGravity(Gravity.CENTER);
         k.setFocusable(true);
         k.setClickable(true);
@@ -948,9 +948,9 @@ public class SearchActivity extends Activity {
 
     private GradientDrawable face(boolean focused) {
         GradientDrawable d = new GradientDrawable();
-        d.setCornerRadius(dp(12));
-        d.setColor(focused ? 0xF224303D : 0xCC1E2430);
-        d.setStroke(dp(focused ? 2 : 1), focused ? Ui.accent(prefs) : 0x22FFFFFF);
+        d.setCornerRadius(dp(14));
+        d.setColor(focused ? 0xFF263647 : 0xD91E2630);
+        d.setStroke(dp(focused ? 3 : 1), focused ? Ui.accent(prefs) : 0x26FFFFFF);
         return d;
     }
 
