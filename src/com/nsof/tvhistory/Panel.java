@@ -381,7 +381,9 @@ final class Panel {
                             }
                         });
                     }
-                    setOverviewText(Tmdb.text(json, "overview"),
+                    String ov = (item.year != null && item.overview != null)
+                            ? item.overview : Tmdb.text(json, "overview");
+                    setOverviewText(ov,
                             showGenres ? (currentHasProgress ? 3 : 4) : (currentHasProgress ? 4 : 5));
                     loadYoutubeOverview(item, mine);
                 }
@@ -457,7 +459,8 @@ final class Panel {
     }
 
     private void showMeta(Card.Item item, JSONObject json, String ratings) {
-        double tmdb = new Prefs(host).showTmdb() ? Tmdb.rating(json) : 0;
+        double tmdb = new Prefs(host).showTmdb()
+                ? (item.year != null ? item.tmdbRating : Tmdb.rating(json)) : 0;
         String kind = Youtube.isYoutube(item.pkg) ? null : Tmdb.kind(json);
         String year = item.year != null && !item.year.isEmpty() ? item.year : Tmdb.year(json);
         meta.setText(RatingLine.make(host, year, kind,

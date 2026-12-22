@@ -685,6 +685,8 @@ public class SearchActivity extends Activity {
         boolean series = "tv".equals(o.optString("media_type"));
         Card.Item item = new Card.Item(title, poster, null, 0, 0, null, series, 0, 0, null, null);
         item.year = Tmdb.year(o);
+        item.tmdbRating = Tmdb.rating(o);
+        item.overview = Tmdb.text(o, "overview");
         return item;
     }
 

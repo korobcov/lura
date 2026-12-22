@@ -304,6 +304,9 @@ final class Card extends LinearLayout {
         String channel;
         /** The year carried from a live TMDB search hit, so the panel shows the right entry. */
         String year;
+        /** Carried TMDB metadata for a live search hit, so the panel does not re-fetch by title. */
+        double tmdbRating;
+        String overview;
 
         Item(String title, String poster, String intentUri, long position, long duration, String app,
              boolean series, int season, int episode, String episodeTitle, String pkg) {
