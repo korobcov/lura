@@ -307,6 +307,7 @@ final class Card extends LinearLayout {
         /** Carried TMDB metadata for a live search hit, so the panel does not re-fetch by title. */
         double tmdbRating;
         String overview;
+        String backdrop;
 
         Item(String title, String poster, String intentUri, long position, long duration, String app,
              boolean series, int season, int episode, String episodeTitle, String pkg) {

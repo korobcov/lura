@@ -687,6 +687,7 @@ public class SearchActivity extends Activity {
         item.year = Tmdb.year(o);
         item.tmdbRating = Tmdb.rating(o);
         item.overview = Tmdb.text(o, "overview");
+        item.backdrop = Tmdb.backdropUrl(o);
         return item;
     }
 
@@ -910,6 +911,10 @@ public class SearchActivity extends Activity {
         detail.putExtra("pkg", item.pkg);
         detail.putExtra("position", item.position);
         detail.putExtra("duration", item.duration);
+        detail.putExtra("year", item.year);
+        detail.putExtra("overview", item.overview);
+        detail.putExtra("rating", item.tmdbRating);
+        detail.putExtra("backdrop", item.backdrop);
         if (prefs.clickOpensService()) detail.putExtra("openNow", true);
         startActivity(detail);
     }

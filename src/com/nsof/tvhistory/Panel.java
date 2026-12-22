@@ -388,7 +388,8 @@ final class Panel {
                     loadYoutubeOverview(item, mine);
                 }
                 if (wantBackdrop) {
-                    String bg = Tmdb.backdropUrl(json);
+                    String bg = (item.year != null && item.backdrop != null)
+                            ? item.backdrop : Tmdb.backdropUrl(json);
                     if (bg != null) paintBackdrop(bg);
                 }
             }

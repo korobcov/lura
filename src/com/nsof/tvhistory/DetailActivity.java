@@ -364,6 +364,10 @@ public class DetailActivity extends Activity {
 
     private void loadMetadata(final String title, final View titleView) {
         final TextView name = (TextView) titleView;
+        final String yearOverride = getIntent().getStringExtra("year");
+        final String overviewOverride = getIntent().getStringExtra("overview");
+        final double ratingOverride = getIntent().getDoubleExtra("rating", 0);
+        final String backdropOverride = getIntent().getStringExtra("backdrop");
         Tmdb.find(this, title, getIntent().getBooleanExtra("series", false), new Tmdb.Callback() {
             @Override public void onResult(JSONObject item) {
                 if (item == null) {
@@ -389,15 +393,18 @@ public class DetailActivity extends Activity {
                                 }
                             });
                 }
-                String url = Tmdb.posterUrl(item);
+                String url = (yearOverride != null && providerPoster != null)
+                        ? providerPoster : Tmdb.posterUrl(item);
                 if (url != null) ImageLoader.loadFill(DetailActivity.this, url, poster);
                 if (prefs.showBackdrop()) {
-                    String bg = Tmdb.backdropUrl(item);
+                    String bg = (yearOverride != null && backdropOverride != null)
+                            ? backdropOverride : Tmdb.backdropUrl(item);
                     ImageLoader.loadBackdrop(DetailActivity.this, bg != null ? bg : providerPoster, backdrop);
                 }
-                final String year = Tmdb.year(item);
+                final String year = yearOverride != null ? yearOverride : Tmdb.year(item);
                 final String kind = Youtube.isYoutube(appPackage) ? null : Tmdb.kind(item);
-                final double tmdb = prefs.showTmdb() ? Tmdb.rating(item) : 0;
+                final double tmdb = prefs.showTmdb()
+                        ? (yearOverride != null ? ratingOverride : Tmdb.rating(item)) : 0;
                 meta.setText(metaLine(year, kind, tmdb, null));
                 if (prefs.showDetailGenres() && !Youtube.isYoutube(appPackage)) {
                     String g = Tmdb.genres(item, 4);
@@ -422,7 +429,8 @@ public class DetailActivity extends Activity {
                                 }
                             });
                 }
-                String text = Tmdb.text(item, "overview");
+                String text = (yearOverride != null && overviewOverride != null)
+                        ? overviewOverride : Tmdb.text(item, "overview");
                 setOverview(text == null || text.trim().isEmpty() ? T.of("Описание не найдено.") : text);
                 loadYoutubeOverview();
                 loadYoutubeChannel();
