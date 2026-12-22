@@ -3,6 +3,7 @@ package com.nsof.tvhistory;
 import android.app.Activity;
 import android.content.ActivityNotFoundException;
 import android.content.ContentResolver;
+import android.content.Context;
 import android.content.Intent;
 import android.content.pm.ApplicationInfo;
 import android.database.Cursor;
@@ -14,10 +15,18 @@ import android.net.Uri;
 import android.os.Bundle;
 import android.speech.RecognizerIntent;
 import android.speech.SpeechRecognizer;
+import android.text.Editable;
+import android.text.InputType;
 import android.text.TextUtils;
+import android.text.TextWatcher;
 import android.util.TypedValue;
 import android.view.Gravity;
+import android.view.KeyEvent;
 import android.view.View;
+import android.view.inputmethod.EditorInfo;
+import android.view.inputmethod.InputMethodInfo;
+import android.view.inputmethod.InputMethodManager;
+import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.HorizontalScrollView;
 import android.widget.ImageView;
@@ -87,6 +96,7 @@ public class SearchActivity extends Activity {
     private View firstResult;
     private Panel panel;
     private View micView;
+    private boolean systemIme;
 
     private boolean loaded;
     private final List<AppList.App> apps = new ArrayList<>();
@@ -96,6 +106,7 @@ public class SearchActivity extends Activity {
         super.onCreate(b);
         prefs = new Prefs(this);
         T.init(prefs);
+        systemIme = hasSystemIme();
 
         FrameLayout screen = new FrameLayout(this);
         screen.setBackgroundColor(0xFF0D1015);
@@ -127,13 +138,15 @@ public class SearchActivity extends Activity {
         resultsScroller.addView(results, new ScrollView.LayoutParams(
                 ScrollView.LayoutParams.MATCH_PARENT, ScrollView.LayoutParams.WRAP_CONTENT));
 
-        keyboard = new LinearLayout(this);
-        keyboard.setOrientation(LinearLayout.VERTICAL);
-        LinearLayout.LayoutParams klp = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        klp.topMargin = dp(12);
-        root.addView(keyboard, klp);
-        buildKeyboard();
+        if (!systemIme) {
+            keyboard = new LinearLayout(this);
+            keyboard.setOrientation(LinearLayout.VERTICAL);
+            LinearLayout.LayoutParams klp = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+            klp.topMargin = dp(12);
+            root.addView(keyboard, klp);
+            buildKeyboard();
+        }
 
         screen.addView(root, new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
@@ -157,6 +170,12 @@ public class SearchActivity extends Activity {
     }
 
     @Override public void onBackPressed() {
+        if (systemIme) {
+            InputMethodManager imm = (InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
+            if (imm != null && imm.hideSoftInputFromWindow(queryView.getWindowToken(), 0)) return;
+            super.onBackPressed();
+            return;
+        }
         if (!keyboardMode) {
             showKeyboard();
             return;
@@ -167,6 +186,12 @@ public class SearchActivity extends Activity {
     // — modes —
 
     private void showKeyboard() {
+        if (systemIme) {
+            keyboardMode = true;
+            if (panel != null) panel.hide();
+            queryView.requestFocus();
+            return;
+        }
         keyboardMode = true;
         resultsScroller.setVisibility(View.GONE);
         keyboard.setVisibility(View.VISIBLE);
@@ -176,8 +201,12 @@ public class SearchActivity extends Activity {
 
     private void showResults() {
         keyboardMode = false;
-        keyboard.setVisibility(View.GONE);
+        if (keyboard != null) keyboard.setVisibility(View.GONE);
         resultsScroller.setVisibility(View.VISIBLE);
+        if (systemIme) {
+            InputMethodManager imm = (InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
+            if (imm != null) imm.hideSoftInputFromWindow(queryView.getWindowToken(), 0);
+        }
         final View target = firstResult;
         if (target != null) {
             target.post(new Runnable() {
@@ -207,23 +236,65 @@ public class SearchActivity extends Activity {
             micView.setVisibility(View.GONE);
         }
 
-        queryView = new TextView(this);
-        queryView.setSingleLine(true);
-        queryView.setEllipsize(TextUtils.TruncateAt.END);
-        queryView.setFocusable(true);
-        queryView.setClickable(true);
-        queryView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18);
-        queryView.setPadding(dp(20), dp(14), dp(20), dp(14));
-        queryView.setBackground(face(false));
-        queryView.setOnFocusChangeListener(new View.OnFocusChangeListener() {
-            @Override public void onFocusChange(View v, boolean focused) {
-                v.setBackground(face(focused));
-                if (focused && panel != null) panel.hide();
-            }
-        });
-        queryView.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) { showKeyboard(); }
-        });
+        if (systemIme) {
+            EditText edit = new EditText(this);
+            edit.setSingleLine(true);
+            edit.setInputType(InputType.TYPE_CLASS_TEXT);
+            edit.setImeOptions(EditorInfo.IME_ACTION_SEARCH);
+            edit.setHint(T.of("Введите запрос"));
+            edit.setHintTextColor(0xFF9C9CA6);
+            edit.setTextColor(0xFFFFFFFF);
+            edit.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18);
+            edit.setPadding(dp(20), dp(14), dp(20), dp(14));
+            edit.setBackground(face(false));
+            edit.setFocusable(true);
+            edit.setClickable(true);
+            edit.setOnFocusChangeListener(new View.OnFocusChangeListener() {
+                @Override public void onFocusChange(View v, boolean focused) {
+                    v.setBackground(face(focused));
+                    if (focused) {
+                        if (panel != null) panel.hide();
+                        InputMethodManager imm = (InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
+                        if (imm != null) imm.showSoftInput(v, InputMethodManager.SHOW_IMPLICIT);
+                    }
+                }
+            });
+            edit.addTextChangedListener(new TextWatcher() {
+                @Override public void beforeTextChanged(CharSequence s, int a, int b, int c) { }
+                @Override public void onTextChanged(CharSequence s, int a, int b, int c) {
+                    query = s.toString();
+                }
+                @Override public void afterTextChanged(Editable s) { }
+            });
+            edit.setOnEditorActionListener(new TextView.OnEditorActionListener() {
+                @Override public boolean onEditorAction(TextView v, int actionId, KeyEvent event) {
+                    if (actionId == EditorInfo.IME_ACTION_SEARCH) {
+                        search();
+                        return true;
+                    }
+                    return false;
+                }
+            });
+            queryView = edit;
+        } else {
+            queryView = new TextView(this);
+            queryView.setSingleLine(true);
+            queryView.setEllipsize(TextUtils.TruncateAt.END);
+            queryView.setFocusable(true);
+            queryView.setClickable(true);
+            queryView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18);
+            queryView.setPadding(dp(20), dp(14), dp(20), dp(14));
+            queryView.setBackground(face(false));
+            queryView.setOnFocusChangeListener(new View.OnFocusChangeListener() {
+                @Override public void onFocusChange(View v, boolean focused) {
+                    v.setBackground(face(focused));
+                    if (focused && panel != null) panel.hide();
+                }
+            });
+            queryView.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) { showKeyboard(); }
+            });
+        }
         row.addView(queryView, new LinearLayout.LayoutParams(0,
                 LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
 
@@ -514,8 +585,25 @@ public class SearchActivity extends Activity {
 
     private void updateQueryView() {
         boolean empty = query == null || query.isEmpty();
-        queryView.setText(empty ? T.of("Введите запрос") : query);
-        queryView.setTextColor(empty ? 0xFF9C9CA6 : 0xFFFFFFFF);
+        if (systemIme) {
+            queryView.setText(empty ? "" : query);
+        } else {
+            queryView.setText(empty ? T.of("Введите запрос") : query);
+            queryView.setTextColor(empty ? 0xFF9C9CA6 : 0xFFFFFFFF);
+        }
+    }
+
+    /** True when the box has a system IME to type with — then we use it instead of our keyboard. */
+    private boolean hasSystemIme() {
+        try {
+            InputMethodManager imm = (InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
+            if (imm == null) return false;
+            for (InputMethodInfo imi : imm.getEnabledInputMethodList()) {
+                if (imi != null && !getPackageName().equals(imi.getPackageName())) return true;
+            }
+        } catch (Exception ignored) {
+        }
+        return false;
     }
 
     // — local search —
