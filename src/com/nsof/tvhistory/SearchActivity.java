@@ -79,6 +79,7 @@ public class SearchActivity extends Activity {
     private LinearLayout results;
     private View firstKey;
     private View firstResult;
+    private Panel panel;
 
     private boolean loaded;
     private final List<AppList.App> apps = new ArrayList<>();
@@ -129,6 +130,15 @@ public class SearchActivity extends Activity {
 
         screen.addView(root, new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+
+        panel = new Panel(this, screen);
+        panel.setListener(new Panel.Listener() {
+            @Override public void onPanelVisible(boolean visible) { }
+        });
+        panel.placeAbove(root);
+        boolean showPanel = prefs.showDetailsPanel();
+        results.setPadding(0, 0, showPanel ? panel.width(prefs) + dp(28) : 0, 0);
+
         Ui.rtl(screen);
         setContentView(screen);
 
@@ -153,6 +163,7 @@ public class SearchActivity extends Activity {
         keyboardMode = true;
         resultsScroller.setVisibility(View.GONE);
         keyboard.setVisibility(View.VISIBLE);
+        if (panel != null) panel.hide();
         if (firstKey != null) firstKey.requestFocus();
     }
 
@@ -190,6 +201,7 @@ public class SearchActivity extends Activity {
         queryView.setOnFocusChangeListener(new View.OnFocusChangeListener() {
             @Override public void onFocusChange(View v, boolean focused) {
                 v.setBackground(face(focused));
+                if (focused && panel != null) panel.hide();
             }
         });
         queryView.setOnClickListener(new View.OnClickListener() {
@@ -461,10 +473,24 @@ public class SearchActivity extends Activity {
     }
 
     private Row mediaShelf(List<Card.Item> items) {
+        boolean hasPortrait = false;
+        for (Card.Item it : items) {
+            if (!Youtube.isYoutube(it.pkg)) {
+                hasPortrait = true;
+                break;
+            }
+        }
+        boolean showPanel = prefs.showDetailsPanel();
+        int panelReserve = showPanel ? panel.width(prefs) + dp(28) : 0;
+        int margin = dp(14);
+        int screenW = getResources().getDisplayMetrics().widthPixels;
+        int avail = Math.max(dp(260), screenW - dp(48) - dp(48) - panelReserve);
+        int count = hasPortrait ? 3 : 2;
+        int cardW = Math.max(dp(106), (avail - (count - 1) * margin) / count);
+
         Row scroll = new Row(this);
-        int margin = dp(12);
-        int cardW = cardWidth();
         scroll.setStep(cardW + margin);
+        scroll.setStrictRightClip(showPanel);
         scroll.setHorizontalScrollBarEnabled(false);
         scroll.setClipChildren(false);
         scroll.setClipToPadding(false);
@@ -479,7 +505,12 @@ public class SearchActivity extends Activity {
         for (final Card.Item item : items) {
             final Card card = new Card(this, item, new View.OnClickListener() {
                 @Override public void onClick(View v) { openDetail(item); }
-            }, null, prefs, false, cardW);
+            }, null, prefs, Youtube.isYoutube(item.pkg), cardW, hasPortrait);
+            card.setFocusListener(new Card.FocusListener() {
+                @Override public void onFocusChange(boolean focused) {
+                    if (focused && panel != null) panel.show(item);
+                }
+            });
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                     cardW, LinearLayout.LayoutParams.WRAP_CONTENT);
             lp.rightMargin = margin;
@@ -569,13 +600,6 @@ public class SearchActivity extends Activity {
         h.setGravity(Gravity.CENTER);
         h.setPadding(0, dp(24), 0, 0);
         return h;
-    }
-
-    private int cardWidth() {
-        int screenW = getResources().getDisplayMetrics().widthPixels;
-        int avail = screenW - dp(96);
-        int margin = dp(12);
-        return Math.max(dp(120), (avail - 3 * margin) / 4);
     }
 
     private void openApp(AppList.App app) {
