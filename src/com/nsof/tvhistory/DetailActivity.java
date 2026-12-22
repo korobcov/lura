@@ -45,6 +45,7 @@ public class DetailActivity extends Activity {
     private View backButtonView;
     private String intentUri;
     private String appName;
+    private String channel;
     private int season, episode;
     private long position, duration;
     private String providerPoster;
@@ -367,7 +368,12 @@ public class DetailActivity extends Activity {
             @Override public void onResult(JSONObject item) {
                 if (item == null) {
                     if (prefs.showBackdrop()) ImageLoader.loadBackdrop(DetailActivity.this, providerPoster, backdrop);
-                    meta.setText(metaLine(null, null, 0, null));
+                    if (Youtube.isYoutube(appPackage)) {
+                        meta.setText(youtubeMeta());
+                        loadYoutubeChannel();
+                    } else {
+                        meta.setText(metaLine(null, null, 0, null));
+                    }
                     setOverview(T.of("Описание не найдено."));
                     loadYoutubeOverview();
                     return;
@@ -419,6 +425,7 @@ public class DetailActivity extends Activity {
                 String text = Tmdb.text(item, "overview");
                 setOverview(text == null || text.trim().isEmpty() ? T.of("Описание не найдено.") : text);
                 loadYoutubeOverview();
+                loadYoutubeChannel();
             }
         });
     }
@@ -439,6 +446,26 @@ public class DetailActivity extends Activity {
         Youtube.overview(this, intentUri, new Youtube.Callback() {
             @Override public void onResult(String text) {
                 if (text != null && !text.trim().isEmpty() && !isFinishing()) setOverview(text);
+            }
+        });
+    }
+
+    /** The YouTube meta line: the app name and, once known, the channel the video came from. */
+    private CharSequence youtubeMeta() {
+        String app = appName == null || appName.isEmpty() ? "YouTube" : appName;
+        String ch = channel == null || channel.isEmpty() ? null : channel;
+        return RatingLine.make(this, null, null, 0, 0,
+                ch == null ? app : app + " • " + ch, 0, null);
+    }
+
+    private void loadYoutubeChannel() {
+        if (!Youtube.isYoutube(appPackage)) return;
+        Youtube.channel(this, intentUri, new Youtube.Callback() {
+            @Override public void onResult(String ch) {
+                if (ch != null && !ch.isEmpty() && !isFinishing()) {
+                    channel = ch;
+                    meta.setText(youtubeMeta());
+                }
             }
         });
     }
