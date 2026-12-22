@@ -82,6 +82,33 @@ final class Youtube {
         }).start();
     }
 
+    /** The channel (author) of a YouTube video, taken from the video page and cached on disk. */
+    static void channel(final Activity host, final String intentUri, final Callback cb) {
+        final String id = videoId(intentUri);
+        if (id == null) {
+            cb.onResult(null);
+            return;
+        }
+        final File cache = new File(new File(new File(host.getFilesDir(), "cache"), "yt"), id + ".channel.txt");
+        String cached = read(cache);
+        if (cached != null && !cached.trim().isEmpty()) {
+            cb.onResult(cached.trim());
+            return;
+        }
+        if (cached != null) cache.delete();
+        new Thread(new Runnable() {
+            @Override public void run() {
+                final String text = fetchChannel(id);
+                if (text != null) write(cache, text);
+                host.runOnUiThread(new Runnable() {
+                    @Override public void run() {
+                        if (!host.isFinishing()) cb.onResult(text);
+                    }
+                });
+            }
+        }).start();
+    }
+
     private static String fetch(String id) {
         String[] pages = {
                 "https://www.youtube.com/watch?v=" + id + "&hl=ru",
@@ -106,6 +133,48 @@ final class Youtube {
             } finally {
                 if (c != null) c.disconnect();
             }
+        }
+        return null;
+    }
+
+    private static String fetchChannel(String id) {
+        String[] pages = {
+                "https://www.youtube.com/watch?v=" + id + "&hl=ru",
+                "https://m.youtube.com/watch?v=" + id + "&hl=ru"
+        };
+        for (String page : pages) {
+            HttpURLConnection c = null;
+            try {
+                c = (HttpURLConnection) new URL(page).openConnection();
+                c.setConnectTimeout(8000);
+                c.setReadTimeout(10000);
+                c.setInstanceFollowRedirects(true);
+                c.setRequestProperty("User-Agent",
+                        "Mozilla/5.0 (Linux; Android 9) AppleWebKit/537.36 (KHTML, like Gecko) "
+                                + "Chrome/120.0 Mobile Safari/537.36");
+                c.setRequestProperty("Accept-Language", "ru,en;q=0.8");
+                c.setRequestProperty("Cookie", "CONSENT=YES+");
+                if (c.getResponseCode() != 200) continue;
+                String channel = parseChannel(readAll(c.getInputStream()));
+                if (channel != null) return channel;
+            } catch (Exception ignored) {
+            } finally {
+                if (c != null) c.disconnect();
+            }
+        }
+        return null;
+    }
+
+    /** The video's channel name from the page: the author, not the description. */
+    private static String parseChannel(String body) {
+        if (body == null) return null;
+        String[] markers = {
+                "\"author\":\"",
+                "\"ownerChannelName\":\""
+        };
+        for (String marker : markers) {
+            String text = jsonString(body, marker);
+            if (text != null) return text;
         }
         return null;
     }

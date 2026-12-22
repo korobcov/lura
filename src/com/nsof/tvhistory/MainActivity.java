@@ -1245,6 +1245,17 @@ public class MainActivity extends Activity {
 
                 if (firstCard == null) firstCard = card;
 
+                if (Youtube.isYoutube(item.pkg) && (item.channel == null || item.channel.isEmpty())) {
+                    Youtube.channel(this, item.intentUri, new Youtube.Callback() {
+                        @Override public void onResult(String channel) {
+                            if (channel != null && !channel.isEmpty()) {
+                                item.channel = channel;
+                                card.setChannel(channel);
+                            }
+                        }
+                    });
+                }
+
                 final String itemKey = HideStore.keyOf(item) + "|" + prefs.tmdbLangCode();
                 // A poster already known from an earlier launch is painted straight away: no still,
                 // no swap, no blink. Its title is painted too — but if an older build cached only the

@@ -32,6 +32,8 @@ final class Card extends LinearLayout {
     private int titleToken;
     private final int widthPx;
     private View ring;
+    private TextView channelChip;
+    private String appName;
 
     Card(Context ctx, Item item, View.OnClickListener click, final Runnable longPress, Prefs prefs) {
         this(ctx, item, click, longPress, prefs, false);
@@ -59,6 +61,7 @@ final class Card extends LinearLayout {
         super(ctx);
         final int W = wPx;
         pkg = item.pkg;
+        appName = item.app;
         setOrientation(VERTICAL);
         setFocusable(true);
         setPadding(dp(6), dp(6), dp(6), dp(6));
@@ -122,10 +125,9 @@ final class Card extends LinearLayout {
             art.addView(app);
         }
 
-        if (landscape && item.channel != null && !item.channel.isEmpty()) {
+        if (landscape) {
             TextView yt = new TextView(ctx);
-            String name = item.app != null && !item.app.isEmpty() ? item.app : "YouTube";
-            yt.setText(name + " • " + item.channel);
+            yt.setText(channelLabel(item.app, item.channel));
             yt.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
             yt.setTextColor(0xFFE6E1E6);
             yt.setPadding(dp(7), dp(2), dp(7), dp(2));
@@ -141,6 +143,7 @@ final class Card extends LinearLayout {
             ytLp.gravity = Gravity.BOTTOM | Gravity.START;
             ytLp.setMargins(dp(6), 0, 0, dp(9));
             yt.setLayoutParams(ytLp);
+            channelChip = yt;
             art.addView(yt);
         }
 
@@ -261,6 +264,17 @@ final class Card extends LinearLayout {
     /** TMDB knows the title in the chosen language; the provider's own may be in another one. */
     void setTitle(String name) {
         if (name != null && !name.isEmpty() && titleView != null) setCardTitle(name);
+    }
+
+    /** Shows the fetched channel next to the app name on a YouTube card. */
+    void setChannel(String channel) {
+        if (channelChip == null || channel == null || channel.isEmpty()) return;
+        channelChip.setText(channelLabel(appName, channel));
+    }
+
+    private static String channelLabel(String app, String channel) {
+        String name = app == null || app.isEmpty() ? "YouTube" : app;
+        return channel == null || channel.isEmpty() ? name : name + " • " + channel;
     }
 
     /** Trims a card title strictly at a word boundary once TextView lays out its two lines. */
