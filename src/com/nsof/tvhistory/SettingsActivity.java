@@ -339,7 +339,7 @@ public class SettingsActivity extends Activity {
                             }
                         });
                 choice(T.of("Фон поиска"),
-                        new String[]{T.of("Чёрный"), T.of("Как на главном")},
+                        new String[]{T.of("Тёмный"), T.of("Как на главном")},
                         searchBgIndex(), new Picker() {
                             @Override public void pick(int i) {
                                 prefs.searchBackground(i == 0 ? Prefs.SEARCH_BG_BLACK : Prefs.SEARCH_BG_WALLPAPER);

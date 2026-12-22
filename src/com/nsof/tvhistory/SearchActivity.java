@@ -114,7 +114,7 @@ public class SearchActivity extends Activity {
         boolean wallpaperBg = Prefs.SEARCH_BG_WALLPAPER.equals(prefs.searchBackground());
 
         FrameLayout screen = new FrameLayout(this);
-        screen.setBackgroundColor(0xFF000000);
+        screen.setBackgroundColor(0xFF0D1015);
 
         if (wallpaperBg) {
             wallpaperView = new ImageView(this);
