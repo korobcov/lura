@@ -43,6 +43,19 @@ final class Youtube {
         return m.find() ? m.group(1) : null;
     }
 
+    /** The trailing channel handle the YouTube app appends to a title, e.g. "@name"; null if none. */
+    static String channelFromTitle(String title) {
+        if (title == null) return null;
+        Matcher m = Pattern.compile("(?:^|\\s)(@[\\p{L}\\p{N}_.-]+)\\s*$").matcher(title);
+        return m.find() ? m.group(1) : null;
+    }
+
+    /** A title without the trailing channel handle the YouTube app appends to it. */
+    static String stripChannel(String title) {
+        if (title == null) return title;
+        return title.replaceAll("\\s+@[\\p{L}\\p{N}_.-]+\\s*$", "").trim();
+    }
+
     static void overview(final Activity host, final String intentUri, final Callback cb) {
         final String id = videoId(intentUri);
         if (id == null) {

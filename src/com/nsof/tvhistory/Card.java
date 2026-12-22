@@ -141,6 +141,17 @@ final class Card extends LinearLayout {
         addView(artSlot);
         addView(title);
 
+        if (item.channel != null && !item.channel.isEmpty()) {
+            TextView channel = new TextView(ctx);
+            channel.setText(item.channel);
+            channel.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+            channel.setTextColor(0xFFCAC4CE);
+            channel.setPadding(0, dp(2), 0, 0);
+            channel.setSingleLine(true);
+            channel.setEllipsize(TextUtils.TruncateAt.END);
+            addView(channel);
+        }
+
         if (item.duration > 0 && item.position > 0) {
             TextView left = new TextView(ctx);
             left.setText(timeLeft(item));
@@ -300,6 +311,8 @@ final class Card extends LinearLayout {
         String tmdbPoster;
         final long position, duration;
         long engagement;
+        /** The YouTube channel the video belongs to (the @handle from the title); null for films. */
+        String channel;
 
         Item(String title, String poster, String intentUri, long position, long duration, String app,
              boolean series, int season, int episode, String episodeTitle, String pkg) {
