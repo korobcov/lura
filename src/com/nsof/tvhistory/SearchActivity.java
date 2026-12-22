@@ -410,8 +410,15 @@ public class SearchActivity extends Activity {
     private void search() {
         if (query == null || query.trim().isEmpty()) return;
         ensureLoaded();
-        renderResults();
-        tmdbSearch();
+        String scope = prefs.searchScope();
+        if (Prefs.SCOPE_GLOBAL.equals(scope)) {
+            results.removeAllViews();
+            firstResult = null;
+            tmdbSearch();
+        } else {
+            renderResults();
+            if (Prefs.SCOPE_BOTH.equals(scope)) tmdbSearch();
+        }
         showResults();
     }
 
@@ -424,15 +431,26 @@ public class SearchActivity extends Activity {
         }
         Tmdb.searchList(this, q, new Tmdb.ListCallback() {
             @Override public void onResults(java.util.List<JSONObject> found) {
-                if (isFinishing() || found == null || found.isEmpty()) return;
+                if (isFinishing()) return;
                 if (!q.equals(query.trim())) return;
+                if (found == null || found.isEmpty()) {
+                    if (Prefs.SCOPE_GLOBAL.equals(prefs.searchScope()) && results.getChildCount() == 0) {
+                        results.addView(hint(T.of("Ничего не найдено")));
+                    }
+                    return;
+                }
                 java.util.List<Card.Item> items = new java.util.ArrayList<>();
                 for (JSONObject o : found) {
                     String t = Tmdb.localizedTitle(o);
                     if (t == null || local.contains(t.toLowerCase(java.util.Locale.ROOT))) continue;
                     items.add(itemFromTmdb(o));
                 }
-                if (items.isEmpty()) return;
+                if (items.isEmpty()) {
+                    if (Prefs.SCOPE_GLOBAL.equals(prefs.searchScope()) && results.getChildCount() == 0) {
+                        results.addView(hint(T.of("Ничего не найдено")));
+                    }
+                    return;
+                }
                 Row shelf = mediaShelf(items);
                 LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                         LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);

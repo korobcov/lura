@@ -327,6 +327,17 @@ public class SettingsActivity extends Activity {
     private void buildSectionRows() {
         switch (section) {
             case 0:
+                choice(T.of("Область поиска"),
+                        new String[]{
+                                T.of("Только локальный"), T.of("Локальный + глобальный"),
+                                T.of("Только глобальный")
+                        },
+                        scopeIndex(), new Picker() {
+                            @Override public void pick(int i) {
+                                prefs.searchScope(i == 0 ? Prefs.SCOPE_LOCAL
+                                        : i == 2 ? Prefs.SCOPE_GLOBAL : Prefs.SCOPE_BOTH);
+                            }
+                        });
                 group(T.of("Фон"));
                 choice(T.of("Фон экрана"),
                         new String[]{
@@ -1534,6 +1545,11 @@ public class SettingsActivity extends Activity {
     private int dimIndex() {
         String v = prefs.backdropDim();
         return Prefs.DIM_LOW.equals(v) ? 0 : Prefs.DIM_HIGH.equals(v) ? 2 : 1;
+    }
+
+    private int scopeIndex() {
+        String v = prefs.searchScope();
+        return Prefs.SCOPE_LOCAL.equals(v) ? 0 : Prefs.SCOPE_GLOBAL.equals(v) ? 2 : 1;
     }
 
     private int defaultBgThemeIndex() {

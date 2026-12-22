@@ -19,6 +19,7 @@ final class Prefs {
     static final String BG_BING = "bing", BG_CINEMA = "cinema", BG_NATURE = "nature",
             BG_SPACE = "space", BG_CITY = "city", BG_MOUNTAINS = "mountains",
             BG_OCEAN = "ocean", BG_MINIMAL = "minimal", BG_NONE = "none";
+    static final String SCOPE_LOCAL = "local", SCOPE_BOTH = "both", SCOPE_GLOBAL = "global";
 
     private static final String FILE = "settings";
 
@@ -33,6 +34,10 @@ final class Prefs {
     String posterSize() { return sp.getString("poster_size", MEDIUM); }
 
     void posterSize(String v) { sp.edit().putString("poster_size", v).apply(); }
+
+    String searchScope() { return sp.getString("search_scope", SCOPE_BOTH); }
+
+    void searchScope(String v) { sp.edit().putString("search_scope", v).apply(); }
 
     boolean showAppLabel() { return sp.getBoolean("show_app", false); }
 

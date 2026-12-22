@@ -29,6 +29,10 @@ final class T {
         EN.put("Ничего не найдено", "Nothing found");
         EN.put("Искать через Google", "Search with Google");
         EN.put("Искать в ", "Search in ");
+        EN.put("Область поиска", "Search scope");
+        EN.put("Только локальный", "Local only");
+        EN.put("Локальный + глобальный", "Local + global");
+        EN.put("Только глобальный", "Global only");
         EN.put("Назад", "Back");
         EN.put("Назад — к списку настроек", "Back to the settings list");
         EN.put("Отмена", "Cancel");
@@ -467,6 +471,10 @@ final class T {
         AR.put("Ничего не найдено", "لا نتائج");
         AR.put("Искать через Google", "ابحث في Google");
         AR.put("Искать в ", "ابحث في ");
+        AR.put("Область поиска", "نطاق البحث");
+        AR.put("Только локальный", "محلي فقط");
+        AR.put("Локальный + глобальный", "محلي + عام");
+        AR.put("Только глобальный", "عام فقط");
         AR.put("Язык данных TMDB", "لغة بيانات TMDB");
         AR.put("Описания обновлять", "تحديث الأوصاف");
         AR.put("7 дней", "7 أيام");
