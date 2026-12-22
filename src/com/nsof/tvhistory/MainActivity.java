@@ -56,6 +56,7 @@ public class MainActivity extends Activity {
     private final Map<String, View> blocks = new HashMap<>();
     private final Map<String, List<View>> shelfCards = new HashMap<>();
     private View gearView;
+    private View searchView;
     private View tvInputsView;
     private View systemSettingsView;
     private TextView clockView;
@@ -2018,9 +2019,16 @@ public class MainActivity extends Activity {
         LinearLayout buttons = new LinearLayout(this);
         buttons.setOrientation(LinearLayout.HORIZONTAL);
         buttons.setGravity(Gravity.TOP);
+        searchView = pill("🔍", T.of("Поиск"), new Runnable() {
+            @Override public void run() {
+                markReturnToAppsTile();
+                startActivity(new Intent(MainActivity.this, SearchActivity.class));
+            }
+        }, false);
+        buttons.addView(searchView);
         tvInputsView = pill("▣", T.of("ТВ и входы"), new Runnable() {
             @Override public void run() { openLiveTv(); }
-        }, false);
+        }, true);
         buttons.addView(tvInputsView);
         systemSettingsView = pill("⚙", T.of("Настройки ТВ"), new Runnable() {
             @Override public void run() { openSystemSettings(); }

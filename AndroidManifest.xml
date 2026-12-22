@@ -29,6 +29,8 @@
             android:theme="@style/GlassOverlay" />
         <activity android:name=".DetailActivity" android:exported="false"
             android:theme="@android:style/Theme.Material.NoActionBar" />
+        <activity android:name=".SearchActivity" android:exported="false"
+            android:theme="@android:style/Theme.Material.NoActionBar" />
         <activity android:name=".SettingsActivity" android:exported="false"
             android:theme="@style/SidePanel" />
         <service android:name=".Screensaver" android:exported="true"
