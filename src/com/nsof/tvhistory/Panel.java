@@ -580,7 +580,8 @@ final class Panel {
 
     private String itemKey(Card.Item item) {
         return item.title + "|" + item.app + "|" + item.intentUri + "|"
-                + item.season + "|" + item.episode + "|" + item.position + "|" + item.duration;
+                + item.season + "|" + item.episode + "|" + item.position + "|" + item.duration
+                + "|" + item.poster;
     }
 
     private String progressLine(Card.Item item) {
