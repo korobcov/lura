@@ -147,6 +147,21 @@ final class Tmdb {
                         break;
                     }
                 }
+                // TMDB does not stem words: "петя и волк" misses the series
+                // "Приключения Пети и Волка". When the exact query yields little, also try a
+                // case-inflected form and merge the hits.
+                if (found != null && found.size() < 4) {
+                    String gen = genitive(title);
+                    if (gen != null && !gen.equalsIgnoreCase(title)) {
+                        for (String base : Proxy.apiBases(new Prefs(ctx))) {
+                            java.util.List<JSONObject> hit = searchAt(ctx, base, gen);
+                            if (hit != null && !hit.isEmpty()) {
+                                found = merge(found, hit);
+                                break;
+                            }
+                        }
+                    }
+                }
                 final java.util.List<JSONObject> result = found;
                 MAIN.post(new Runnable() {
                     @Override public void run() { cb.onResults(result); }
@@ -191,6 +206,36 @@ final class Tmdb {
         } finally {
             if (c != null) c.disconnect();
         }
+    }
+
+    /** Crude Russian oblique form of each word, so a nominative query also reaches titles that
+     *  decline it (петя → пети, волк → волка). Used only as a fallback for thin results. */
+    private static String genitive(String title) {
+        if (title == null || title.trim().isEmpty()) return null;
+        String[] words = title.trim().split("\\s+");
+        StringBuilder sb = new StringBuilder();
+        boolean changed = false;
+        for (int i = 0; i < words.length; i++) {
+            String w = words[i];
+            if (i > 0) sb.append(' ');
+            if (w.length() < 2) { sb.append(w); continue; }
+            char last = w.charAt(w.length() - 1);
+            if ("аяеёоуыиюэАЯЕЁОУЫИЮЭ".indexOf(last) >= 0) {
+                if (last == 'и' || last == 'И') { sb.append(w); }
+                else { sb.append(w, 0, w.length() - 1).append('и'); changed = true; }
+            } else {
+                sb.append(w).append('а'); changed = true;
+            }
+        }
+        return changed ? sb.toString() : null;
+    }
+
+    private static java.util.List<JSONObject> merge(java.util.List<JSONObject> a, java.util.List<JSONObject> b) {
+        java.util.Set<String> seen = new java.util.HashSet<>();
+        java.util.List<JSONObject> out = new java.util.ArrayList<>();
+        for (JSONObject o : a) if (seen.add(o.optString("media_type") + ":" + o.optInt("id"))) out.add(o);
+        for (JSONObject o : b) if (seen.add(o.optString("media_type") + ":" + o.optInt("id"))) out.add(o);
+        return out;
     }
 
     private static java.util.List<String> attempts(String title) {
