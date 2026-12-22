@@ -1,26 +1,56 @@
 package com.nsof.tvhistory;
 
 import android.app.Activity;
+import android.content.ContentResolver;
+import android.content.Intent;
+import android.content.pm.ApplicationInfo;
+import android.database.Cursor;
+import android.graphics.Bitmap;
 import android.graphics.Typeface;
+import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
+import android.net.Uri;
 import android.os.Bundle;
 import android.text.TextUtils;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.FrameLayout;
+import android.widget.HorizontalScrollView;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
+import android.widget.ScrollView;
 import android.widget.TextView;
 
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+
 /**
- * Search: a query field, an on-screen keyboard (no system IME on TV is guaranteed) and, in later
- * steps, a list of results (apps, shelves, live TMDB). Built by hand on classic Views — no leanback,
- * no Gradle. Step 2 adds the keyboard; local search and live TMDB come next.
+ * Search: a query field (clear + search buttons), a full-screen on-screen keyboard for input and,
+ * after the search button is pressed, the results as poster cards. Built by hand on classic Views —
+ * no leanback, no Gradle. Keyboard and results take turns: the keyboard fills the screen while
+ * typing, the cards fill it once the search runs. Step 3 is local search; live TMDB comes next.
  */
 public class SearchActivity extends Activity {
 
-    private static final int LAYOUT_RU = 0, LAYOUT_EN = 1, LAYOUT_NUM = 2;
+    private static final int LAYOUT_RU = 0, LAYOUT_EN = 1, LAYOUT_SYM = 2;
 
+    private static final String WATCH_NEXT = "content://android.media.tv/watch_next_program";
+    private static final String PREVIEW = "content://android.media.tv/preview_program";
+    private static final String[] MEDIA_COLS = {
+            "title", "package_name", "type", "poster_art_uri", "thumbnail_uri", "intent_uri",
+            "last_engagement_time_utc_millis", "last_playback_position_millis", "duration_millis",
+            "season_display_number", "episode_display_number", "episode_title"
+    };
+    private static final Set<String> NOISE = new HashSet<>(java.util.Arrays.asList(
+            "com.google.android.tvlauncher",
+            "com.google.android.tvrecommendations",
+            "com.google.android.videos",
+            "com.android.vending"));
+
+    private static final String[] DIGITS = {"1", "2", "3", "4", "5", "6", "7", "8", "9", "0"};
     private static final String[][] ROWS_RU = {
             {"Й", "Ц", "У", "К", "Е", "Н", "Г", "Ш", "Щ", "З", "Х", "Ъ"},
             {"Ф", "Ы", "В", "А", "П", "Р", "О", "Л", "Д", "Ж", "Э"},
@@ -31,17 +61,28 @@ public class SearchActivity extends Activity {
             {"A", "S", "D", "F", "G", "H", "J", "K", "L"},
             {"Z", "X", "C", "V", "B", "N", "M"}
     };
-    private static final String[][] ROWS_NUM = {
-            {"1", "2", "3", "4", "5", "6", "7", "8", "9", "0"},
-            {"-", "/", ":", ".", "(", ")", "&", "!", "?", "+"}
+    private static final String[][] ROWS_SYM = {
+            {"!", "@", "#", "$", "%", "^", "&", "*", "(", ")"},
+            {"-", "_", "+", "=", "/", "\\", ":", ";", "\"", "'"},
+            {"<", ">", "[", "]", "{", "}", "|", "~", ",", ".", "?"}
     };
 
     private Prefs prefs;
     private String query = "";
     private int layout = LAYOUT_RU;
+    private int lastLetters = LAYOUT_RU;
+    private boolean keyboardMode = true;
+
     private TextView queryView;
     private LinearLayout keyboard;
+    private ScrollView resultsScroller;
+    private LinearLayout results;
     private View firstKey;
+    private View firstResult;
+
+    private boolean loaded;
+    private final List<AppList.App> apps = new ArrayList<>();
+    private final List<Card.Item> media = new ArrayList<>();
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
@@ -53,14 +94,90 @@ public class SearchActivity extends Activity {
 
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setPadding(dp(48), dp(28), dp(48), dp(28));
+        root.setPadding(dp(48), dp(20), dp(48), dp(20));
 
         TextView title = new TextView(this);
         title.setText(T.of("Поиск"));
-        title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 26);
+        title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 22);
         title.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         title.setTextColor(0xFFFFFFFF);
         root.addView(title);
+
+        root.addView(fieldRow());
+
+        resultsScroller = new ScrollView(this);
+        resultsScroller.setFocusable(false);
+        resultsScroller.setVerticalScrollBarEnabled(false);
+        resultsScroller.setFillViewport(true);
+        LinearLayout.LayoutParams rslp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f);
+        rslp.topMargin = dp(12);
+        root.addView(resultsScroller, rslp);
+
+        results = new LinearLayout(this);
+        results.setOrientation(LinearLayout.VERTICAL);
+        resultsScroller.addView(results, new ScrollView.LayoutParams(
+                ScrollView.LayoutParams.MATCH_PARENT, ScrollView.LayoutParams.WRAP_CONTENT));
+
+        keyboard = new LinearLayout(this);
+        keyboard.setOrientation(LinearLayout.VERTICAL);
+        LinearLayout.LayoutParams klp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        klp.topMargin = dp(12);
+        root.addView(keyboard, klp);
+        buildKeyboard();
+
+        screen.addView(root, new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        Ui.rtl(screen);
+        setContentView(screen);
+
+        updateQueryView();
+        showKeyboard();
+        queryView.post(new Runnable() {
+            @Override public void run() { queryView.requestFocus(); }
+        });
+    }
+
+    @Override public void onBackPressed() {
+        if (!keyboardMode) {
+            showKeyboard();
+            return;
+        }
+        super.onBackPressed();
+    }
+
+    // — modes —
+
+    private void showKeyboard() {
+        keyboardMode = true;
+        resultsScroller.setVisibility(View.GONE);
+        keyboard.setVisibility(View.VISIBLE);
+        if (firstKey != null) firstKey.requestFocus();
+    }
+
+    private void showResults() {
+        keyboardMode = false;
+        keyboard.setVisibility(View.GONE);
+        resultsScroller.setVisibility(View.VISIBLE);
+        final View target = firstResult;
+        if (target != null) {
+            target.post(new Runnable() {
+                @Override public void run() { target.requestFocus(); }
+            });
+        }
+    }
+
+    // — query field + buttons —
+
+    private View fieldRow() {
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        rlp.topMargin = dp(12);
+        row.setLayoutParams(rlp);
 
         queryView = new TextView(this);
         queryView.setSingleLine(true);
@@ -70,74 +187,49 @@ public class SearchActivity extends Activity {
         queryView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18);
         queryView.setPadding(dp(20), dp(14), dp(20), dp(14));
         queryView.setBackground(face(false));
-        LinearLayout.LayoutParams ilp = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        ilp.topMargin = dp(16);
-        root.addView(queryView, ilp);
-
         queryView.setOnFocusChangeListener(new View.OnFocusChangeListener() {
             @Override public void onFocusChange(View v, boolean focused) {
                 v.setBackground(face(focused));
             }
         });
         queryView.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) {
-                if (firstKey != null) firstKey.requestFocus();
-            }
+            @Override public void onClick(View v) { showKeyboard(); }
         });
+        row.addView(queryView, new LinearLayout.LayoutParams(0,
+                LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
 
-        keyboard = new LinearLayout(this);
-        keyboard.setOrientation(LinearLayout.VERTICAL);
-        LinearLayout.LayoutParams klp = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        klp.topMargin = dp(18);
-        root.addView(keyboard, klp);
-        buildKeyboard();
-
-        View divider = new View(this);
-        divider.setBackgroundColor(0x1FFFFFFF);
-        LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, dp(1));
-        dlp.topMargin = dp(18);
-        dlp.bottomMargin = dp(14);
-        root.addView(divider, dlp);
-
-        TextView empty = new TextView(this);
-        empty.setText(T.of("Начните вводить запрос"));
-        empty.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
-        empty.setTextColor(0xFF9C9CA6);
-        empty.setGravity(Gravity.CENTER);
-        LinearLayout.LayoutParams elp = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, dp(120));
-        elp.gravity = Gravity.CENTER;
-        root.addView(empty, elp);
-
-        screen.addView(root, new FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
-        Ui.rtl(screen);
-        setContentView(screen);
-
-        updateQueryView();
-        queryView.post(new Runnable() {
-            @Override public void run() { queryView.requestFocus(); }
+        View clear = key("✕", new Runnable() {
+            @Override public void run() { clear(); }
         });
+        LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(dp(60), dp(52));
+        clp.leftMargin = dp(8);
+        row.addView(clear, clp);
+
+        View search = key("🔍", new Runnable() {
+            @Override public void run() { search(); }
+        });
+        LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(dp(60), dp(52));
+        slp.leftMargin = dp(8);
+        row.addView(search, slp);
+        return row;
     }
+
+    // — keyboard —
 
     private void buildKeyboard() {
         keyboard.removeAllViews();
         firstKey = null;
-
-        String[][] rows = currentRows();
-        for (String[] row : rows) {
+        keyboard.addView(keyRow(DIGITS));
+        for (String[] row : contentRows()) {
             keyboard.addView(keyRow(row));
         }
         keyboard.addView(actionRow());
     }
 
-    private String[][] currentRows() {
+    private String[][] contentRows() {
         switch (layout) {
             case LAYOUT_EN: return ROWS_EN;
-            case LAYOUT_NUM: return ROWS_NUM;
+            case LAYOUT_SYM: return ROWS_SYM;
             default: return ROWS_RU;
         }
     }
@@ -152,8 +244,8 @@ public class SearchActivity extends Activity {
             View k = key(ch, new Runnable() {
                 @Override public void run() { append(ch); }
             });
-            LinearLayout.LayoutParams klp = new LinearLayout.LayoutParams(dp(56), dp(44));
-            if (i > 0) klp.leftMargin = dp(4);
+            LinearLayout.LayoutParams klp = new LinearLayout.LayoutParams(dp(60), dp(52));
+            if (i > 0) klp.leftMargin = dp(5);
             line.addView(k, klp);
         }
         return line;
@@ -164,15 +256,15 @@ public class SearchActivity extends Activity {
         line.setOrientation(LinearLayout.HORIZONTAL);
         line.setGravity(Gravity.CENTER_HORIZONTAL);
 
-        View toggle = key(toggleLabel(), new Runnable() {
-            @Override public void run() { switchLayout(); }
+        View lang = key(langLabel(), new Runnable() {
+            @Override public void run() { toggleLang(); }
         });
-        line.addView(toggle, new LinearLayout.LayoutParams(dp(72), dp(44)));
+        line.addView(lang, new LinearLayout.LayoutParams(dp(88), dp(52)));
 
         View space = key(T.of("Пробел"), new Runnable() {
             @Override public void run() { append(" "); }
         });
-        LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(0, dp(44), 1f);
+        LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(0, dp(52), 1f);
         slp.leftMargin = dp(8);
         slp.rightMargin = dp(8);
         line.addView(space, slp);
@@ -180,14 +272,14 @@ public class SearchActivity extends Activity {
         View backspace = key("⌫", new Runnable() {
             @Override public void run() { backspace(); }
         });
-        line.addView(backspace, new LinearLayout.LayoutParams(dp(72), dp(44)));
+        line.addView(backspace, new LinearLayout.LayoutParams(dp(88), dp(52)));
 
-        View clear = key("✕", new Runnable() {
-            @Override public void run() { clear(); }
+        View sym = key(symLabel(), new Runnable() {
+            @Override public void run() { toggleSym(); }
         });
-        LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(dp(60), dp(44));
-        clp.leftMargin = dp(4);
-        line.addView(clear, clp);
+        LinearLayout.LayoutParams sylp = new LinearLayout.LayoutParams(dp(88), dp(52));
+        sylp.leftMargin = dp(5);
+        line.addView(sym, sylp);
         return line;
     }
 
@@ -212,16 +304,35 @@ public class SearchActivity extends Activity {
         return k;
     }
 
-    private String toggleLabel() {
-        switch (layout) {
-            case LAYOUT_RU: return "EN";
-            case LAYOUT_EN: return "123";
-            default: return "RU";
-        }
+    private String langLabel() {
+        if (layout == LAYOUT_RU) return "EN";
+        if (layout == LAYOUT_EN) return "RU";
+        return lastLetters == LAYOUT_RU ? "RU" : "EN";
     }
 
-    private void switchLayout() {
-        layout = layout == LAYOUT_RU ? LAYOUT_EN : layout == LAYOUT_EN ? LAYOUT_NUM : LAYOUT_RU;
+    private String symLabel() {
+        if (layout == LAYOUT_SYM) return lastLetters == LAYOUT_RU ? "АБВ" : "ABC";
+        return "?!#";
+    }
+
+    private void toggleLang() {
+        if (layout == LAYOUT_SYM) {
+            layout = lastLetters;
+        } else {
+            layout = layout == LAYOUT_RU ? LAYOUT_EN : LAYOUT_RU;
+            lastLetters = layout;
+        }
+        buildKeyboard();
+        if (firstKey != null) firstKey.requestFocus();
+    }
+
+    private void toggleSym() {
+        if (layout == LAYOUT_SYM) {
+            layout = lastLetters;
+        } else {
+            lastLetters = layout;
+            layout = LAYOUT_SYM;
+        }
         buildKeyboard();
         if (firstKey != null) firstKey.requestFocus();
     }
@@ -241,12 +352,295 @@ public class SearchActivity extends Activity {
     private void clear() {
         query = "";
         updateQueryView();
+        showKeyboard();
+    }
+
+    private void search() {
+        if (query == null || query.trim().isEmpty()) return;
+        ensureLoaded();
+        renderResults();
+        showResults();
     }
 
     private void updateQueryView() {
         boolean empty = query == null || query.isEmpty();
         queryView.setText(empty ? T.of("Введите запрос") : query);
         queryView.setTextColor(empty ? 0xFF9C9CA6 : 0xFFFFFFFF);
+    }
+
+    // — local search —
+
+    private void ensureLoaded() {
+        if (loaded) return;
+        loaded = true;
+        apps.addAll(AppList.launchers(this));
+        Set<String> seen = new HashSet<>();
+        for (Card.Item it : loadMedia(WATCH_NEXT)) {
+            if (it.title != null && seen.add(it.title.toLowerCase(java.util.Locale.ROOT))) media.add(it);
+        }
+        for (Card.Item it : loadMedia(PREVIEW)) {
+            if (it.title != null && seen.add(it.title.toLowerCase(java.util.Locale.ROOT))) media.add(it);
+        }
+    }
+
+    private List<Card.Item> loadMedia(String uri) {
+        List<Card.Item> out = new ArrayList<>();
+        ContentResolver cr = getContentResolver();
+        Cursor c = null;
+        try {
+            c = cr.query(Uri.parse(uri), MEDIA_COLS, null, null, null);
+            if (c == null) return out;
+            while (c.moveToNext()) {
+                String pkg = str(c, "package_name");
+                if (pkg != null && NOISE.contains(pkg)) continue;
+                ApplicationInfo ai = appInfo(pkg);
+                if (pkg != null && !pkg.isEmpty() && ai == null) continue;
+                String title = str(c, "title");
+                if (title != null && ai != null && ai.packageName != null
+                        && ai.packageName.contains("youtube")) {
+                    title = title.replaceAll("\\s+@[\\p{L}\\p{N}_.-]+\\s*$", "").trim();
+                }
+                String intent = str(c, "intent_uri");
+                if (title == null && intent == null) continue;
+                String art = str(c, "poster_art_uri");
+                if (art == null) art = str(c, "thumbnail_uri");
+                int type = (int) num(c, "type");
+                long duration = num(c, "duration_millis");
+                boolean series = type == 1 || type == 2 || type == 4
+                        || (duration > 0 && duration < 45L * 60L * 1000L);
+                Card.Item item = new Card.Item(title, art, intent,
+                        num(c, "last_playback_position_millis"), duration,
+                        ai == null ? T.of("Другое") : label(ai), series,
+                        (int) num(c, "season_display_number"), (int) num(c, "episode_display_number"),
+                        str(c, "episode_title"), pkg);
+                out.add(item);
+            }
+        } catch (Exception ignored) {
+        } finally {
+            if (c != null) c.close();
+        }
+        return out;
+    }
+
+    private void renderResults() {
+        results.removeAllViews();
+        firstResult = null;
+
+        String q = query.trim().toLowerCase(java.util.Locale.ROOT);
+        List<Card.Item> mediaHits = new ArrayList<>();
+        List<AppList.App> appHits = new ArrayList<>();
+        for (AppList.App app : apps) {
+            if (app.label != null && app.label.toLowerCase(java.util.Locale.ROOT).contains(q)) {
+                appHits.add(app);
+            }
+        }
+        for (Card.Item item : media) {
+            String t = item.title == null ? "" : item.title.toLowerCase(java.util.Locale.ROOT);
+            String a = item.app == null ? "" : item.app.toLowerCase(java.util.Locale.ROOT);
+            if (t.contains(q) || a.contains(q)) mediaHits.add(item);
+        }
+
+        if (mediaHits.isEmpty() && appHits.isEmpty()) {
+            results.addView(hint(T.of("Ничего не найдено")));
+            firstResult = null;
+            return;
+        }
+        if (!mediaHits.isEmpty()) {
+            Row shelf = mediaShelf(mediaHits);
+            LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+            results.addView(shelf, slp);
+        }
+        if (!appHits.isEmpty()) {
+            Row shelf = appsShelf(appHits);
+            LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+            slp.topMargin = dp(12);
+            results.addView(shelf, slp);
+        }
+    }
+
+    private Row mediaShelf(List<Card.Item> items) {
+        Row scroll = new Row(this);
+        int margin = dp(12);
+        int cardW = cardWidth();
+        scroll.setStep(cardW + margin);
+        scroll.setHorizontalScrollBarEnabled(false);
+        scroll.setClipChildren(false);
+        scroll.setClipToPadding(false);
+
+        LinearLayout line = new LinearLayout(this);
+        line.setOrientation(LinearLayout.HORIZONTAL);
+        line.setGravity(Gravity.TOP);
+        line.setClipChildren(false);
+        line.setClipToPadding(false);
+        line.setPadding(0, dp(4), 0, dp(4));
+
+        for (final Card.Item item : items) {
+            final Card card = new Card(this, item, new View.OnClickListener() {
+                @Override public void onClick(View v) { openDetail(item); }
+            }, null, prefs, false, cardW);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                    cardW, LinearLayout.LayoutParams.WRAP_CONTENT);
+            lp.rightMargin = margin;
+            card.setLayoutParams(lp);
+            line.addView(card);
+            if (firstResult == null) firstResult = card;
+        }
+        scroll.addView(line, new HorizontalScrollView.LayoutParams(
+                HorizontalScrollView.LayoutParams.WRAP_CONTENT,
+                HorizontalScrollView.LayoutParams.WRAP_CONTENT));
+        return scroll;
+    }
+
+    private Row appsShelf(List<AppList.App> items) {
+        Row scroll = new Row(this);
+        int margin = dp(12);
+        int tileW = dp(140);
+        scroll.setStep(tileW + margin);
+        scroll.setHorizontalScrollBarEnabled(false);
+        scroll.setClipChildren(false);
+        scroll.setClipToPadding(false);
+
+        LinearLayout line = new LinearLayout(this);
+        line.setOrientation(LinearLayout.HORIZONTAL);
+        line.setGravity(Gravity.TOP);
+        line.setClipChildren(false);
+        line.setClipToPadding(false);
+        line.setPadding(0, dp(4), 0, dp(4));
+
+        for (final AppList.App app : items) {
+            View tile = appTile(app);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                    tileW, LinearLayout.LayoutParams.WRAP_CONTENT);
+            lp.rightMargin = margin;
+            tile.setLayoutParams(lp);
+            line.addView(tile);
+            if (firstResult == null) firstResult = tile;
+        }
+        scroll.addView(line, new HorizontalScrollView.LayoutParams(
+                HorizontalScrollView.LayoutParams.WRAP_CONTENT,
+                HorizontalScrollView.LayoutParams.WRAP_CONTENT));
+        return scroll;
+    }
+
+    private View appTile(final AppList.App app) {
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setGravity(Gravity.CENTER);
+        box.setFocusable(true);
+        box.setClickable(true);
+        box.setPadding(dp(10), dp(12), dp(10), dp(12));
+        box.setBackground(face(false));
+        box.setOnFocusChangeListener(new View.OnFocusChangeListener() {
+            @Override public void onFocusChange(View v, boolean focused) {
+                v.setBackground(face(focused));
+            }
+        });
+        box.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { openApp(app); }
+        });
+
+        Bitmap bmp = toBitmap(app.icon, dp(52));
+        if (bmp != null) {
+            ImageView icon = new ImageView(this);
+            icon.setImageBitmap(bmp);
+            LinearLayout.LayoutParams ilp = new LinearLayout.LayoutParams(dp(52), dp(52));
+            ilp.bottomMargin = dp(8);
+            box.addView(icon, ilp);
+        }
+        TextView label = new TextView(this);
+        label.setText(app.label);
+        label.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f);
+        label.setTextColor(0xFFDCE2EA);
+        label.setGravity(Gravity.CENTER);
+        label.setMaxLines(2);
+        label.setEllipsize(TextUtils.TruncateAt.END);
+        box.addView(label, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+        return box;
+    }
+
+    private TextView hint(String text) {
+        TextView h = new TextView(this);
+        h.setText(text);
+        h.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
+        h.setTextColor(0xFF9C9CA6);
+        h.setGravity(Gravity.CENTER);
+        h.setPadding(0, dp(24), 0, 0);
+        return h;
+    }
+
+    private int cardWidth() {
+        int screenW = getResources().getDisplayMetrics().widthPixels;
+        int avail = screenW - dp(96);
+        int margin = dp(12);
+        return Math.max(dp(120), (avail - 3 * margin) / 4);
+    }
+
+    private void openApp(AppList.App app) {
+        try {
+            startActivity(app.launch);
+        } catch (Throwable ignored) {
+        }
+    }
+
+    private void openDetail(Card.Item item) {
+        Intent detail = new Intent(this, DetailActivity.class);
+        detail.putExtra("title", item.title);
+        detail.putExtra("intent", item.intentUri);
+        detail.putExtra("app", item.app);
+        detail.putExtra("poster", item.poster);
+        detail.putExtra("series", item.series);
+        detail.putExtra("season", item.season);
+        detail.putExtra("episode", item.episode);
+        detail.putExtra("episodeTitle", item.episodeTitle);
+        detail.putExtra("pkg", item.pkg);
+        detail.putExtra("position", item.position);
+        detail.putExtra("duration", item.duration);
+        if (prefs.clickOpensService()) detail.putExtra("openNow", true);
+        startActivity(detail);
+    }
+
+    // — helpers —
+
+    private ApplicationInfo appInfo(String pkg) {
+        if (pkg == null || pkg.isEmpty()) return null;
+        try {
+            ApplicationInfo ai = getPackageManager().getApplicationInfo(pkg, 0);
+            return ai.enabled ? ai : null;
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    private String label(ApplicationInfo ai) {
+        if (ai == null) return null;
+        CharSequence cs = getPackageManager().getApplicationLabel(ai);
+        return cs == null ? null : cs.toString();
+    }
+
+    private static String str(Cursor c, String col) {
+        int i = c.getColumnIndex(col);
+        return i < 0 || c.isNull(i) ? null : c.getString(i);
+    }
+
+    private static long num(Cursor c, String col) {
+        int i = c.getColumnIndex(col);
+        return i < 0 || c.isNull(i) ? 0L : c.getLong(i);
+    }
+
+    private Bitmap toBitmap(Drawable drawable, int size) {
+        if (drawable == null) return null;
+        try {
+            Bitmap bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
+            android.graphics.Canvas canvas = new android.graphics.Canvas(bmp);
+            drawable.setBounds(0, 0, size, size);
+            drawable.draw(canvas);
+            return bmp;
+        } catch (Exception e) {
+            return null;
+        }
     }
 
     private GradientDrawable face(boolean focused) {
