@@ -406,7 +406,7 @@ public class DetailActivity extends Activity {
                 if (original == null) original = Tmdb.text(item, "original_name");
                 queryJustWatch(localized != null ? localized : title, effTmdbId);
                 queryKinopoisk(localized != null ? localized : title, year, original);
-                if (!"com.plexapp.android".equals(appPackage)) {
+                if (intentUri == null || intentUri.isEmpty() || !"com.plexapp.android".equals(appPackage)) {
                     queryPlex(localized != null ? localized : title, original);
                 }
                 if (!Youtube.isYoutube(appPackage)) {

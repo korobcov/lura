@@ -920,7 +920,6 @@ public class SearchActivity extends Activity {
     private void openDetail(Card.Item item) {
         Intent detail = new Intent(this, DetailActivity.class);
         detail.putExtra("title", item.title);
-        detail.putExtra("intent", item.intentUri);
         detail.putExtra("app", item.app);
         detail.putExtra("poster", item.poster);
         detail.putExtra("series", item.series);
@@ -935,7 +934,6 @@ public class SearchActivity extends Activity {
         detail.putExtra("rating", item.tmdbRating);
         detail.putExtra("backdrop", item.backdrop);
         detail.putExtra("tmdbId", item.tmdbId);
-        if (prefs.clickOpensService()) detail.putExtra("openNow", true);
         startActivity(detail);
     }
 
