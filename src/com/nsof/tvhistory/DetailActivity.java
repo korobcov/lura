@@ -419,7 +419,10 @@ public class DetailActivity extends Activity {
                 if (intentUri == null || intentUri.isEmpty()) {
                     searchQuery = buildSearchQuery(item, title);
                     populateSearchApps(tmdbId);
+                    String original = Tmdb.text(item, "original_title");
+                    if (original == null) original = Tmdb.text(item, "original_name");
                     queryJustWatch(localized != null ? localized : title, tmdbId);
+                    queryKinopoisk(localized != null ? localized : title, year, original);
                     queryPlex(localized != null ? localized : title);
                 }
                 if (!Youtube.isYoutube(appPackage)) {
@@ -644,9 +647,6 @@ public class DetailActivity extends Activity {
             @Override public void onResult(JustWatch.Result r) {
                 if (isFinishing() || r == null) return;
                 if (r.okko != null && hasApp("tv.okko.androidtv")) addOkkoButton(r.okko);
-                if (r.kinopoisk != null && hasApp("ru.kinopoisk.tv")) {
-                    addKinopoiskButton("kpatv://film?filmId=" + r.kinopoisk);
-                }
             }
         });
     }
@@ -658,6 +658,55 @@ public class DetailActivity extends Activity {
         } catch (Throwable ignored) {
             return false;
         }
+    }
+
+    /** KinoPoisk deep-links by its own id; find it via its search provider (full coverage)
+     *  and match by title + original name to avoid a same-title different film. */
+    private void queryKinopoisk(final String q, final String year, final String original) {
+        if (q == null || q.trim().isEmpty()) return;
+        final String want = q.trim();
+        final String qy = (year != null && !year.trim().isEmpty()) ? want + " " + year.trim() : want;
+        new Thread(new Runnable() {
+            @Override public void run() {
+                android.database.Cursor c = null;
+                String link = null;
+                try {
+                    c = getContentResolver().query(
+                            android.net.Uri.parse("content://ru.kinopoisk.tv.search.kinopoisk.tv/search_suggest_query"),
+                            null, " ?", new String[]{qy}, null);
+                    if (c == null) return;
+                    String wantOriginal = original == null ? "" : normTitle(original);
+                    boolean foreign = !wantOriginal.isEmpty() && !wantOriginal.equals(normTitle(want));
+                    while (c.moveToNext()) {
+                        String t = c.getString(c.getColumnIndex("suggest_text_1"));
+                        String t2 = c.getString(c.getColumnIndex("suggest_text_2"));
+                        String data = c.getString(c.getColumnIndex("suggest_intent_data"));
+                        if (t == null || data == null || !data.startsWith("kpatv://")) continue;
+                        if (!normTitle(t).equals(normTitle(want))) continue;
+                        String gotOriginal = t2 == null ? "" : normTitle(t2);
+                        boolean ok = foreign ? gotOriginal.equals(wantOriginal) : gotOriginal.isEmpty();
+                        if (ok) { link = data; break; }
+                    }
+                } catch (Throwable ignored) {
+                } finally {
+                    if (c != null) try { c.close(); } catch (Throwable ignored) { }
+                }
+                final String deep = link;
+                if (deep != null) {
+                    runOnUiThread(new Runnable() {
+                        @Override public void run() {
+                            if (!isFinishing()) addKinopoiskButton(deep);
+                        }
+                    });
+                }
+            }
+        }).start();
+    }
+
+    /** Lowercase and drop punctuation so "Бриджит Джонс: …" matches "Бриджит Джонс. …". */
+    private static String normTitle(String s) {
+        if (s == null) return "";
+        return s.toLowerCase(java.util.Locale.ROOT).replaceAll("[^\\p{L}\\p{N}]+", " ").trim();
     }
 
     private void addKinopoiskButton(final String deepLink) {
