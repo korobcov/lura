@@ -38,8 +38,6 @@ final class T {
         EN.put("Plex-токен", "Plex token");
         EN.put("Нужен для поиска по вашей библиотеке Plex (app.plex.tv)", "For searching your Plex library (app.plex.tv)");
         EN.put("Запретные приложения", "Blocked apps");
-        EN.put("В этих приложениях не будет поиска «Где смотреть».", "Search \"Where to watch\" won't run in these apps.");
-        EN.put("Готово", "Done");
         EN.put("Область поиска, «Где смотреть», Plex", "Search scope, \"Where to watch\", Plex");
         EN.put("Тёмный", "Dark");
         EN.put("Как на главном", "Same as home");
@@ -493,8 +491,6 @@ final class T {
         AR.put("Plex-токен", "رمز Plex");
         AR.put("Нужен для поиска по вашей библиотеке Plex (app.plex.tv)", "للبحث في مكتبة Plex (app.plex.tv)");
         AR.put("Запретные приложения", "التطبيقات المحظورة");
-        AR.put("В этих приложениях не будет поиска «Где смотреть».", "لن يعمل بحث «أين تشاهد» في هذه التطبيقات.");
-        AR.put("Готово", "تم");
         AR.put("Область поиска, «Где смотреть», Plex", "نطاق البحث و«أين تشاهد» وPlex");
         AR.put("Тёмный", "داكن");
         AR.put("Как на главном", "مثل الرئيسية");
