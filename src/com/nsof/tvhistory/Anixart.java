@@ -45,16 +45,10 @@ final class Anixart {
             JSONArray content = searchReleases(title);
             if (content == null) return null;
             String want = norm(title);
-            String wantOriginal = norm(original);
-            // A foreign anime keeps an original title different from the localized one: match both.
-            boolean foreign = !wantOriginal.isEmpty() && !wantOriginal.equals(want);
             for (int i = 0; i < content.length(); i++) {
                 JSONObject r = content.getJSONObject(i);
                 String ru = r.optString("title_ru", "");
-                String orig = r.optString("title_original", "");
-                if (!norm(ru).equals(want)) continue;
-                boolean ok = !foreign || norm(orig).equals(wantOriginal);
-                if (ok) {
+                if (norm(ru).equals(want)) {
                     int id = r.optInt("id", 0);
                     if (id > 0) return "anixart://release/" + id;
                 }
