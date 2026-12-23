@@ -604,10 +604,6 @@ public class SearchActivity extends Activity {
     /** Live TMDB: titles not in the local shelves. Apps render after it, once the network answers. */
     private void tmdbSearch(final boolean wantLocal) {
         final String q = query.trim();
-        final Set<String> local = new HashSet<>();
-        for (Card.Item it : media) {
-            if (it.title != null) local.add(it.title.toLowerCase(java.util.Locale.ROOT));
-        }
         Tmdb.searchList(this, q, new Tmdb.ListCallback() {
             @Override public void onResults(java.util.List<JSONObject> found) {
                 if (isFinishing()) return;
@@ -616,7 +612,7 @@ public class SearchActivity extends Activity {
                     java.util.List<Card.Item> items = new java.util.ArrayList<>();
                     for (JSONObject o : found) {
                         String t = Tmdb.localizedTitle(o);
-                        if (t == null || local.contains(t.toLowerCase(java.util.Locale.ROOT))) continue;
+                        if (t == null) continue;
                         items.add(itemFromTmdb(o));
                     }
                     if (!items.isEmpty()) renderTmdbSection(items);
