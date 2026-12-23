@@ -50,7 +50,7 @@ final class Anixart {
                 String ru = r.optString("title_ru", "");
                 if (norm(ru).equals(want)) {
                     int id = r.optInt("id", 0);
-                    if (id > 0) return "anixart://release/" + id;
+                    if (id > 0) return "https://anixart.tv/release/" + id;
                 }
             }
         } catch (Throwable ignored) {
