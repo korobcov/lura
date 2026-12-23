@@ -48,8 +48,8 @@ final class Plex {
             for (String[] s : servers(token)) {
                 String key = searchServer(s[0], token, title);
                 if (key != null) {
-                    return "plex://play/?metadataKey=" + URLEncoder.encode("/library/metadata/" + key, "UTF-8")
-                            + "&server=" + URLEncoder.encode(s[1], "UTF-8");
+                    return "plex://libraries/" + s[1] + "/unmatched/"
+                            + URLEncoder.encode("/library/metadata/" + key, "UTF-8");
                 }
             }
         } catch (Throwable ignored) {
