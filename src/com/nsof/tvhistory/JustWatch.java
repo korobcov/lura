@@ -1,0 +1,134 @@
+package com.nsof.tvhistory;
+
+import android.content.Context;
+import android.os.Handler;
+import android.os.Looper;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.io.BufferedReader;
+import java.io.InputStreamReader;
+import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
+/** JustWatch lookup: by TMDB id, find Okko's deep-link and KinoPoisk's content id. */
+final class JustWatch {
+    static final class Result {
+        String okko;      // okko://movie?uid=<uuid>&type=MOVIE|SERIAL
+        String kinopoisk; // 32-hex contentId for kpatv://film?filmId=<id>
+    }
+
+    interface Callback { void onResult(Result r); }
+
+    private static final ExecutorService POOL = Executors.newFixedThreadPool(2);
+    private static final Handler MAIN = new Handler(Looper.getMainLooper());
+
+    private static final String ENDPOINT = "https://apis.justwatch.com/graphql";
+    // Same request the LAMPA plugin uses; server only accepts this exact shape.
+    private static final String QUERY =
+            "query($q:String!){popularTitles(country:RU,first:10,filter:{searchQuery:$q,packages:[\"okk\",\"kpk\"]})"
+            + "{edges{node{objectType content(country:RU,language:\"ru\"){externalIds{imdbId tmdbId}}"
+            + " offers(country:RU,platform:WEB){standardWebURL deeplinkURL(platform:ANDROID_TV) package{shortName}}}}}}";
+
+    static void lookup(final Context ctx, final String title, final String tmdbId, final Callback cb) {
+        if (title == null || title.trim().isEmpty() || tmdbId == null || tmdbId.isEmpty()) {
+            cb.onResult(null);
+            return;
+        }
+        final String t = title.trim();
+        final String id = tmdbId.trim();
+        POOL.execute(new Runnable() {
+            @Override public void run() {
+                final Result r = find(t, id);
+                MAIN.post(new Runnable() {
+                    @Override public void run() { cb.onResult(r); }
+                });
+            }
+        });
+    }
+
+    private static Result find(String title, String tmdbId) {
+        try {
+            JSONObject payload = new JSONObject();
+            payload.put("query", QUERY);
+            JSONObject vars = new JSONObject();
+            vars.put("q", title);
+            payload.put("variables", vars);
+            String body = post(payload.toString());
+            if (body.isEmpty()) return null;
+
+            JSONObject root = new JSONObject(body);
+            JSONArray edges = root.getJSONObject("data").getJSONObject("popularTitles").getJSONArray("edges");
+            for (int i = 0; i < edges.length(); i++) {
+                JSONObject node = edges.getJSONObject(i).getJSONObject("node");
+                JSONObject content = node.optJSONObject("content");
+                if (content == null) continue;
+                JSONObject ids = content.optJSONObject("externalIds");
+                if (ids == null) continue;
+                if (!tmdbId.equals(ids.optString("tmdbId", ""))) continue;
+
+                Result r = new Result();
+                JSONArray offers = node.optJSONArray("offers");
+                if (offers != null) {
+                    for (int j = 0; j < offers.length(); j++) {
+                        JSONObject o = offers.getJSONObject(j);
+                        JSONObject pkg = o.optJSONObject("package");
+                        if (pkg == null) continue;
+                        String sn = pkg.optString("shortName", "");
+                        if ("okk".equals(sn) && r.okko == null) {
+                            r.okko = okkoFrom(o.optString("deeplinkURL", ""));
+                        } else if ("kpk".equals(sn) && r.kinopoisk == null) {
+                            r.kinopoisk = kpFrom(o.optString("standardWebURL", ""));
+                        }
+                    }
+                }
+                if (r.okko != null || r.kinopoisk != null) return r;
+            }
+        } catch (Throwable ignored) {
+        }
+        return null;
+    }
+
+    /** intent://movie?uid=..&type=MOVIE#Intent;...;scheme=okko;end  →  okko://movie?uid=..&type=MOVIE */
+    private static String okkoFrom(String deeplink) {
+        if (deeplink == null || !deeplink.startsWith("intent://")) return null;
+        int hash = deeplink.indexOf("#Intent");
+        if (hash < 0) return null;
+        String body = deeplink.substring("intent://".length(), hash);
+        return body.isEmpty() ? null : "okko://" + body;
+    }
+
+    /** https://hd.kinopoisk.ru/film/<32-hex>  →  <32-hex> */
+    private static String kpFrom(String web) {
+        if (web == null) return null;
+        int slash = web.lastIndexOf('/');
+        if (slash < 0) return null;
+        String id = web.substring(slash + 1);
+        return id.matches("[0-9a-f]{32}") ? id : null;
+    }
+
+    private static String post(String body) throws Exception {
+        HttpURLConnection c = (HttpURLConnection) new URL(ENDPOINT).openConnection();
+        c.setConnectTimeout(8000);
+        c.setReadTimeout(10000);
+        c.setRequestMethod("POST");
+        c.setRequestProperty("Content-Type", "application/json");
+        c.setRequestProperty("User-Agent", "Mozilla/5.0");
+        c.setDoOutput(true);
+        OutputStream os = c.getOutputStream();
+        os.write(body.getBytes("UTF-8"));
+        os.close();
+        if (c.getResponseCode() != 200) return "";
+        BufferedReader r = new BufferedReader(new InputStreamReader(c.getInputStream(), "UTF-8"));
+        StringBuilder sb = new StringBuilder();
+        String line;
+        while ((line = r.readLine()) != null) sb.append(line).append('\n');
+        r.close();
+        c.disconnect();
+        return sb.toString();
+    }
+}

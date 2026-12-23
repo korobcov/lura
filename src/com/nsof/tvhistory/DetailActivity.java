@@ -53,6 +53,8 @@ public class DetailActivity extends Activity {
     private boolean hasOverview;
     private String searchQuery;
     private LinearLayout appSearchRow;
+    private LinearLayout buttonLine;
+    private int buttonLineWidth;
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
@@ -290,8 +292,8 @@ public class DetailActivity extends Activity {
 
         if (intentUri == null || intentUri.isEmpty()) {
             appSearchRow = new LinearLayout(this);
-            appSearchRow.setOrientation(LinearLayout.HORIZONTAL);
-            appSearchRow.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
+            appSearchRow.setOrientation(LinearLayout.VERTICAL);
+            appSearchRow.setGravity(Gravity.START);
             appSearchRow.setPadding(0, dp(14), 0, 0);
             appSearchRow.setClipChildren(false);
             appSearchRow.setClipToPadding(false);
@@ -417,9 +419,7 @@ public class DetailActivity extends Activity {
                 if (intentUri == null || intentUri.isEmpty()) {
                     searchQuery = buildSearchQuery(item, title);
                     populateSearchApps(tmdbId);
-                    String original = Tmdb.text(item, "original_title");
-                    if (original == null) original = Tmdb.text(item, "original_name");
-                    queryKinopoisk(localized != null ? localized : title, year, original);
+                    queryJustWatch(localized != null ? localized : title, tmdbId);
                     queryPlex(localized != null ? localized : title);
                 }
                 if (!Youtube.isYoutube(appPackage)) {
@@ -518,6 +518,29 @@ public class DetailActivity extends Activity {
         return b;
     }
 
+    /** Wrap a button into horizontal lines so several «Смотреть в …» buttons don't run off-screen. */
+    private void addButton(View b) {
+        if (appSearchRow == null) return;
+        b.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED);
+        int w = b.getMeasuredWidth();
+        int maxW = appSearchRow.getWidth();
+        if (maxW <= 0) maxW = getResources().getDisplayMetrics().widthPixels - dp(48);
+        int margin = buttonLine != null && buttonLine.getChildCount() > 0 ? dp(12) : 0;
+        if (buttonLine == null || buttonLineWidth + margin + w > maxW) {
+            buttonLine = new LinearLayout(this);
+            buttonLine.setOrientation(LinearLayout.HORIZONTAL);
+            buttonLine.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
+            appSearchRow.addView(buttonLine);
+            buttonLineWidth = 0;
+            margin = 0;
+        }
+        buttonLine.addView(b);
+        LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) b.getLayoutParams();
+        lp.setMarginStart(margin);
+        b.setLayoutParams(lp);
+        buttonLineWidth += margin + w;
+    }
+
     private GradientDrawable buttonFace(boolean focused) {
         GradientDrawable d = new GradientDrawable();
         d.setCornerRadius(dp(12));
@@ -572,22 +595,18 @@ public class DetailActivity extends Activity {
     private void populateSearchApps(final String tmdbId) {
         if (appSearchRow == null) return;
         appSearchRow.removeAllViews();
+        buttonLine = null;
+        buttonLineWidth = 0;
         SearchManager sm = (SearchManager) getSystemService(Context.SEARCH_SERVICE);
         if (sm == null) return;
-        boolean any = false;
         for (AppList.App app : AppList.launchers(this)) {
             ComponentName launch = app.launch != null ? app.launch.getComponent() : null;
             if (launch == null) continue;
             // LAMPA can deep-link to the exact title by TMDB id — better than opening its search.
             if (tmdbId != null && !tmdbId.isEmpty() && "top.rootu.lampa".equals(launch.getPackageName())) {
-                View b = makeButton(T.of("Смотреть в ") + app.label, new Runnable() {
+                addButton(makeButton(T.of("Смотреть в ") + app.label, new Runnable() {
                     @Override public void run() { openInLampa(tmdbId); }
-                });
-                LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) b.getLayoutParams();
-                lp.setMarginStart(any ? dp(12) : 0);
-                b.setLayoutParams(lp);
-                appSearchRow.addView(b);
-                any = true;
+                }));
                 continue;
             }
             SearchableInfo info;
@@ -599,14 +618,9 @@ public class DetailActivity extends Activity {
             if (info == null) continue;
             final ComponentName searchActivity = info.getSearchActivity();
             if (searchActivity == null) continue;
-            View b = makeButton(T.of("Искать в ") + app.label, new Runnable() {
+            addButton(makeButton(T.of("Искать в ") + app.label, new Runnable() {
                 @Override public void run() { searchIn(searchActivity); }
-            });
-            LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) b.getLayoutParams();
-            lp.setMarginStart(any ? dp(12) : 0);
-            b.setLayoutParams(lp);
-            appSearchRow.addView(b);
-            any = true;
+            }));
         }
     }
 
@@ -623,57 +637,34 @@ public class DetailActivity extends Activity {
         }
     }
 
-    /** KinoPoisk deep-links by its own id, which we do not have; find it by title via its
-     *  search provider and add a "Смотреть в Кинопоиск" button when the exact title matches. */
-    private void queryKinopoisk(final String q, final String year, final String original) {
-        if (q == null || q.trim().isEmpty()) return;
-        final String want = q.trim();
-        final String qy = (year != null && !year.trim().isEmpty()) ? want + " " + year.trim() : want;
-        new Thread(new Runnable() {
-            @Override public void run() {
-                android.database.Cursor c = null;
-                String link = null;
-                try {
-                    c = getContentResolver().query(
-                            android.net.Uri.parse("content://ru.kinopoisk.tv.search.kinopoisk.tv/search_suggest_query"),
-                            null, " ?", new String[]{qy}, null);
-                    if (c == null) return;
-                    String wantOriginal = original == null ? "" : normTitle(original);
-                    boolean foreign = !wantOriginal.isEmpty() && !wantOriginal.equals(normTitle(want));
-                    while (c.moveToNext()) {
-                        String t = c.getString(c.getColumnIndex("suggest_text_1"));
-                        String t2 = c.getString(c.getColumnIndex("suggest_text_2"));
-                        String data = c.getString(c.getColumnIndex("suggest_intent_data"));
-                        if (t == null || data == null || !data.startsWith("kpatv://")) continue;
-                        if (!normTitle(t).equals(normTitle(want))) continue;
-                        // A Russian film/series has no suggest_text_2 (no original name); a foreign
-                        // one must carry its original title, e.g. «Джокер» → "Joker".
-                        String gotOriginal = t2 == null ? "" : normTitle(t2);
-                        boolean ok = foreign ? gotOriginal.equals(wantOriginal) : gotOriginal.isEmpty();
-                        if (ok) { link = data; break; }
-                    }
-                } catch (Throwable ignored) {
-                } finally {
-                    if (c != null) try { c.close(); } catch (Throwable ignored) { }
-                }
-                final String deep = link;
-                if (deep != null) {
-                    runOnUiThread(new Runnable() {
-                        @Override public void run() {
-                            if (!isFinishing()) addKinopoiskButton(deep);
-                        }
-                    });
+    /** Look the title up on JustWatch by TMDB id; add «Смотреть в Okko» and «Смотреть в Кинопоиск»
+     *  for the services that are installed and actually have the title. */
+    private void queryJustWatch(final String q, final String tmdbId) {
+        JustWatch.lookup(this, q, tmdbId, new JustWatch.Callback() {
+            @Override public void onResult(JustWatch.Result r) {
+                if (isFinishing() || r == null) return;
+                if (r.okko != null && hasApp("tv.okko.androidtv")) addOkkoButton(r.okko);
+                if (r.kinopoisk != null && hasApp("ru.kinopoisk.tv")) {
+                    addKinopoiskButton("kpatv://film?filmId=" + r.kinopoisk);
                 }
             }
-        }).start();
+        });
+    }
+
+    private boolean hasApp(String pkg) {
+        try {
+            getPackageManager().getPackageInfo(pkg, 0);
+            return true;
+        } catch (Throwable ignored) {
+            return false;
+        }
     }
 
     private void addKinopoiskButton(final String deepLink) {
         if (appSearchRow == null) return;
-        View b = makeButton(T.of("Смотреть в ") + "Кинопоиск", new Runnable() {
+        addButton(makeButton(T.of("Смотреть в ") + "Кинопоиск", new Runnable() {
             @Override public void run() { openInKinopoisk(deepLink); }
-        });
-        appSearchRow.addView(b);
+        }));
     }
 
     private void openInKinopoisk(String deepLink) {
@@ -683,10 +674,19 @@ public class DetailActivity extends Activity {
         }
     }
 
-    /** Lowercase and drop punctuation so "Бриджит Джонс: …" matches "Бриджит Джонс. …". */
-    private static String normTitle(String s) {
-        if (s == null) return "";
-        return s.toLowerCase(java.util.Locale.ROOT).replaceAll("[^\\p{L}\\p{N}]+", " ").trim();
+    private void addOkkoButton(final String deepLink) {
+        if (appSearchRow == null) return;
+        View b = makeButton(T.of("Смотреть в ") + "Okko", new Runnable() {
+            @Override public void run() { openInOkko(deepLink); }
+        });
+        addButton(b);
+    }
+
+    private void openInOkko(String deepLink) {
+        try {
+            startActivity(new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(deepLink)));
+        } catch (Throwable ignored) {
+        }
     }
 
     /** Look the title up on the user's Plex servers (token from settings) and add "Смотреть в Plex". */
@@ -706,7 +706,7 @@ public class DetailActivity extends Activity {
         View b = makeButton(T.of("Смотреть в ") + "Plex", new Runnable() {
             @Override public void run() { openInPlex(deepLink); }
         });
-        appSearchRow.addView(b);
+        addButton(b);
     }
 
     private void openInPlex(String deepLink) {
