@@ -69,7 +69,9 @@ final class Plex {
         try {
             String body = pinRequest("https://plex.tv/api/v2/pins/" + pinId, clientId, false);
             if (body.isEmpty()) return null;
-            String token = new JSONObject(body).optString("authToken", "");
+            JSONObject o = new JSONObject(body);
+            if (o.isNull("authToken")) return null;
+            String token = o.optString("authToken", "");
             return token.isEmpty() ? null : token;
         } catch (Throwable ignored) {
             return null;

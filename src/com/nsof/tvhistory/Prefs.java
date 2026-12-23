@@ -48,7 +48,10 @@ final class Prefs {
 
     void searchYear(boolean v) { sp.edit().putBoolean("search_year", v).apply(); }
 
-    String plexToken() { return sp.getString("plex_token", ""); }
+    String plexToken() {
+        String t = sp.getString("plex_token", "");
+        return (t == null || "null".equals(t)) ? "" : t;
+    }
 
     void plexToken(String v) { sp.edit().putString("plex_token", v).apply(); }
 

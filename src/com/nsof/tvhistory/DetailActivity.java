@@ -264,24 +264,6 @@ public class DetailActivity extends Activity {
 
         addProgressBlock(card);
 
-        LinearLayout buttons = new LinearLayout(this);
-        buttons.setOrientation(LinearLayout.HORIZONTAL);
-        buttons.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
-        buttons.setPadding(0, dp(14), 0, 0);
-        buttons.setClipChildren(false);
-        buttons.setClipToPadding(false);
-
-        if (intentUri != null && !intentUri.isEmpty()) {
-            String openLabel = "▶  " + (appName == null
-                    ? T.of("Перейти в приложение") : T.of("Перейти в ") + appName);
-            openButton = makeButton(openLabel, new Runnable() {
-                @Override public void run() { openService(); }
-            });
-            buttons.addView(openButton);
-        }
-
-        if (buttons.getChildCount() > 0) card.addView(buttons);
-
         appSearchRow = new LinearLayout(this);
         appSearchRow.setOrientation(LinearLayout.VERTICAL);
         appSearchRow.setGravity(Gravity.START);
@@ -289,6 +271,15 @@ public class DetailActivity extends Activity {
         appSearchRow.setClipChildren(false);
         appSearchRow.setClipToPadding(false);
         card.addView(appSearchRow);
+
+        if (intentUri != null && !intentUri.isEmpty()) {
+            String openLabel = "▶  " + (appName == null
+                    ? T.of("Перейти в приложение") : T.of("Перейти в ") + appName);
+            openButton = makeButton(openLabel, new Runnable() {
+                @Override public void run() { openService(); }
+            });
+            addButton(openButton);
+        }
         return card;
     }
 
@@ -595,6 +586,7 @@ public class DetailActivity extends Activity {
         buttonLine = null;
         buttonLineWidth = 0;
         firstAppButton = null;
+        if (openButton != null) addButton(openButton);
         SearchManager sm = (SearchManager) getSystemService(Context.SEARCH_SERVICE);
         if (sm == null) return;
         for (AppList.App app : AppList.launchers(this)) {
