@@ -409,7 +409,7 @@ public class DetailActivity extends Activity {
                 if (intentUri == null || intentUri.isEmpty() || !"com.plexapp.android".equals(appPackage)) {
                     queryPlex(localized != null ? localized : title, original);
                 }
-                queryAnixart(localized != null ? localized : title, original);
+                queryAnixart(localized != null ? localized : title, original, Tmdb.isAnime(item));
                 if (!Youtube.isYoutube(appPackage)) {
                     String omdbTitle = Tmdb.text(item, "original_title");
                     if (omdbTitle == null) omdbTitle = Tmdb.text(item, "original_name");
@@ -765,7 +765,8 @@ public class DetailActivity extends Activity {
     }
 
     /** Look the anime up on AniXart (api.anixart.tv) and add "Смотреть в AniXart". */
-    private void queryAnixart(final String q, final String original) {
+    private void queryAnixart(final String q, final String original, final boolean anime) {
+        if (!anime) return;
         if (q == null || q.trim().isEmpty()) return;
         if (prefs.blockedSearchApps().contains("com.swiftsoft.anixartd")) return;
         if (!hasApp("com.swiftsoft.anixartd")) return;

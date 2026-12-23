@@ -426,6 +426,25 @@ final class Tmdb {
         return sb.toString();
     }
 
+    /** True for anime/donghua: Japanese or Chinese original language and the animation genre (16). */
+    static boolean isAnime(JSONObject item) {
+        if (item == null) return false;
+        String lang = item.optString("original_language", "");
+        if (!"ja".equals(lang) && !"zh".equals(lang)) return false;
+        JSONArray ids = item.optJSONArray("genre_ids");
+        if (ids != null) {
+            for (int i = 0; i < ids.length(); i++) if (ids.optInt(i, -1) == 16) return true;
+        }
+        JSONArray objs = item.optJSONArray("genres");
+        if (objs != null) {
+            for (int i = 0; i < objs.length(); i++) {
+                JSONObject g = objs.optJSONObject(i);
+                if (g != null && g.optInt("id", -1) == 16) return true;
+            }
+        }
+        return false;
+    }
+
     private static String genreName(int id) {
         switch (id) {
             case 28: return T.of("Боевик");
