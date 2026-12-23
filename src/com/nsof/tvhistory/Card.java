@@ -308,9 +308,8 @@ final class Card extends LinearLayout {
         double tmdbRating;
         String overview;
         String backdrop;
-        /** For a result read from another app's search provider: the media type ("tv"/"movie")
-         *  to pass with the deep-link, and a marker that the item is a provider hit. */
-        String searchExtra;
+        /** The TMDB id of a live search hit, so the full card can deep-link to the exact title. */
+        String tmdbId;
 
         Item(String title, String poster, String intentUri, long position, long duration, String app,
              boolean series, int season, int episode, String episodeTitle, String pkg) {

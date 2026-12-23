@@ -368,6 +368,7 @@ public class DetailActivity extends Activity {
         final String overviewOverride = getIntent().getStringExtra("overview");
         final double ratingOverride = getIntent().getDoubleExtra("rating", 0);
         final String backdropOverride = getIntent().getStringExtra("backdrop");
+        final String tmdbId = getIntent().getStringExtra("tmdbId");
         Tmdb.find(this, title, getIntent().getBooleanExtra("series", false), new Tmdb.Callback() {
             @Override public void onResult(JSONObject item) {
                 if (item == null) {
@@ -415,7 +416,7 @@ public class DetailActivity extends Activity {
                 }
                 if (intentUri == null || intentUri.isEmpty()) {
                     searchQuery = buildSearchQuery(item, title);
-                    populateSearchApps();
+                    populateSearchApps(tmdbId);
                 }
                 if (!Youtube.isYoutube(appPackage)) {
                     String omdbTitle = Tmdb.text(item, "original_title");
@@ -564,7 +565,7 @@ public class DetailActivity extends Activity {
     }
 
     /** The installed apps that really support search, in the order the launcher lists them. */
-    private void populateSearchApps() {
+    private void populateSearchApps(final String tmdbId) {
         if (appSearchRow == null) return;
         appSearchRow.removeAllViews();
         SearchManager sm = (SearchManager) getSystemService(Context.SEARCH_SERVICE);
@@ -573,6 +574,18 @@ public class DetailActivity extends Activity {
         for (AppList.App app : AppList.launchers(this)) {
             ComponentName launch = app.launch != null ? app.launch.getComponent() : null;
             if (launch == null) continue;
+            // LAMPA can deep-link to the exact title by TMDB id — better than opening its search.
+            if (tmdbId != null && !tmdbId.isEmpty() && "top.rootu.lampa".equals(launch.getPackageName())) {
+                View b = makeButton(T.of("Смотреть в ") + app.label, new Runnable() {
+                    @Override public void run() { openInLampa(tmdbId); }
+                });
+                LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) b.getLayoutParams();
+                lp.setMarginStart(any ? dp(12) : 0);
+                b.setLayoutParams(lp);
+                appSearchRow.addView(b);
+                any = true;
+                continue;
+            }
             SearchableInfo info;
             try {
                 info = sm.getSearchableInfo(launch);
@@ -590,6 +603,19 @@ public class DetailActivity extends Activity {
             b.setLayoutParams(lp);
             appSearchRow.addView(b);
             any = true;
+        }
+    }
+
+    /** Open the exact title inside LAMPA via its search-provider deep-link (content://…/video/<id>). */
+    private void openInLampa(String id) {
+        try {
+            Intent intent = new Intent("GLOBALSEARCH",
+                    android.net.Uri.parse("content://top.rootu.lampa.atvsearch/video/" + id));
+            intent.setComponent(new ComponentName("top.rootu.lampa", "top.rootu.lampa.MainActivity"));
+            intent.putExtra(SearchManager.EXTRA_DATA_KEY,
+                    getIntent().getBooleanExtra("series", false) ? "tv" : "movie");
+            startActivity(intent);
+        } catch (Throwable ignored) {
         }
     }
 
