@@ -692,7 +692,7 @@ public class MainActivity extends Activity {
         shelves.clear();
 
         List<Card.Item> cont = read(WATCH_NEXT, false, true, new String[]{
-                "title", "package_name", "type", "poster_art_uri", "intent_uri", "watch_next_type",
+                "title", "package_name", "type", "poster_art_uri", "thumbnail_uri", "intent_uri", "watch_next_type",
                 "last_engagement_time_utc_millis", "last_playback_position_millis", "duration_millis",
                 "season_display_number", "episode_display_number", "episode_title"});
         List<Card.Item> favs = read(PREVIEW, true, false, new String[]{

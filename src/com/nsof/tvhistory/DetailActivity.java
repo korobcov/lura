@@ -282,15 +282,13 @@ public class DetailActivity extends Activity {
 
         if (buttons.getChildCount() > 0) card.addView(buttons);
 
-        if (intentUri == null || intentUri.isEmpty()) {
-            appSearchRow = new LinearLayout(this);
-            appSearchRow.setOrientation(LinearLayout.VERTICAL);
-            appSearchRow.setGravity(Gravity.START);
-            appSearchRow.setPadding(0, dp(14), 0, 0);
-            appSearchRow.setClipChildren(false);
-            appSearchRow.setClipToPadding(false);
-            card.addView(appSearchRow);
-        }
+        appSearchRow = new LinearLayout(this);
+        appSearchRow.setOrientation(LinearLayout.VERTICAL);
+        appSearchRow.setGravity(Gravity.START);
+        appSearchRow.setPadding(0, dp(14), 0, 0);
+        appSearchRow.setClipChildren(false);
+        appSearchRow.setClipToPadding(false);
+        card.addView(appSearchRow);
         return card;
     }
 
@@ -408,13 +406,16 @@ public class DetailActivity extends Activity {
                         genres.setVisibility(View.VISIBLE);
                     }
                 }
-                if (intentUri == null || intentUri.isEmpty()) {
-                    searchQuery = buildSearchQuery(item, title);
-                    populateSearchApps(tmdbId);
-                    String original = Tmdb.text(item, "original_title");
-                    if (original == null) original = Tmdb.text(item, "original_name");
-                    queryJustWatch(localized != null ? localized : title, tmdbId);
-                    queryKinopoisk(localized != null ? localized : title, year, original);
+                final int itemId = item.optInt("id", 0);
+                final String effTmdbId = (tmdbId != null && !tmdbId.isEmpty())
+                        ? tmdbId : (itemId > 0 ? String.valueOf(itemId) : null);
+                searchQuery = buildSearchQuery(item, title);
+                populateSearchApps(effTmdbId);
+                String original = Tmdb.text(item, "original_title");
+                if (original == null) original = Tmdb.text(item, "original_name");
+                queryJustWatch(localized != null ? localized : title, effTmdbId);
+                queryKinopoisk(localized != null ? localized : title, year, original);
+                if (!"com.plexapp.android".equals(appPackage)) {
                     queryPlex(localized != null ? localized : title);
                 }
                 if (!Youtube.isYoutube(appPackage)) {
