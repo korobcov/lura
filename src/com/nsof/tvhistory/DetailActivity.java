@@ -416,7 +416,7 @@ public class DetailActivity extends Activity {
                 queryJustWatch(localized != null ? localized : title, effTmdbId);
                 queryKinopoisk(localized != null ? localized : title, year, original);
                 if (!"com.plexapp.android".equals(appPackage)) {
-                    queryPlex(localized != null ? localized : title);
+                    queryPlex(localized != null ? localized : title, original);
                 }
                 if (!Youtube.isYoutube(appPackage)) {
                     String omdbTitle = Tmdb.text(item, "original_title");
@@ -737,12 +737,17 @@ public class DetailActivity extends Activity {
     }
 
     /** Look the title up on the user's Plex servers (token from settings) and add "Смотреть в Plex". */
-    private void queryPlex(final String q) {
+    private void queryPlex(final String localized, final String original) {
         final String token = prefs.plexToken();
         if (prefs.blockedSearchApps().contains("com.plexapp.android")) return;
         if (!hasApp("com.plexapp.android")) return;
-        if (q == null || q.trim().isEmpty() || token == null || token.trim().isEmpty()) return;
-        Plex.search(this, q, token, new Plex.Callback() {
+        if (token == null || token.trim().isEmpty()) return;
+        // The library often keeps the original title (e.g. English), not the localized one.
+        final java.util.List<String> titles = new java.util.ArrayList<>();
+        if (original != null && !original.trim().isEmpty()) titles.add(original.trim());
+        if (localized != null && !localized.trim().isEmpty()) titles.add(localized.trim());
+        if (titles.isEmpty()) return;
+        Plex.search(this, titles, token, new Plex.Callback() {
             @Override public void onResult(String deepLink) {
                 if (isFinishing() || deepLink == null) return;
                 addPlexButton(deepLink);

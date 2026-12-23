@@ -27,12 +27,17 @@ final class Plex {
     private static final ExecutorService POOL = Executors.newFixedThreadPool(2);
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
 
-    static void search(final Context ctx, final String title, final String token, final Callback cb) {
-        if (title == null || title.trim().isEmpty() || token == null || token.trim().isEmpty()) {
+    static void search(final Context ctx, final List<String> titles, final String token, final Callback cb) {
+        if (titles == null || titles.isEmpty() || token == null || token.trim().isEmpty()) {
             cb.onResult(null);
             return;
         }
-        final String q = title.trim();
+        final List<String> q = new ArrayList<>();
+        for (String s : titles) if (s != null && !s.trim().isEmpty()) q.add(s.trim());
+        if (q.isEmpty()) {
+            cb.onResult(null);
+            return;
+        }
         final String t = token.trim();
         POOL.execute(new Runnable() {
             @Override public void run() {
@@ -95,13 +100,15 @@ final class Plex {
         return sb.toString();
     }
 
-    private static String find(String title, String token) {
+    private static String find(List<String> titles, String token) {
         try {
             for (String[] s : servers(token)) {
-                String key = searchServer(s[0], token, title);
-                if (key != null) {
-                    return "plex://libraries/" + s[1] + "/unmatched/"
-                            + URLEncoder.encode("/library/metadata/" + key, "UTF-8");
+                for (String title : titles) {
+                    String key = searchServer(s[0], token, title);
+                    if (key != null) {
+                        return "plex://libraries/" + s[1] + "/unmatched/"
+                                + URLEncoder.encode("/library/metadata/" + key, "UTF-8");
+                    }
                 }
             }
         } catch (Throwable ignored) {

@@ -84,6 +84,7 @@ public class SearchActivity extends Activity {
     };
 
     private Prefs prefs;
+    private PosterStore posterStore;
     private String query = "";
     private int layout = LAYOUT_RU;
     private int lastLetters = LAYOUT_RU;
@@ -109,6 +110,7 @@ public class SearchActivity extends Activity {
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
         prefs = new Prefs(this);
+        posterStore = new PosterStore(this);
         T.init(prefs);
         systemIme = hasSystemIme();
         boolean wallpaperBg = Prefs.SEARCH_BG_WALLPAPER.equals(prefs.searchBackground());
@@ -633,12 +635,12 @@ public class SearchActivity extends Activity {
         }
         if (hits.isEmpty()) return;
         results.addView(sectionHeader(T.of("История и избранное")));
-        results.addView(mediaShelf(hits), shelfLp());
+        results.addView(mediaShelf(hits, true), shelfLp());
     }
 
     private void renderTmdbSection(java.util.List<Card.Item> items) {
         results.addView(sectionHeader(T.of("Глобальный поиск")));
-        results.addView(mediaShelf(items), shelfLp());
+        results.addView(mediaShelf(items, false), shelfLp());
     }
 
     private void renderAppsSection() {
@@ -757,7 +759,7 @@ public class SearchActivity extends Activity {
         return out;
     }
 
-    private Row mediaShelf(List<Card.Item> items) {
+    private Row mediaShelf(List<Card.Item> items, boolean resolveTmdb) {
         boolean hasPortrait = false;
         for (Card.Item it : items) {
             if (!Youtube.isYoutube(it.pkg)) {
@@ -802,11 +804,31 @@ public class SearchActivity extends Activity {
             card.setLayoutParams(lp);
             line.addView(card);
             if (firstResult == null) firstResult = card;
+            if (resolveTmdb) resolvePoster(item, card);
         }
         scroll.addView(line, new HorizontalScrollView.LayoutParams(
                 HorizontalScrollView.LayoutParams.WRAP_CONTENT,
                 HorizontalScrollView.LayoutParams.WRAP_CONTENT));
         return scroll;
+    }
+
+    /** The provider's still may be missing or broken — resolve the TMDB poster and swap it in. */
+    private void resolvePoster(final Card.Item item, final Card card) {
+        final String key = HideStore.keyOf(item) + "|" + prefs.tmdbLangCode();
+        String cached = posterStore.known(key) ? posterStore.get(key) : null;
+        if (cached != null && !cached.isEmpty()) {
+            card.setPoster(cached);
+            return;
+        }
+        Tmdb.find(this, item.title, item.series, new Tmdb.Callback() {
+            @Override public void onResult(org.json.JSONObject found) {
+                String url = Tmdb.posterUrl(found);
+                if (url != null && !url.isEmpty()) {
+                    posterStore.put(key, url, Tmdb.localizedTitle(found));
+                    card.setPoster(url);
+                }
+            }
+        });
     }
 
     private Row appsShelf(List<AppList.App> items) {
