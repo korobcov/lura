@@ -55,6 +55,25 @@ The **All apps** tile at the end of the top row opens every installed app in a c
 
 ![All apps](docs/screenshots/launcher-all-apps.png)
 
+### Search & “Where to watch”
+
+The **Search** button in the header opens a film/TV search:
+
+- **local database** — apps, Continue Watching, Favourites;
+- **live TMDB search** — films and series not on your shelves;
+- **voice input** and an on-screen keyboard (Russian, English, symbols).
+
+On the film page the **“Where to watch”** block offers buttons that open the film straight in the right app:
+
+- **“Watch in LAMPA”** — opens the title directly in LAMPA;
+- **“Watch in Kinopoisk”** — when the film is on Kinopoisk;
+- **“Watch in Okko”** — when the film is on Okko (needs the RuStore build of Okko);
+- **“Watch in Plex”** — when the film is in your Plex library (sign in with a `plex.tv/link` code under Settings → Search → Plex);
+- **“Watch in AniXart”** — when the anime is on AniXart;
+- **“Search in …”** — search in other installed apps.
+
+Which apps to skip is set under Settings → Search → Blocked apps.
+
 ### TV & HDMI-CEC inputs
 
 Click **TV & inputs** in the top bar to switch sources. Connected HDMI-CEC devices show their **device name** as the title (for example, `Yandex.Station`, `PlayStation 4`, `Nintendo Switch`) with the port number and status underneath.
