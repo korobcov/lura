@@ -417,6 +417,7 @@ public class DetailActivity extends Activity {
                 if (intentUri == null || intentUri.isEmpty()) {
                     searchQuery = buildSearchQuery(item, title);
                     populateSearchApps(tmdbId);
+                    queryKinopoisk(localized != null ? localized : title);
                 }
                 if (!Youtube.isYoutube(appPackage)) {
                     String omdbTitle = Tmdb.text(item, "original_title");
@@ -615,6 +616,57 @@ public class DetailActivity extends Activity {
             intent.putExtra(SearchManager.EXTRA_DATA_KEY,
                     getIntent().getBooleanExtra("series", false) ? "tv" : "movie");
             startActivity(intent);
+        } catch (Throwable ignored) {
+        }
+    }
+
+    /** KinoPoisk deep-links by its own id, which we do not have; find it by title via its
+     *  search provider and add a "Смотреть в Кинопоиск" button when the exact title matches. */
+    private void queryKinopoisk(final String q) {
+        if (q == null || q.trim().isEmpty()) return;
+        final String want = q.trim();
+        new Thread(new Runnable() {
+            @Override public void run() {
+                android.database.Cursor c = null;
+                String link = null;
+                try {
+                    c = getContentResolver().query(
+                            android.net.Uri.parse("content://ru.kinopoisk.tv.search.kinopoisk.tv/search_suggest_query"),
+                            null, " ?", new String[]{want}, null);
+                    if (c == null) return;
+                    while (c.moveToNext()) {
+                        String t = c.getString(c.getColumnIndex("suggest_text_1"));
+                        String data = c.getString(c.getColumnIndex("suggest_intent_data"));
+                        if (t == null || data == null || !data.startsWith("kpatv://")) continue;
+                        if (t.trim().equalsIgnoreCase(want)) { link = data; break; }
+                    }
+                } catch (Throwable ignored) {
+                } finally {
+                    if (c != null) try { c.close(); } catch (Throwable ignored) { }
+                }
+                final String deep = link;
+                if (deep != null) {
+                    runOnUiThread(new Runnable() {
+                        @Override public void run() {
+                            if (!isFinishing()) addKinopoiskButton(deep);
+                        }
+                    });
+                }
+            }
+        }).start();
+    }
+
+    private void addKinopoiskButton(final String deepLink) {
+        if (appSearchRow == null) return;
+        View b = makeButton(T.of("Смотреть в ") + "Кинопоиск", new Runnable() {
+            @Override public void run() { openInKinopoisk(deepLink); }
+        });
+        appSearchRow.addView(b);
+    }
+
+    private void openInKinopoisk(String deepLink) {
+        try {
+            startActivity(new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(deepLink)));
         } catch (Throwable ignored) {
         }
     }
