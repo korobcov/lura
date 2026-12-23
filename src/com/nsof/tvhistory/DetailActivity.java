@@ -417,7 +417,7 @@ public class DetailActivity extends Activity {
                 if (intentUri == null || intentUri.isEmpty()) {
                     searchQuery = buildSearchQuery(item, title);
                     populateSearchApps(tmdbId);
-                    queryKinopoisk(localized != null ? localized : title);
+                    queryKinopoisk(localized != null ? localized : title, year, tmdb);
                     queryPlex(localized != null ? localized : title);
                 }
                 if (!Youtube.isYoutube(appPackage)) {
@@ -623,9 +623,10 @@ public class DetailActivity extends Activity {
 
     /** KinoPoisk deep-links by its own id, which we do not have; find it by title via its
      *  search provider and add a "Смотреть в Кинопоиск" button when the exact title matches. */
-    private void queryKinopoisk(final String q) {
+    private void queryKinopoisk(final String q, final String year, final double rating) {
         if (q == null || q.trim().isEmpty()) return;
         final String want = q.trim();
+        final String qy = (year != null && !year.trim().isEmpty()) ? want + " " + year.trim() : want;
         new Thread(new Runnable() {
             @Override public void run() {
                 android.database.Cursor c = null;
@@ -633,13 +634,19 @@ public class DetailActivity extends Activity {
                 try {
                     c = getContentResolver().query(
                             android.net.Uri.parse("content://ru.kinopoisk.tv.search.kinopoisk.tv/search_suggest_query"),
-                            null, " ?", new String[]{want}, null);
+                            null, " ?", new String[]{qy}, null);
                     if (c == null) return;
                     while (c.moveToNext()) {
                         String t = c.getString(c.getColumnIndex("suggest_text_1"));
                         String data = c.getString(c.getColumnIndex("suggest_intent_data"));
+                        String sc = c.getString(c.getColumnIndex("suggest_rating_score"));
                         if (t == null || data == null || !data.startsWith("kpatv://")) continue;
-                        if (normTitle(t).equals(normTitle(want))) { link = data; break; }
+                        if (!normTitle(t).equals(normTitle(want))) continue;
+                        double kp = 0;
+                        try { kp = Double.parseDouble(sc) / 10.0; } catch (Throwable ignored) { }
+                        // Same title can be a different film (e.g. «Джокер» 2019 vs the 2010 series);
+                        // require the KinoPoisk rating to be close to TMDB's, else it is the wrong entry.
+                        if (rating <= 0 || kp <= 0 || Math.abs(rating - kp) < 0.5) { link = data; break; }
                     }
                 } catch (Throwable ignored) {
                 } finally {
