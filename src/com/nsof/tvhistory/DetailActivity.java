@@ -521,6 +521,7 @@ public class DetailActivity extends Activity {
             buttonLineWidth = 0;
             margin = 0;
         }
+        if (b.getParent() != null) ((android.view.ViewGroup) b.getParent()).removeView(b);
         buttonLine.addView(b);
         if (firstAppButton == null) firstAppButton = b;
         LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) b.getLayoutParams();
