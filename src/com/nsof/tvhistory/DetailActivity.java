@@ -638,7 +638,7 @@ public class DetailActivity extends Activity {
                         String t = c.getString(c.getColumnIndex("suggest_text_1"));
                         String data = c.getString(c.getColumnIndex("suggest_intent_data"));
                         if (t == null || data == null || !data.startsWith("kpatv://")) continue;
-                        if (t.trim().equalsIgnoreCase(want)) { link = data; break; }
+                        if (normTitle(t).equals(normTitle(want))) { link = data; break; }
                     }
                 } catch (Throwable ignored) {
                 } finally {
@@ -669,6 +669,12 @@ public class DetailActivity extends Activity {
             startActivity(new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(deepLink)));
         } catch (Throwable ignored) {
         }
+    }
+
+    /** Lowercase and drop punctuation so "Бриджит Джонс: …" matches "Бриджит Джонс. …". */
+    private static String normTitle(String s) {
+        if (s == null) return "";
+        return s.toLowerCase(java.util.Locale.ROOT).replaceAll("[^\\p{L}\\p{N}]+", " ").trim();
     }
 
     private boolean pageSupported() {
