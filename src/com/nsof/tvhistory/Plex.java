@@ -75,14 +75,15 @@ final class Plex {
         HttpURLConnection c = (HttpURLConnection) new URL(urlStr).openConnection();
         c.setConnectTimeout(8000);
         c.setReadTimeout(10000);
-        if (post) {
-            c.setRequestMethod("POST");
-            c.setDoOutput(true);
-            c.getOutputStream().close();
-        }
         c.setRequestProperty("Accept", "application/json");
         c.setRequestProperty("X-Plex-Client-Identifier", clientId);
         c.setRequestProperty("X-Plex-Product", "Lura");
+        if (post) {
+            c.setRequestMethod("POST");
+            c.setDoOutput(true);
+            c.setFixedLengthStreamingMode(0);
+            c.getOutputStream().close();
+        }
         int code = c.getResponseCode();
         if (code != 200 && code != 201) return "";
         BufferedReader r = new BufferedReader(new InputStreamReader(c.getInputStream(), "UTF-8"));
