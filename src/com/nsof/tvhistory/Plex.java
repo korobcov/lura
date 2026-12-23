@@ -4,6 +4,7 @@ import android.content.Context;
 import android.os.Handler;
 import android.os.Looper;
 
+import org.json.JSONObject;
 import org.xmlpull.v1.XmlPullParser;
 import org.xmlpull.v1.XmlPullParserFactory;
 
@@ -41,6 +42,56 @@ final class Plex {
                 });
             }
         });
+    }
+
+    /** Creates a Plex OAuth PIN. Returns [pinId, code], or null on failure. */
+    static String[] createPin(String clientId) {
+        try {
+            String body = pinRequest("https://plex.tv/api/v2/pins", clientId, true);
+            if (body.isEmpty()) return null;
+            JSONObject o = new JSONObject(body);
+            String id = o.optString("id", "");
+            String code = o.optString("code", "");
+            if (id.isEmpty() || code.isEmpty()) return null;
+            return new String[]{id, code};
+        } catch (Throwable ignored) {
+            return null;
+        }
+    }
+
+    /** Polls a Plex OAuth PIN. Returns the authToken, or null while not yet authorized. */
+    static String pollPin(String clientId, String pinId) {
+        try {
+            String body = pinRequest("https://plex.tv/api/v2/pins/" + pinId, clientId, false);
+            if (body.isEmpty()) return null;
+            String token = new JSONObject(body).optString("authToken", "");
+            return token.isEmpty() ? null : token;
+        } catch (Throwable ignored) {
+            return null;
+        }
+    }
+
+    private static String pinRequest(String urlStr, String clientId, boolean post) throws Exception {
+        HttpURLConnection c = (HttpURLConnection) new URL(urlStr).openConnection();
+        c.setConnectTimeout(8000);
+        c.setReadTimeout(10000);
+        if (post) {
+            c.setRequestMethod("POST");
+            c.setDoOutput(true);
+            c.getOutputStream().close();
+        }
+        c.setRequestProperty("Accept", "application/json");
+        c.setRequestProperty("X-Plex-Client-Identifier", clientId);
+        c.setRequestProperty("X-Plex-Product", "Lura");
+        int code = c.getResponseCode();
+        if (code != 200 && code != 201) return "";
+        BufferedReader r = new BufferedReader(new InputStreamReader(c.getInputStream(), "UTF-8"));
+        StringBuilder sb = new StringBuilder();
+        String line;
+        while ((line = r.readLine()) != null) sb.append(line).append('\n');
+        r.close();
+        c.disconnect();
+        return sb.toString();
     }
 
     private static String find(String title, String token) {

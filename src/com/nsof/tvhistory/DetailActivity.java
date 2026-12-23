@@ -739,6 +739,7 @@ public class DetailActivity extends Activity {
     private void queryPlex(final String q) {
         final String token = prefs.plexToken();
         if (prefs.blockedSearchApps().contains("com.plexapp.android")) return;
+        if (!hasApp("com.plexapp.android")) return;
         if (q == null || q.trim().isEmpty() || token == null || token.trim().isEmpty()) return;
         Plex.search(this, q, token, new Plex.Callback() {
             @Override public void onResult(String deepLink) {

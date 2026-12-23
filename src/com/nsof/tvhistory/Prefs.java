@@ -52,6 +52,15 @@ final class Prefs {
 
     void plexToken(String v) { sp.edit().putString("plex_token", v).apply(); }
 
+    String plexClientId() {
+        String id = sp.getString("plex_client_id", "");
+        if (id.isEmpty()) {
+            id = java.util.UUID.randomUUID().toString();
+            sp.edit().putString("plex_client_id", id).apply();
+        }
+        return id;
+    }
+
     java.util.Set<String> blockedSearchApps() {
         java.util.Set<String> s = sp.getStringSet("blocked_search_apps", null);
         return s == null ? new java.util.HashSet<String>() : new java.util.HashSet<String>(s);

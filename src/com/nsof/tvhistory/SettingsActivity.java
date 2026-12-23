@@ -549,17 +549,10 @@ public class SettingsActivity extends Activity {
                     @Override public void set(boolean v) { prefs.searchYear(v); }
                 });
                 final String plex = prefs.plexToken();
-                row(T.of("Plex-токен"),
-                        plex == null || plex.trim().isEmpty() ? T.of("не задан") : "••••••",
+                row(T.of("Plex"),
+                        plex == null || plex.trim().isEmpty() ? T.of("не подключён") : T.of("подключён"),
                         new Runnable() {
-                            @Override public void run() {
-                                askKey(T.of("Plex-токен"), T.of("Нужен для поиска по вашей библиотеке Plex (app.plex.tv)"),
-                                        prefs.plexToken(), "", new KeySaver() {
-                                            @Override public void save(String key) {
-                                                prefs.plexToken(key.trim());
-                                            }
-                                        }, "Plex-токен");
-                            }
+                            @Override public void run() { askPlexLogin(); }
                         });
                 drillRow(T.of("Запретные приложения"), blockedAppsSummary(), new Runnable() {
                     @Override public void run() {
@@ -1150,6 +1143,117 @@ public class SettingsActivity extends Activity {
         box.setBackground(bg);
         Ui.rtl(box);
         return box;
+    }
+
+    private void askPlexLogin() {
+        final Dialog d = new Dialog(this);
+        LinearLayout box = dialogBox();
+
+        TextView t = new TextView(this);
+        t.setText(T.of("Вход в Plex"));
+        t.setTextSize(TypedValue.COMPLEX_UNIT_SP, 19);
+        t.setTextColor(0xFFF2F2F5);
+        box.addView(t);
+
+        final TextView status = new TextView(this);
+        status.setText(T.of("Создаю код входа…"));
+        status.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+        status.setTextColor(0xFF8C96A6);
+        status.setPadding(0, dp(8), 0, dp(12));
+        box.addView(status);
+
+        final TextView codeView = new TextView(this);
+        codeView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 34);
+        codeView.setTypeface(android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL));
+        codeView.setTextColor(0xFFFFFFFF);
+        codeView.setGravity(Gravity.CENTER);
+        codeView.setPadding(0, dp(6), 0, dp(4));
+        codeView.setVisibility(View.GONE);
+        box.addView(codeView);
+
+        final TextView hint = new TextView(this);
+        hint.setText(T.of("Откройте plex.tv/link на телефоне или компьютере и введите код."));
+        hint.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+        hint.setTextColor(0xFF8C96A6);
+        hint.setGravity(Gravity.CENTER);
+        hint.setPadding(0, 0, 0, dp(12));
+        hint.setVisibility(View.GONE);
+        box.addView(hint);
+
+        View cancel = dialogButton(T.of("Отмена"));
+        final boolean[] cancelled = {false};
+        cancel.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                cancelled[0] = true;
+                d.dismiss();
+            }
+        });
+        box.addView(cancel);
+
+        d.setContentView(box);
+        d.show();
+        if (d.getWindow() != null) {
+            d.getWindow().setBackgroundDrawable(new ColorDrawable(0));
+            d.getWindow().setGravity(Gravity.CENTER);
+            d.getWindow().setLayout(dp(700), LinearLayout.LayoutParams.WRAP_CONTENT);
+        }
+        d.setOnCancelListener(new android.content.DialogInterface.OnCancelListener() {
+            @Override public void onCancel(android.content.DialogInterface di) { cancelled[0] = true; }
+        });
+
+        final String clientId = prefs.plexClientId();
+        new Thread(new Runnable() {
+            @Override public void run() {
+                final String[] pin = Plex.createPin(clientId);
+                if (cancelled[0]) return;
+                if (pin == null) {
+                    SettingsActivity.this.runOnUiThread(new Runnable() {
+                        @Override public void run() {
+                            if (!d.isShowing()) return;
+                            status.setText(T.of("Не удалось создать код. Проверьте интернет."));
+                        }
+                    });
+                    return;
+                }
+                final String pinId = pin[0];
+                final String code = pin[1];
+                SettingsActivity.this.runOnUiThread(new Runnable() {
+                    @Override public void run() {
+                        if (!d.isShowing()) return;
+                        status.setText(T.of("Жду подтверждения…"));
+                        codeView.setText(code);
+                        codeView.setVisibility(View.VISIBLE);
+                        hint.setVisibility(View.VISIBLE);
+                    }
+                });
+                for (int i = 0; i < 150 && !cancelled[0]; i++) {
+                    String token = Plex.pollPin(clientId, pinId);
+                    if (token != null) {
+                        final String tkn = token;
+                        SettingsActivity.this.runOnUiThread(new Runnable() {
+                            @Override public void run() {
+                                prefs.plexToken(tkn);
+                                d.dismiss();
+                                rebuild();
+                                Toast.makeText(SettingsActivity.this, T.of("Plex подключён"), Toast.LENGTH_SHORT).show();
+                            }
+                        });
+                        return;
+                    }
+                    try {
+                        Thread.sleep(2000);
+                    } catch (InterruptedException e) {
+                        return;
+                    }
+                }
+                SettingsActivity.this.runOnUiThread(new Runnable() {
+                    @Override public void run() {
+                        if (!d.isShowing()) return;
+                        status.setText(T.of("Код истёк. Попробуйте ещё раз."));
+                    }
+                });
+            }
+        }).start();
     }
 
     private void askProxy(final boolean images) {
