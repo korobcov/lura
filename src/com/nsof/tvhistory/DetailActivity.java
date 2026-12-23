@@ -42,7 +42,7 @@ public class DetailActivity extends Activity {
     private TextView overview;
     private ScrollView description;
     private View openButton;
-    private View backButtonView;
+    private View firstAppButton;
     private String intentUri;
     private String appName;
     private String channel;
@@ -280,15 +280,7 @@ public class DetailActivity extends Activity {
             buttons.addView(openButton);
         }
 
-        backButtonView = makeButton(T.of("Назад"), new Runnable() {
-            @Override public void run() { finish(); }
-        });
-        LinearLayout.LayoutParams blp = (LinearLayout.LayoutParams) backButtonView.getLayoutParams();
-        blp.setMarginStart(dp(12));
-        backButtonView.setLayoutParams(blp);
-        buttons.addView(backButtonView);
-
-        card.addView(buttons);
+        if (buttons.getChildCount() > 0) card.addView(buttons);
 
         if (intentUri == null || intentUri.isEmpty()) {
             appSearchRow = new LinearLayout(this);
@@ -538,6 +530,7 @@ public class DetailActivity extends Activity {
             margin = 0;
         }
         buttonLine.addView(b);
+        if (firstAppButton == null) firstAppButton = b;
         LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) b.getLayoutParams();
         lp.setMarginStart(margin);
         b.setLayoutParams(lp);
@@ -574,7 +567,7 @@ public class DetailActivity extends Activity {
 
     private void focusPrimaryButton() {
         if (openButton != null) openButton.requestFocus();
-        else if (backButtonView != null) backButtonView.requestFocus();
+        else if (firstAppButton != null) firstAppButton.requestFocus();
     }
 
     private String currentSearchQuery() {
@@ -600,6 +593,7 @@ public class DetailActivity extends Activity {
         appSearchRow.removeAllViews();
         buttonLine = null;
         buttonLineWidth = 0;
+        firstAppButton = null;
         SearchManager sm = (SearchManager) getSystemService(Context.SEARCH_SERVICE);
         if (sm == null) return;
         for (AppList.App app : AppList.launchers(this)) {
