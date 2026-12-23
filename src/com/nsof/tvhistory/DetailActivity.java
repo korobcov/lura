@@ -409,6 +409,7 @@ public class DetailActivity extends Activity {
                 if (intentUri == null || intentUri.isEmpty() || !"com.plexapp.android".equals(appPackage)) {
                     queryPlex(localized != null ? localized : title, original);
                 }
+                queryAnixart(localized != null ? localized : title, original);
                 if (!Youtube.isYoutube(appPackage)) {
                     String omdbTitle = Tmdb.text(item, "original_title");
                     if (omdbTitle == null) omdbTitle = Tmdb.text(item, "original_name");
@@ -757,6 +758,33 @@ public class DetailActivity extends Activity {
     }
 
     private void openInPlex(String deepLink) {
+        try {
+            startActivity(new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(deepLink)));
+        } catch (Throwable ignored) {
+        }
+    }
+
+    /** Look the anime up on AniXart (api.anixart.tv) and add "Смотреть в AniXart". */
+    private void queryAnixart(final String q, final String original) {
+        if (q == null || q.trim().isEmpty()) return;
+        if (prefs.blockedSearchApps().contains("com.swiftsoft.anixartd")) return;
+        if (!hasApp("com.swiftsoft.anixartd")) return;
+        Anixart.search(this, q.trim(), original, new Anixart.Callback() {
+            @Override public void onResult(String deepLink) {
+                if (isFinishing() || deepLink == null) return;
+                addAnixartButton(deepLink);
+            }
+        });
+    }
+
+    private void addAnixartButton(final String deepLink) {
+        if (appSearchRow == null) return;
+        addButton(makeButton(T.of("Смотреть в ") + "AniXart", new Runnable() {
+            @Override public void run() { openInAnixart(deepLink); }
+        }));
+    }
+
+    private void openInAnixart(String deepLink) {
         try {
             startActivity(new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(deepLink)));
         } catch (Throwable ignored) {
