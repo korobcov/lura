@@ -78,6 +78,7 @@ public class SettingsActivity extends Activity {
     private String[] sections() {
         return new String[]{
                 T.of("Главный экран"),
+                T.of("Поиск"),
                 T.of("Приложения и полки"),
                 T.of("Метаданные и сеть"),
                 T.of("Система")
@@ -87,6 +88,7 @@ public class SettingsActivity extends Activity {
     private String[] sectionSubtitles() {
         return new String[]{
                 T.of("Фон, шапка, тема, постеры"),
+                T.of("Область поиска, «Где смотреть», Plex"),
                 T.of("Порядок приложений, история, избранное"),
                 T.of("TMDB, рейтинги, прокси, кеш"),
                 T.of("Главный экран ТВ, обновления, о приложении")
@@ -327,46 +329,6 @@ public class SettingsActivity extends Activity {
     private void buildSectionRows() {
         switch (section) {
             case 0:
-                choice(T.of("Область поиска"),
-                        new String[]{
-                                T.of("Только локальный"), T.of("Локальный + глобальный"),
-                                T.of("Только глобальный")
-                        },
-                        scopeIndex(), new Picker() {
-                            @Override public void pick(int i) {
-                                prefs.searchScope(i == 0 ? Prefs.SCOPE_LOCAL
-                                        : i == 2 ? Prefs.SCOPE_GLOBAL : Prefs.SCOPE_BOTH);
-                            }
-                        });
-                choice(T.of("Фон поиска"),
-                        new String[]{T.of("Тёмный"), T.of("Как на главном")},
-                        searchBgIndex(), new Picker() {
-                            @Override public void pick(int i) {
-                                prefs.searchBackground(i == 0 ? Prefs.SEARCH_BG_BLACK : Prefs.SEARCH_BG_WALLPAPER);
-                            }
-                        });
-                switchRow(T.of("Добавлять год в поиск"), prefs.searchYear(), new Setter() {
-                    @Override public void set(boolean v) { prefs.searchYear(v); }
-                });
-                final String plex = prefs.plexToken();
-                row(T.of("Plex-токен"),
-                        plex == null || plex.trim().isEmpty() ? T.of("не задан") : "••••••",
-                        new Runnable() {
-                            @Override public void run() {
-                                askKey(T.of("Plex-токен"), T.of("Нужен для поиска по вашей библиотеке Plex (app.plex.tv)"),
-                                        prefs.plexToken(), "", new KeySaver() {
-                                            @Override public void save(String key) {
-                                                prefs.plexToken(key.trim());
-                                            }
-                                        }, "Plex-токен");
-                            }
-                        });
-                final int blockedCount = prefs.blockedSearchApps().size();
-                row(T.of("Запретные приложения"),
-                        blockedCount > 0 ? String.valueOf(blockedCount) : T.of("нет"),
-                        new Runnable() {
-                            @Override public void run() { askBlockedApps(); }
-                        });
                 group(T.of("Фон"));
                 choice(T.of("Фон экрана"),
                         new String[]{
@@ -556,6 +518,49 @@ public class SettingsActivity extends Activity {
                 break;
 
             case 1:
+                choice(T.of("Область поиска"),
+                        new String[]{
+                                T.of("Только локальный"), T.of("Локальный + глобальный"),
+                                T.of("Только глобальный")
+                        },
+                        scopeIndex(), new Picker() {
+                            @Override public void pick(int i) {
+                                prefs.searchScope(i == 0 ? Prefs.SCOPE_LOCAL
+                                        : i == 2 ? Prefs.SCOPE_GLOBAL : Prefs.SCOPE_BOTH);
+                            }
+                        });
+                choice(T.of("Фон поиска"),
+                        new String[]{T.of("Тёмный"), T.of("Как на главном")},
+                        searchBgIndex(), new Picker() {
+                            @Override public void pick(int i) {
+                                prefs.searchBackground(i == 0 ? Prefs.SEARCH_BG_BLACK : Prefs.SEARCH_BG_WALLPAPER);
+                            }
+                        });
+                switchRow(T.of("Добавлять год в поиск"), prefs.searchYear(), new Setter() {
+                    @Override public void set(boolean v) { prefs.searchYear(v); }
+                });
+                final String plex = prefs.plexToken();
+                row(T.of("Plex-токен"),
+                        plex == null || plex.trim().isEmpty() ? T.of("не задан") : "••••••",
+                        new Runnable() {
+                            @Override public void run() {
+                                askKey(T.of("Plex-токен"), T.of("Нужен для поиска по вашей библиотеке Plex (app.plex.tv)"),
+                                        prefs.plexToken(), "", new KeySaver() {
+                                            @Override public void save(String key) {
+                                                prefs.plexToken(key.trim());
+                                            }
+                                        }, "Plex-токен");
+                            }
+                        });
+                final int blockedCount = prefs.blockedSearchApps().size();
+                row(T.of("Запретные приложения"),
+                        blockedCount > 0 ? String.valueOf(blockedCount) : T.of("нет"),
+                        new Runnable() {
+                            @Override public void run() { askBlockedApps(); }
+                        });
+                break;
+
+            case 2:
                 group(T.of("Полка приложений"));
                 drillRow(T.of("Порядок приложений"), null, new Runnable() {
                     @Override public void run() {
@@ -594,7 +599,7 @@ public class SettingsActivity extends Activity {
                 });
                 break;
 
-            case 2:
+            case 3:
                 group(T.of("TMDB и прокси"));
                 choice(T.of("Язык данных TMDB"),
                         new String[]{T.of("Как в системе"), LANG_RU, LANG_EN, LANG_AR},
