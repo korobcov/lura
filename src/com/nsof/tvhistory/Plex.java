@@ -1,0 +1,125 @@
+package com.nsof.tvhistory;
+
+import android.content.Context;
+import android.os.Handler;
+import android.os.Looper;
+
+import org.xmlpull.v1.XmlPullParser;
+import org.xmlpull.v1.XmlPullParserFactory;
+
+import java.io.BufferedReader;
+import java.io.InputStreamReader;
+import java.io.StringReader;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.net.URLEncoder;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
+/** Plex integration: find a title on the user's servers via the Plex API and build a deep-link. */
+final class Plex {
+    interface Callback { void onResult(String deepLink); }
+
+    private static final ExecutorService POOL = Executors.newFixedThreadPool(2);
+    private static final Handler MAIN = new Handler(Looper.getMainLooper());
+
+    static void search(final Context ctx, final String title, final String token, final Callback cb) {
+        if (title == null || title.trim().isEmpty() || token == null || token.trim().isEmpty()) {
+            cb.onResult(null);
+            return;
+        }
+        final String q = title.trim();
+        final String t = token.trim();
+        POOL.execute(new Runnable() {
+            @Override public void run() {
+                final String link = find(q, t);
+                MAIN.post(new Runnable() {
+                    @Override public void run() { cb.onResult(link); }
+                });
+            }
+        });
+    }
+
+    private static String find(String title, String token) {
+        try {
+            for (String[] s : servers(token)) {
+                String key = searchServer(s[0], token, title);
+                if (key != null) {
+                    return "plex://play/?metadataKey=" + URLEncoder.encode("/library/metadata/" + key, "UTF-8")
+                            + "&server=" + URLEncoder.encode(s[1], "UTF-8");
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+        return null;
+    }
+
+    /** Returns [connectionUri, machineIdentifier] for each server the token can see. */
+    private static List<String[]> servers(String token) throws Exception {
+        List<String[]> out = new ArrayList<>();
+        String xml = http("https://plex.tv/api/resources?X-Plex-Token=" + URLEncoder.encode(token, "UTF-8"));
+        XmlPullParser p = XmlPullParserFactory.newInstance().newPullParser();
+        p.setInput(new StringReader(xml));
+        int ev;
+        String curId = null;
+        boolean curServer = false;
+        while ((ev = p.next()) != XmlPullParser.END_DOCUMENT) {
+            if (ev == XmlPullParser.START_TAG) {
+                String name = p.getName();
+                if ("Device".equals(name)) {
+                    curId = p.getAttributeValue(null, "clientIdentifier");
+                    String provides = p.getAttributeValue(null, "provides");
+                    curServer = provides != null && provides.contains("server");
+                } else if ("Connection".equals(name) && curServer && curId != null) {
+                    String uri = p.getAttributeValue(null, "uri");
+                    if (uri != null) out.add(new String[]{uri, curId});
+                    curServer = false;
+                    curId = null;
+                }
+            }
+        }
+        return out;
+    }
+
+    private static String searchServer(String serverUri, String token, String title) throws Exception {
+        String xml = http(serverUri + "/search?query=" + URLEncoder.encode(title, "UTF-8")
+                + "&type=1,2&X-Plex-Token=" + URLEncoder.encode(token, "UTF-8"));
+        XmlPullParser p = XmlPullParserFactory.newInstance().newPullParser();
+        p.setInput(new StringReader(xml));
+        String want = norm(title);
+        int ev;
+        while ((ev = p.next()) != XmlPullParser.END_DOCUMENT) {
+            if (ev == XmlPullParser.START_TAG
+                    && ("Video".equals(p.getName()) || "Directory".equals(p.getName()))) {
+                String t = p.getAttributeValue(null, "title");
+                String key = p.getAttributeValue(null, "ratingKey");
+                if (t != null && key != null && norm(t).equals(want)) return key;
+            }
+        }
+        return null;
+    }
+
+    private static String http(String urlStr) throws Exception {
+        HttpURLConnection c = (HttpURLConnection) new URL(urlStr).openConnection();
+        c.setConnectTimeout(8000);
+        c.setReadTimeout(10000);
+        c.setRequestProperty("Accept", "application/xml");
+        int code = c.getResponseCode();
+        if (code != 200) return "";
+        BufferedReader r = new BufferedReader(new InputStreamReader(c.getInputStream(), "UTF-8"));
+        StringBuilder sb = new StringBuilder();
+        String line;
+        while ((line = r.readLine()) != null) sb.append(line).append('\n');
+        r.close();
+        c.disconnect();
+        return sb.toString();
+    }
+
+    private static String norm(String s) {
+        if (s == null) return "";
+        return s.toLowerCase(Locale.ROOT).replaceAll("[^\\p{L}\\p{N}]+", " ").trim();
+    }
+}

@@ -35,6 +35,8 @@ final class T {
         EN.put("Только глобальный", "Global only");
         EN.put("Фон поиска", "Search background");
         EN.put("Добавлять год в поиск", "Add year to search");
+        EN.put("Plex-токен", "Plex token");
+        EN.put("Нужен для поиска по вашей библиотеке Plex (app.plex.tv)", "For searching your Plex library (app.plex.tv)");
         EN.put("Тёмный", "Dark");
         EN.put("Как на главном", "Same as home");
         EN.put("История и избранное", "History and favourites");
@@ -484,6 +486,8 @@ final class T {
         AR.put("Только глобальный", "عام فقط");
         AR.put("Фон поиска", "خلفية البحث");
         AR.put("Добавлять год в поиск", "إضافة السنة إلى البحث");
+        AR.put("Plex-токен", "رمز Plex");
+        AR.put("Нужен для поиска по вашей библиотеке Plex (app.plex.tv)", "للبحث في مكتبة Plex (app.plex.tv)");
         AR.put("Тёмный", "داكن");
         AR.put("Как на главном", "مثل الرئيسية");
         AR.put("История и избранное", "السجل والمفضلة");

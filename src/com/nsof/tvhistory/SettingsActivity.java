@@ -348,6 +348,19 @@ public class SettingsActivity extends Activity {
                 switchRow(T.of("Добавлять год в поиск"), prefs.searchYear(), new Setter() {
                     @Override public void set(boolean v) { prefs.searchYear(v); }
                 });
+                final String plex = prefs.plexToken();
+                row(T.of("Plex-токен"),
+                        plex == null || plex.trim().isEmpty() ? T.of("не задан") : "••••••",
+                        new Runnable() {
+                            @Override public void run() {
+                                askKey(T.of("Plex-токен"), T.of("Нужен для поиска по вашей библиотеке Plex (app.plex.tv)"),
+                                        prefs.plexToken(), "", new KeySaver() {
+                                            @Override public void save(String key) {
+                                                prefs.plexToken(key.trim());
+                                            }
+                                        }, "Plex-токен");
+                            }
+                        });
                 group(T.of("Фон"));
                 choice(T.of("Фон экрана"),
                         new String[]{

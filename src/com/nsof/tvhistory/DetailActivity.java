@@ -418,6 +418,7 @@ public class DetailActivity extends Activity {
                     searchQuery = buildSearchQuery(item, title);
                     populateSearchApps(tmdbId);
                     queryKinopoisk(localized != null ? localized : title);
+                    queryPlex(localized != null ? localized : title);
                 }
                 if (!Youtube.isYoutube(appPackage)) {
                     String omdbTitle = Tmdb.text(item, "original_title");
@@ -675,6 +676,33 @@ public class DetailActivity extends Activity {
     private static String normTitle(String s) {
         if (s == null) return "";
         return s.toLowerCase(java.util.Locale.ROOT).replaceAll("[^\\p{L}\\p{N}]+", " ").trim();
+    }
+
+    /** Look the title up on the user's Plex servers (token from settings) and add "Смотреть в Plex". */
+    private void queryPlex(final String q) {
+        final String token = prefs.plexToken();
+        if (q == null || q.trim().isEmpty() || token == null || token.trim().isEmpty()) return;
+        Plex.search(this, q, token, new Plex.Callback() {
+            @Override public void onResult(String deepLink) {
+                if (isFinishing() || deepLink == null) return;
+                addPlexButton(deepLink);
+            }
+        });
+    }
+
+    private void addPlexButton(final String deepLink) {
+        if (appSearchRow == null) return;
+        View b = makeButton(T.of("Смотреть в ") + "Plex", new Runnable() {
+            @Override public void run() { openInPlex(deepLink); }
+        });
+        appSearchRow.addView(b);
+    }
+
+    private void openInPlex(String deepLink) {
+        try {
+            startActivity(new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(deepLink)));
+        } catch (Throwable ignored) {
+        }
     }
 
     private boolean pageSupported() {
