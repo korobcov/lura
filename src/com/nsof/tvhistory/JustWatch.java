@@ -93,13 +93,15 @@ final class JustWatch {
         return null;
     }
 
-    /** intent://movie?uid=..&type=MOVIE#Intent;...;scheme=okko;end  →  okko://movie?uid=..&type=MOVIE */
+    /** intent://movie?uid=..&type=MOVIE#Intent;… → okko://movie?uid=..&type=movie&referrer=okkoweb */
     private static String okkoFrom(String deeplink) {
         if (deeplink == null || !deeplink.startsWith("intent://")) return null;
         int hash = deeplink.indexOf("#Intent");
         if (hash < 0) return null;
         String body = deeplink.substring("intent://".length(), hash);
-        return body.isEmpty() ? null : "okko://" + body;
+        if (body.isEmpty()) return null;
+        body = body.replace("&type=MOVIE", "&type=movie").replace("&type=SERIAL", "&type=serial");
+        return "okko://" + body + "&referrer=okkoweb";
     }
 
     /** https://hd.kinopoisk.ru/film/<32-hex>  →  <32-hex> */
