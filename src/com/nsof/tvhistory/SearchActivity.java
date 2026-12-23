@@ -594,6 +594,7 @@ public class SearchActivity extends Activity {
         if (wantLocal) renderMediaSection();
         if (wantGlobal) {
             tmdbSearch(wantLocal);
+            lampaSearch();
         } else {
             renderAppsSection();
             maybeNothingFound();
@@ -643,6 +644,72 @@ public class SearchActivity extends Activity {
     private void renderTmdbSection(java.util.List<Card.Item> items) {
         results.addView(sectionHeader(T.of("Глобальный поиск")));
         results.addView(mediaShelf(items), shelfLp());
+    }
+
+    /** Search another app's search provider (LAMPA) and show its hits in their own shelf. */
+    private void lampaSearch() {
+        final String q = query.trim();
+        new Thread(new Runnable() {
+            @Override public void run() {
+                final java.util.List<Card.Item> items = queryLampa(q);
+                runOnUiThread(new Runnable() {
+                    @Override public void run() {
+                        if (isFinishing() || !q.equals(query.trim())) return;
+                        if (!items.isEmpty()) renderLampaSection(items);
+                    }
+                });
+            }
+        }).start();
+    }
+
+    private java.util.List<Card.Item> queryLampa(String q) {
+        java.util.List<Card.Item> out = new java.util.ArrayList<>();
+        Cursor c = null;
+        try {
+            Uri uri = Uri.parse("content://top.rootu.lampa.atvsearch/search/search_suggest_query/"
+                    + Uri.encode(q));
+            c = getContentResolver().query(uri, null, null, null, null);
+            if (c == null) return out;
+            while (c.moveToNext()) {
+                String title = c.getString(c.getColumnIndex("suggest_text_1"));
+                String id = c.getString(c.getColumnIndex("suggest_intent_data_id"));
+                if (title == null || id == null) continue;
+                String type = c.getString(c.getColumnIndex("suggest_intent_extra_data"));
+                Card.Item item = new Card.Item(title,
+                        c.getString(c.getColumnIndex("suggest_result_card_image")),
+                        "content://top.rootu.lampa.atvsearch/video/" + id,
+                        0, 0, "LAMPA", "tv".equals(type), 0, 0, null, "top.rootu.lampa");
+                int year = c.getInt(c.getColumnIndex("suggest_production_year"));
+                if (year > 0) item.year = String.valueOf(year);
+                item.tmdbRating = c.getDouble(c.getColumnIndex("suggest_rating_score"));
+                item.searchExtra = type;
+                out.add(item);
+            }
+        } catch (Throwable ignored) {
+        } finally {
+            if (c != null) try { c.close(); } catch (Throwable ignored) { }
+        }
+        return out;
+    }
+
+    private void renderLampaSection(java.util.List<Card.Item> items) {
+        results.addView(sectionHeader("LAMPA"));
+        results.addView(mediaShelf(items), shelfLp());
+    }
+
+    /** Open the exact title inside another app via its search-provider deep-link. */
+    private void openProvider(Card.Item item) {
+        try {
+            // LAMPA's provider returns suggest_intent_action=GLOBALSEARCH and the deep-link is
+            // content://top.rootu.lampa.atvsearch/video/<id> with EXTRA_DATA_KEY = movie|tv.
+            Intent intent = new Intent("GLOBALSEARCH", Uri.parse(item.intentUri));
+            intent.setComponent(new android.content.ComponentName(item.pkg, item.pkg + ".MainActivity"));
+            if (item.searchExtra != null) {
+                intent.putExtra(android.app.SearchManager.EXTRA_DATA_KEY, item.searchExtra);
+            }
+            startActivity(intent);
+        } catch (Throwable ignored) {
+        }
     }
 
     private void renderAppsSection() {
@@ -792,7 +859,10 @@ public class SearchActivity extends Activity {
 
         for (final Card.Item item : items) {
             final Card card = new Card(this, item, new View.OnClickListener() {
-                @Override public void onClick(View v) { openDetail(item); }
+                @Override public void onClick(View v) {
+                    if (item.searchExtra != null) openProvider(item);
+                    else openDetail(item);
+                }
             }, null, prefs, Youtube.isYoutube(item.pkg), cardW, hasPortrait);
             card.setFocusListener(new Card.FocusListener() {
                 @Override public void onFocusChange(boolean focused) {
