@@ -417,7 +417,9 @@ public class DetailActivity extends Activity {
                 if (intentUri == null || intentUri.isEmpty()) {
                     searchQuery = buildSearchQuery(item, title);
                     populateSearchApps(tmdbId);
-                    queryKinopoisk(localized != null ? localized : title, year, tmdb);
+                    String original = Tmdb.text(item, "original_title");
+                    if (original == null) original = Tmdb.text(item, "original_name");
+                    queryKinopoisk(localized != null ? localized : title, year, original);
                     queryPlex(localized != null ? localized : title);
                 }
                 if (!Youtube.isYoutube(appPackage)) {
@@ -623,7 +625,7 @@ public class DetailActivity extends Activity {
 
     /** KinoPoisk deep-links by its own id, which we do not have; find it by title via its
      *  search provider and add a "Смотреть в Кинопоиск" button when the exact title matches. */
-    private void queryKinopoisk(final String q, final String year, final double rating) {
+    private void queryKinopoisk(final String q, final String year, final String original) {
         if (q == null || q.trim().isEmpty()) return;
         final String want = q.trim();
         final String qy = (year != null && !year.trim().isEmpty()) ? want + " " + year.trim() : want;
@@ -636,17 +638,19 @@ public class DetailActivity extends Activity {
                             android.net.Uri.parse("content://ru.kinopoisk.tv.search.kinopoisk.tv/search_suggest_query"),
                             null, " ?", new String[]{qy}, null);
                     if (c == null) return;
+                    String wantOriginal = original == null ? "" : normTitle(original);
+                    boolean foreign = !wantOriginal.isEmpty() && !wantOriginal.equals(normTitle(want));
                     while (c.moveToNext()) {
                         String t = c.getString(c.getColumnIndex("suggest_text_1"));
+                        String t2 = c.getString(c.getColumnIndex("suggest_text_2"));
                         String data = c.getString(c.getColumnIndex("suggest_intent_data"));
-                        String sc = c.getString(c.getColumnIndex("suggest_rating_score"));
                         if (t == null || data == null || !data.startsWith("kpatv://")) continue;
                         if (!normTitle(t).equals(normTitle(want))) continue;
-                        double kp = 0;
-                        try { kp = Double.parseDouble(sc) / 10.0; } catch (Throwable ignored) { }
-                        // Same title can be a different film (e.g. «Джокер» 2019 vs the 2010 series);
-                        // require the KinoPoisk rating to be close to TMDB's, else it is the wrong entry.
-                        if (rating <= 0 || kp <= 0 || Math.abs(rating - kp) < 0.5) { link = data; break; }
+                        // A Russian film/series has no suggest_text_2 (no original name); a foreign
+                        // one must carry its original title, e.g. «Джокер» → "Joker".
+                        String gotOriginal = t2 == null ? "" : normTitle(t2);
+                        boolean ok = foreign ? gotOriginal.equals(wantOriginal) : gotOriginal.isEmpty();
+                        if (ok) { link = data; break; }
                     }
                 } catch (Throwable ignored) {
                 } finally {
