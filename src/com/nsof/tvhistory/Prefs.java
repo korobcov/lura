@@ -52,6 +52,17 @@ final class Prefs {
 
     void plexToken(String v) { sp.edit().putString("plex_token", v).apply(); }
 
+    java.util.Set<String> blockedSearchApps() {
+        java.util.Set<String> s = sp.getStringSet("blocked_search_apps", null);
+        return s == null ? new java.util.HashSet<String>() : new java.util.HashSet<String>(s);
+    }
+
+    void blockSearchApp(String pkg, boolean blocked) {
+        java.util.Set<String> s = blockedSearchApps();
+        if (blocked) s.add(pkg); else s.remove(pkg);
+        sp.edit().putStringSet("blocked_search_apps", s).apply();
+    }
+
     boolean showAppLabel() { return sp.getBoolean("show_app", false); }
 
     void showAppLabel(boolean v) { sp.edit().putBoolean("show_app", v).apply(); }

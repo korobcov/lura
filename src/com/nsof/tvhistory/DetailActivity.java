@@ -605,6 +605,7 @@ public class DetailActivity extends Activity {
         for (AppList.App app : AppList.launchers(this)) {
             ComponentName launch = app.launch != null ? app.launch.getComponent() : null;
             if (launch == null) continue;
+            if (prefs.blockedSearchApps().contains(app.pkg)) continue;
             // LAMPA can deep-link to the exact title by TMDB id — better than opening its search.
             if (tmdbId != null && !tmdbId.isEmpty() && "top.rootu.lampa".equals(launch.getPackageName())) {
                 addButton(makeButton(T.of("Смотреть в ") + app.label, new Runnable() {
@@ -646,7 +647,8 @@ public class DetailActivity extends Activity {
         JustWatch.lookup(this, q, tmdbId, new JustWatch.Callback() {
             @Override public void onResult(JustWatch.Result r) {
                 if (isFinishing() || r == null) return;
-                if (r.okko != null && hasApp("tv.okko.androidtv")) addOkkoButton(r.okko);
+                if (r.okko != null && hasApp("tv.okko.androidtv")
+                        && !prefs.blockedSearchApps().contains("tv.okko.androidtv")) addOkkoButton(r.okko);
             }
         });
     }
@@ -664,6 +666,7 @@ public class DetailActivity extends Activity {
      *  and match by title + original name to avoid a same-title different film. */
     private void queryKinopoisk(final String q, final String year, final String original) {
         if (q == null || q.trim().isEmpty()) return;
+        if (prefs.blockedSearchApps().contains("ru.kinopoisk.tv")) return;
         final String want = q.trim();
         final String qy = (year != null && !year.trim().isEmpty()) ? want + " " + year.trim() : want;
         new Thread(new Runnable() {
@@ -741,6 +744,7 @@ public class DetailActivity extends Activity {
     /** Look the title up on the user's Plex servers (token from settings) and add "Смотреть в Plex". */
     private void queryPlex(final String q) {
         final String token = prefs.plexToken();
+        if (prefs.blockedSearchApps().contains("com.plexapp.android")) return;
         if (q == null || q.trim().isEmpty() || token == null || token.trim().isEmpty()) return;
         Plex.search(this, q, token, new Plex.Callback() {
             @Override public void onResult(String deepLink) {

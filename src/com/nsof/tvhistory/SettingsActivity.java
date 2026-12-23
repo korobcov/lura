@@ -361,6 +361,12 @@ public class SettingsActivity extends Activity {
                                         }, "Plex-токен");
                             }
                         });
+                final int blockedCount = prefs.blockedSearchApps().size();
+                row(T.of("Запретные приложения"),
+                        blockedCount > 0 ? String.valueOf(blockedCount) : T.of("нет"),
+                        new Runnable() {
+                            @Override public void run() { askBlockedApps(); }
+                        });
                 group(T.of("Фон"));
                 choice(T.of("Фон экрана"),
                         new String[]{
@@ -1130,6 +1136,88 @@ public class SettingsActivity extends Activity {
         box.setBackground(bg);
         Ui.rtl(box);
         return box;
+    }
+
+    private void askBlockedApps() {
+        final Dialog d = new Dialog(this);
+        LinearLayout box = dialogBox();
+
+        TextView t = new TextView(this);
+        t.setText(T.of("Запретные приложения"));
+        t.setTextSize(TypedValue.COMPLEX_UNIT_SP, 19);
+        t.setTextColor(0xFFF2F2F5);
+        box.addView(t);
+
+        TextView hint = new TextView(this);
+        hint.setText(T.of("В этих приложениях не будет поиска «Где смотреть»."));
+        hint.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+        hint.setTextColor(0xFF8C96A6);
+        hint.setPadding(0, dp(6), 0, dp(10));
+        box.addView(hint);
+
+        ScrollView scroll = new ScrollView(this);
+        LinearLayout list = new LinearLayout(this);
+        list.setOrientation(LinearLayout.VERTICAL);
+        final java.util.Set<String> blocked = prefs.blockedSearchApps();
+
+        for (final AppList.App app : AppList.launchers(this)) {
+            final boolean enabled = !blocked.contains(app.pkg);
+            final LinearLayout line = new LinearLayout(this);
+            line.setOrientation(LinearLayout.HORIZONTAL);
+            line.setGravity(Gravity.CENTER_VERTICAL);
+            line.setPaddingRelative(dp(16), dp(8), dp(16), dp(8));
+            line.setFocusable(true);
+            line.setClickable(true);
+
+            final TextView name = new TextView(this);
+            name.setText(app.label);
+            name.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15.5f);
+            name.setTextColor(0xFFEDEDF0);
+            name.setLayoutParams(new LinearLayout.LayoutParams(
+                    0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+            line.addView(name);
+
+            final Switch sw = styledSwitch(enabled);
+            LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+            slp.setMarginStart(dp(10));
+            sw.setLayoutParams(slp);
+            line.addView(sw);
+
+            line.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) {
+                    boolean next = !sw.isChecked();
+                    sw.setChecked(next);
+                    prefs.blockSearchApp(app.pkg, !next);
+                }
+            });
+            line.setOnFocusChangeListener(new View.OnFocusChangeListener() {
+                @Override public void onFocusChange(View v, boolean focused) {
+                    v.setBackground(face(focused));
+                    name.setTextColor(focused ? 0xFFFFFFFF : 0xFFEDEDF0);
+                }
+            });
+
+            list.addView(line);
+        }
+
+        scroll.addView(list, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(400)));
+        box.addView(scroll);
+
+        View close = dialogButton(T.of("Готово"));
+        close.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { d.dismiss(); }
+        });
+        box.addView(close);
+
+        d.setContentView(box);
+        d.show();
+        if (d.getWindow() != null) {
+            d.getWindow().setBackgroundDrawable(new ColorDrawable(0));
+            d.getWindow().setGravity(Gravity.CENTER);
+            d.getWindow().setLayout(dp(700), LinearLayout.LayoutParams.WRAP_CONTENT);
+        }
     }
 
     private void askProxy(final boolean images) {
