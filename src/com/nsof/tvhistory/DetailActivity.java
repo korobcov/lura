@@ -753,19 +753,35 @@ public class DetailActivity extends Activity {
                     int i1 = c.getColumnIndex("suggest_text_1");
                     int i2 = c.getColumnIndex("suggest_text_2");
                     int id = c.getColumnIndex("suggest_intent_data");
+                    int iYear = c.getColumnIndex("suggest_production_year");
                     if (i1 < 0 || id < 0) return;
                     String wantOriginal = original == null ? "" : normTitle(original);
                     boolean foreign = !wantOriginal.isEmpty() && !wantOriginal.equals(normTitle(want));
+                    int wantYear = parseYear(year);
+                    String nearLink = null;
+                    String noYearLink = null;
+                    int noYearCount = 0;
                     while (c.moveToNext()) {
                         String t = c.getString(i1);
                         String t2 = i2 >= 0 ? c.getString(i2) : null;
                         String data = c.getString(id);
+                        String py = iYear >= 0 ? c.getString(iYear) : null;
                         if (t == null || data == null || !data.startsWith("kpatv://")) continue;
                         if (!normTitle(t).equals(normTitle(want))) continue;
                         String gotOriginal = t2 == null ? "" : normTitle(t2);
                         boolean ok = foreign ? gotOriginal.equals(wantOriginal) : gotOriginal.isEmpty();
-                        if (ok) { link = data; break; }
+                        if (!ok) continue;
+                        int gotYear = parseYear(py);
+                        if (wantYear > 0 && gotYear > 0) {
+                            int diff = Math.abs(gotYear - wantYear);
+                            if (diff == 0) { link = data; break; }
+                            if (diff == 1 && nearLink == null) nearLink = data;
+                        } else {
+                            if (noYearLink == null) noYearLink = data;
+                            noYearCount++;
+                        }
                     }
+                    if (link == null) link = nearLink != null ? nearLink : (noYearCount == 1 ? noYearLink : null);
                 } catch (Throwable ignored) {
                 } finally {
                     if (c != null) try { c.close(); } catch (Throwable ignored) { }
@@ -780,6 +796,18 @@ public class DetailActivity extends Activity {
                 }
             }
         }).start();
+    }
+
+    private static int parseYear(String s) {
+        if (s == null) return 0;
+        String t = s.trim();
+        if (t.length() >= 4) t = t.substring(0, 4);
+        try {
+            int y = Integer.parseInt(t);
+            return (y >= 1900 && y <= 2100) ? y : 0;
+        } catch (Exception e) {
+            return 0;
+        }
     }
 
     /** Lowercase and drop punctuation so "Бриджит Джонс: …" matches "Бриджит Джонс. …". */
