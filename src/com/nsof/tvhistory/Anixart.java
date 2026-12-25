@@ -23,16 +23,18 @@ final class Anixart {
     private static final ExecutorService POOL = Executors.newFixedThreadPool(2);
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
 
-    static void search(final Context ctx, final String title, final String original, final Callback cb) {
+    static void search(final Context ctx, final String title, final String original,
+                       final String year, final Callback cb) {
         if (title == null || title.trim().isEmpty()) {
             cb.onResult(null);
             return;
         }
         final String t = title.trim();
         final String o = original == null ? "" : original.trim();
+        final int wantYear = parseYear(year);
         POOL.execute(new Runnable() {
             @Override public void run() {
-                final String link = find(t, o);
+                final String link = find(t, o, wantYear);
                 MAIN.post(new Runnable() {
                     @Override public void run() { cb.onResult(link); }
                 });
@@ -40,23 +42,35 @@ final class Anixart {
         });
     }
 
-    private static String find(String title, String original) {
+    private static String find(String title, String original, int wantYear) {
         try {
             JSONArray content = searchReleases(title);
             if (content == null) return null;
-            String want = norm(title);
-            String wantOrig = norm(original);
+            String want = norm(stripYear(title));
+            String wantOrig = norm(stripYear(original));
+            String nearMatch = null;
+            String noYearMatch = null;
             for (int i = 0; i < content.length(); i++) {
                 JSONObject r = content.getJSONObject(i);
+                int id = r.optInt("id", 0);
+                if (id <= 0) continue;
                 String ru = r.optString("title_ru", "");
                 String orig = r.optString("title_original", "");
-                boolean match = norm(ru).equals(want)
-                        || (!wantOrig.isEmpty() && norm(orig).equals(wantOrig));
-                if (match) {
-                    int id = r.optInt("id", 0);
-                    if (id > 0) return "https://anixart.tv/release/" + id;
+                boolean titleMatch = norm(stripYear(ru)).equals(want)
+                        || (!wantOrig.isEmpty() && norm(stripYear(orig)).equals(wantOrig));
+                if (!titleMatch) continue;
+                String url = "https://anixart.tv/release/" + id;
+                int gotYear = parseYear(r.optString("year", ""));
+                if (wantYear > 0 && gotYear > 0) {
+                    int diff = Math.abs(gotYear - wantYear);
+                    if (diff == 0) return url;
+                    if (diff == 1 && nearMatch == null) nearMatch = url;
+                } else if (noYearMatch == null) {
+                    noYearMatch = url;
                 }
             }
+            if (nearMatch != null) return nearMatch;
+            return noYearMatch;
         } catch (Throwable ignored) {
         }
         return null;
@@ -87,6 +101,23 @@ final class Anixart {
             return a != null ? a : root.optJSONArray("releases");
         } finally {
             c.disconnect();
+        }
+    }
+
+    private static String stripYear(String s) {
+        if (s == null) return "";
+        return s.replaceAll("\\s*\\((?:19|20)\\d{2}\\)\\s*$", "").trim();
+    }
+
+    private static int parseYear(String s) {
+        if (s == null) return 0;
+        String t = s.trim();
+        if (t.length() >= 4) t = t.substring(0, 4);
+        try {
+            int y = Integer.parseInt(t);
+            return (y >= 1900 && y <= 2100) ? y : 0;
+        } catch (Exception e) {
+            return 0;
         }
     }
 

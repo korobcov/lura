@@ -448,7 +448,7 @@ public class DetailActivity extends Activity {
                             effTmdbId, item.optString("original_language", ""), isSeries);
                 }
                 if (!hasOpen || !"com.swiftsoft.anixartd".equals(appPackage)) {
-                    queryAnixart(localized != null ? localized : title, original, Tmdb.isAnime(item));
+                    queryAnixart(localized != null ? localized : title, original, year, Tmdb.isAnime(item));
                 }
                 if (!Youtube.isYoutube(appPackage)) {
                     String omdbTitle = Tmdb.text(item, "original_title");
@@ -863,12 +863,12 @@ public class DetailActivity extends Activity {
     }
 
     /** Look the anime up on AniXart (api.anixart.tv) and add "Смотреть в AniXart". */
-    private void queryAnixart(final String q, final String original, final boolean anime) {
+    private void queryAnixart(final String q, final String original, final String year, final boolean anime) {
         if (!anime) return;
         if (q == null || q.trim().isEmpty()) return;
         if (!SearchApps.isEnabled(this, prefs, SearchApps.PKG_ANIXART)) return;
         if (!hasApp(SearchApps.PKG_ANIXART)) return;
-        Anixart.search(this, q.trim(), original, new Anixart.Callback() {
+        Anixart.search(this, q.trim(), original, year, new Anixart.Callback() {
             @Override public void onResult(String deepLink) {
                 if (isFinishing() || deepLink == null) return;
                 addAnixartButton(deepLink);
