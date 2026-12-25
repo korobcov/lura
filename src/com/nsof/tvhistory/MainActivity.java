@@ -121,10 +121,12 @@ public class MainActivity extends Activity {
     private boolean initialFocusDone;
     private boolean resumed;
     private boolean livePrefsNeedRebuild;
+    private boolean livePrefsPending;
     private final Runnable livePrefsApply = new Runnable() {
         @Override public void run() {
             boolean full = livePrefsNeedRebuild;
             livePrefsNeedRebuild = false;
+            livePrefsPending = false;
             if (isFinishing()) return;
             if (full) {
                 T.init(prefs);
@@ -142,11 +144,32 @@ public class MainActivity extends Activity {
             }
         }
     };
+
+    /** Keys that belong strictly to Search / Detail / background internals and must never touch Home. */
+    private static boolean isIgnoredHomePref(String key) {
+        return key.equals("default_bg_refresh")
+                || key.equals("geo_ts")
+                || key.equals("search_scope")
+                || key.equals("search_bg")
+                || key.equals("search_year")
+                || key.equals("blocked_search_apps")
+                || key.equals("allowed_search_apps")
+                || key.equals("plex_token")
+                || key.equals("plex_client_id")
+                || key.equals("show_detail_genres")
+                || key.equals("click_opens_service")
+                || key.equals("check_updates")
+                || key.equals("last_update_check")
+                || key.equals("good_api_base")
+                || key.equals("meta_ttl_days")
+                || key.equals("image_cache_mb");
+    }
+
     private final android.content.SharedPreferences.OnSharedPreferenceChangeListener prefListener =
             new android.content.SharedPreferences.OnSharedPreferenceChangeListener() {
                 @Override public void onSharedPreferenceChanged(android.content.SharedPreferences sp, String key) {
                     if (key == null || resumed || isFinishing()) return;
-                    if ("default_bg_refresh".equals(key) || "geo_ts".equals(key)) return;
+                    if (isIgnoredHomePref(key)) return;
                     boolean light = key.equals("show_weather")
                             || key.startsWith("weather_")
                             || key.startsWith("geo_")
@@ -154,8 +177,16 @@ public class MainActivity extends Activity {
                             || key.equals("default_bg_theme")
                             || key.equals("wallpaper_ver")
                             || key.equals("backdrop_dim")
-                            || key.equals("show_backdrop");
+                            || key.equals("show_backdrop")
+                            || key.equals("show_tmdb")
+                            || key.equals("show_imdb")
+                            || key.equals("show_rt")
+                            || key.equals("show_meta")
+                            || key.equals("show_panel_genres")
+                            || key.equals("omdb_key")
+                            || key.startsWith("tmdb_");
                     if (!light) livePrefsNeedRebuild = true;
+                    livePrefsPending = true;
                     clockHandler.removeCallbacks(livePrefsApply);
                     clockHandler.postDelayed(livePrefsApply, 60);
                 }
@@ -364,6 +395,20 @@ public class MainActivity extends Activity {
         paintWallpaper();
         if (skipRebuildOnce) {
             skipRebuildOnce = false;
+            if (livePrefsPending) {
+                clockHandler.removeCallbacks(livePrefsApply);
+                livePrefsApply.run();
+                return;
+            }
+            if (returnToAllApps) {
+                returnToAllApps = false;
+                if (allAppsView != null) restoreFocus(allAppsView, null, false);
+            } else if (focusAppPkg != null) {
+                String pkg = focusAppPkg;
+                focusAppPkg = null;
+                View tile = appTiles.get(pkg);
+                if (tile != null) restoreFocus(tile, pkg, false);
+            }
             return;
         }
         rebuild();
@@ -832,13 +877,10 @@ public class MainActivity extends Activity {
                 selectedPkg = (String) focusAfterRebuild.getTag();
                 lastFocusedAppPkg = selectedPkg;
                 lastFocusedAllApps = false;
-            } else if (focusAfterRebuild == null && returnShelfId == null && firstAppPkg != null) {
+            } else if ((selectedPkg == null || !appTiles.containsKey(selectedPkg)) && firstAppPkg != null) {
                 selectedPkg = firstAppPkg;
                 lastFocusedAppPkg = firstAppPkg;
                 lastFocusedAllApps = false;
-            } else if ((selectedPkg == null || !appTiles.containsKey(selectedPkg)) && firstAppPkg != null) {
-                selectedPkg = firstAppPkg;
-                if (lastFocusedAppPkg == null) lastFocusedAppPkg = firstAppPkg;
             }
         }
 
@@ -2014,6 +2056,7 @@ public class MainActivity extends Activity {
         searchView = pill("🔍", T.of("Поиск"), new Runnable() {
             @Override public void run() {
                 markReturnToAppsTile();
+                skipRebuildOnce = true;
                 startActivity(new Intent(MainActivity.this, SearchActivity.class));
             }
         }, false);
@@ -2029,6 +2072,7 @@ public class MainActivity extends Activity {
         TextView gear = pill("◆", "Lura", new Runnable() {
             @Override public void run() {
                 markReturnToAppsTile();
+                skipRebuildOnce = true;
                 startActivity(new Intent(MainActivity.this, SettingsActivity.class));
             }
         }, true);
