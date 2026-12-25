@@ -27,7 +27,8 @@ final class Plex {
     private static final ExecutorService POOL = Executors.newFixedThreadPool(2);
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
 
-    static void search(final Context ctx, final List<String> titles, final String token, final Callback cb) {
+    static void search(final Context ctx, final List<String> titles, final String year,
+                       final String token, final Callback cb) {
         if (titles == null || titles.isEmpty() || token == null || token.trim().isEmpty()) {
             cb.onResult(null);
             return;
@@ -45,9 +46,10 @@ final class Plex {
             return;
         }
         final String t = token.trim();
+        final int wantYear = parseYear(year);
         POOL.execute(new Runnable() {
             @Override public void run() {
-                final String link = find(q, t);
+                final String link = find(q, wantYear, t);
                 MAIN.post(new Runnable() {
                     @Override public void run() { cb.onResult(link); }
                 });
@@ -111,7 +113,7 @@ final class Plex {
         }
     }
 
-    private static String find(List<String> titles, String token) {
+    private static String find(List<String> titles, int wantYear, String token) {
         List<String[]> serverList;
         try {
             serverList = servers(token);
@@ -121,7 +123,7 @@ final class Plex {
         for (String[] s : serverList) {
             for (String title : titles) {
                 try {
-                    String key = searchServer(s[0], token, title);
+                    String key = searchServer(s[0], token, title, wantYear);
                     if (key != null) {
                         return "plex://libraries/" + s[1] + "/unmatched/"
                                 + URLEncoder.encode("/library/metadata/" + key, "UTF-8");
@@ -170,13 +172,15 @@ final class Plex {
         return local;
     }
 
-    private static String searchServer(String serverUri, String token, String title) throws Exception {
+    private static String searchServer(String serverUri, String token, String title, int wantYear) throws Exception {
         String xml = http(serverUri + "/search?query=" + URLEncoder.encode(title, "UTF-8")
                 + "&type=1,2&X-Plex-Token=" + URLEncoder.encode(token, "UTF-8"));
         if (xml.isEmpty()) return null;
         XmlPullParser p = XmlPullParserFactory.newInstance().newPullParser();
         p.setInput(new StringReader(xml));
         String want = norm(title);
+        String nearKey = null;
+        String noYearKey = null;
         int ev;
         while ((ev = p.next()) != XmlPullParser.END_DOCUMENT) {
             if (ev == XmlPullParser.START_TAG
@@ -184,13 +188,33 @@ final class Plex {
                 String t = p.getAttributeValue(null, "title");
                 String orig = p.getAttributeValue(null, "originalTitle");
                 String key = p.getAttributeValue(null, "ratingKey");
-                if (key != null && ((t != null && norm(t).equals(want))
-                        || (orig != null && norm(orig).equals(want)))) {
-                    return key;
+                if (key == null) continue;
+                boolean titleMatch = (t != null && norm(t).equals(want))
+                        || (orig != null && norm(orig).equals(want));
+                if (!titleMatch) continue;
+                int gotYear = parseYear(p.getAttributeValue(null, "year"));
+                if (wantYear > 0 && gotYear > 0) {
+                    int diff = Math.abs(gotYear - wantYear);
+                    if (diff == 0) return key;
+                    if (diff == 1 && nearKey == null) nearKey = key;
+                } else if (noYearKey == null) {
+                    noYearKey = key;
                 }
             }
         }
-        return null;
+        return nearKey != null ? nearKey : noYearKey;
+    }
+
+    private static int parseYear(String s) {
+        if (s == null) return 0;
+        String t = s.trim();
+        if (t.length() >= 4) t = t.substring(0, 4);
+        try {
+            int y = Integer.parseInt(t);
+            return (y >= 1900 && y <= 2100) ? y : 0;
+        } catch (Exception e) {
+            return 0;
+        }
     }
 
     private static String http(String urlStr) throws Exception {

@@ -171,6 +171,83 @@ final class Tmdb {
         });
     }
 
+    /** Exact lookup by TMDB id (used when opening a search hit so same-name titles never collide). */
+    static void findById(final android.content.Context ctx, final String tmdbId,
+                         final boolean series, final Callback cb) {
+        if (tmdbId == null || tmdbId.trim().isEmpty()) {
+            cb.onResult(null);
+            return;
+        }
+        final String id = tmdbId.trim();
+        final String kind = series ? "tv" : "movie";
+        final String lang = new Prefs(ctx).tmdbLanguage();
+        final String cacheKey = "id:" + kind + ":" + id + ":" + lang;
+        JSONObject hit = CACHE.get(cacheKey);
+        if (hit != null) { cb.onResult(hit); return; }
+
+        POOL.execute(new Runnable() {
+            @Override public void run() {
+                JSONObject cachedHit = null;
+                String cached = DiskCache.readMeta(ctx, cacheKey, new Prefs(ctx).metaTtlMs());
+                if (cached != null) {
+                    try {
+                        cachedHit = new JSONObject(cached);
+                        CACHE.put(cacheKey, cachedHit);
+                    } catch (Exception ignored) {
+                    }
+                }
+                if (cachedHit != null) {
+                    final JSONObject ready = cachedHit;
+                    MAIN.post(new Runnable() {
+                        @Override public void run() { cb.onResult(ready); }
+                    });
+                    return;
+                }
+                JSONObject found = null;
+                for (String base : Proxy.apiBases(new Prefs(ctx))) {
+                    found = fetchByIdAt(ctx, base, kind, id, lang);
+                    if (found != null) {
+                        Proxy.markApi(base);
+                        CACHE.put(cacheKey, found);
+                        DiskCache.writeMeta(ctx, cacheKey, found.toString());
+                        break;
+                    }
+                }
+                final JSONObject result = found;
+                MAIN.post(new Runnable() {
+                    @Override public void run() { cb.onResult(result); }
+                });
+            }
+        });
+    }
+
+    private static JSONObject fetchByIdAt(android.content.Context ctx, String base,
+                                          String kind, String id, String language) {
+        HttpURLConnection c = null;
+        try {
+            String url = base + "/" + kind + "/" + URLEncoder.encode(id, "UTF-8")
+                    + "?api_key=" + key(ctx) + "&language=" + language;
+            c = (HttpURLConnection) new URL(url).openConnection();
+            c.setConnectTimeout(8000);
+            c.setReadTimeout(10000);
+            if (c.getResponseCode() != 200) return null;
+            StringBuilder body = new StringBuilder();
+            BufferedReader r = new BufferedReader(new InputStreamReader(c.getInputStream(), "UTF-8"));
+            String line;
+            while ((line = r.readLine()) != null) body.append(line);
+            r.close();
+            JSONObject o = new JSONObject(body.toString());
+            o.put("media_type", kind);
+            String date = o.optString("release_date", o.optString("first_air_date", ""));
+            if (date != null && date.length() >= 4) o.put("year", date.substring(0, 4));
+            return o;
+        } catch (Exception e) {
+            return null;
+        } finally {
+            if (c != null) c.disconnect();
+        }
+    }
+
     /** Fetch the English title for an exact TMDB id (cached in meta cache), e.g. for anime/foreign Plex lookup. */
     static void englishTitle(final android.content.Context ctx, final String tmdbId,
                              final boolean series, final TextCallback cb) {

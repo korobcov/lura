@@ -381,8 +381,10 @@ public class DetailActivity extends Activity {
         final double ratingOverride = getIntent().getDoubleExtra("rating", 0);
         final String backdropOverride = getIntent().getStringExtra("backdrop");
         final String tmdbId = getIntent().getStringExtra("tmdbId");
-        Tmdb.find(this, title, getIntent().getBooleanExtra("series", false), new Tmdb.Callback() {
+        final boolean seriesExtra = getIntent().getBooleanExtra("series", false);
+        Tmdb.Callback onTmdb = new Tmdb.Callback() {
             @Override public void onResult(JSONObject item) {
+                if (isFinishing()) return;
                 if (item == null) {
                     if (prefs.showBackdrop()) ImageLoader.loadBackdrop(DetailActivity.this, providerPoster, backdrop);
                     if (Youtube.isYoutube(appPackage)) {
@@ -398,7 +400,7 @@ public class DetailActivity extends Activity {
                 String localized = Tmdb.localizedTitle(item);
                 if (localized != null) name.setText(localized);
                 if (T.isArabic() && localized != null && !Tmdb.hasArabic(localized)) {
-                    Tmdb.findIn(DetailActivity.this, title, getIntent().getBooleanExtra("series", false),
+                    Tmdb.findIn(DetailActivity.this, title, seriesExtra,
                             "en-US", new android.os.Handler(getMainLooper()), new Tmdb.Callback() {
                                 @Override public void onResult(JSONObject en) {
                                     String english = Tmdb.localizedTitle(en);
@@ -443,8 +445,8 @@ public class DetailActivity extends Activity {
                 if (!hasOpen || !"com.plexapp.android".equals(appPackage)) {
                     boolean isSeries = "tv".equals(item.optString("media_type"))
                             || item.has("first_air_date")
-                            || getIntent().getBooleanExtra("series", false);
-                    queryPlex(localized != null ? localized : title, original,
+                            || seriesExtra;
+                    queryPlex(localized != null ? localized : title, original, year,
                             effTmdbId, item.optString("original_language", ""), isSeries);
                 }
                 if (!hasOpen || !"com.swiftsoft.anixartd".equals(appPackage)) {
@@ -455,8 +457,8 @@ public class DetailActivity extends Activity {
                     if (omdbTitle == null) omdbTitle = Tmdb.text(item, "original_name");
                     if (omdbTitle == null) omdbTitle = Tmdb.text(item, "title");
                     if (omdbTitle == null) omdbTitle = Tmdb.text(item, "name");
-                    Omdb.ratings(DetailActivity.this, omdbTitle, Tmdb.year(item),
-                            getIntent().getBooleanExtra("series", false), new Omdb.Callback() {
+                    Omdb.ratings(DetailActivity.this, omdbTitle, year,
+                            seriesExtra, new Omdb.Callback() {
                                 @Override public void onResult(String ratings) {
                                     if (!isFinishing()) meta.setText(metaLine(year, kind, tmdb, ratings));
                                 }
@@ -468,7 +470,12 @@ public class DetailActivity extends Activity {
                 loadYoutubeOverview();
                 loadYoutubeChannel();
             }
-        });
+        };
+        if (tmdbId != null && !tmdbId.isEmpty()) {
+            Tmdb.findById(this, tmdbId, seriesExtra, onTmdb);
+        } else {
+            Tmdb.find(this, title, seriesExtra, onTmdb);
+        }
     }
 
     private void setOverview(String text) {
@@ -807,7 +814,7 @@ public class DetailActivity extends Activity {
     /** Look the title up on the user's Plex servers (token from settings) and add "Смотреть в Plex".
      *  If not found by original/localized title and original_language != en (e.g. Japanese anime),
      *  fetch the English TMDB title by id and retry. */
-    private void queryPlex(final String localized, final String original,
+    private void queryPlex(final String localized, final String original, final String year,
                            final String tmdbId, final String origLang, final boolean series) {
         final String token = prefs.plexToken();
         if (!SearchApps.isEnabled(this, prefs, SearchApps.PKG_PLEX)) return;
@@ -818,7 +825,7 @@ public class DetailActivity extends Activity {
         if (original != null && !original.trim().isEmpty()) titles.add(original.trim());
         if (localized != null && !localized.trim().isEmpty()) titles.add(localized.trim());
         if (titles.isEmpty()) return;
-        Plex.search(this, titles, token, new Plex.Callback() {
+        Plex.search(this, titles, year, token, new Plex.Callback() {
             @Override public void onResult(String deepLink) {
                 if (isFinishing()) return;
                 if (deepLink != null) {
@@ -832,7 +839,7 @@ public class DetailActivity extends Activity {
                         String en = english.trim();
                         if (en.equalsIgnoreCase(original) || en.equalsIgnoreCase(localized)) return;
                         Plex.search(DetailActivity.this, java.util.Collections.singletonList(en),
-                                token, new Plex.Callback() {
+                                year, token, new Plex.Callback() {
                                     @Override public void onResult(String enLink) {
                                         if (!isFinishing() && enLink != null) addPlexButton(enLink);
                                     }
