@@ -300,6 +300,24 @@ final class Prefs {
 
     // — apps on the shelf —
 
+    String appSort() {
+        String saved = sp.getString("app_sort", null);
+        if (saved != null) return saved;
+        return sp.getString("app_order", "").trim().isEmpty() ? SORT_NAME : SORT_MANUAL;
+    }
+
+    void appSort(String v) { sp.edit().putString("app_sort", v).apply(); }
+
+    int appLaunchCount(String pkg) {
+        return pkg == null || pkg.isEmpty() ? 0 : sp.getInt("app_launches_" + pkg, 0);
+    }
+
+    void recordAppLaunch(String pkg) {
+        if (pkg == null || pkg.isEmpty()) return;
+        int n = sp.getInt("app_launches_" + pkg, 0) + 1;
+        sp.edit().putInt("app_launches_" + pkg, n).apply();
+    }
+
     java.util.List<String> appOrder() {
         return new java.util.ArrayList<>(java.util.Arrays.asList(
                 sp.getString("app_order", "").split("\n")));
@@ -312,7 +330,7 @@ final class Prefs {
             if (sb.length() > 0) sb.append('\n');
             sb.append(pkg);
         }
-        sp.edit().putString("app_order", sb.toString()).apply();
+        sp.edit().putString("app_order", sb.toString()).putString("app_sort", SORT_MANUAL).apply();
     }
 
     java.util.Set<String> appHidden() {

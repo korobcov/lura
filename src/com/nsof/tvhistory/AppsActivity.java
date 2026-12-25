@@ -86,7 +86,7 @@ public class AppsActivity extends Activity {
         dlp.bottomMargin = dp(18);
         root.addView(divider, dlp);
 
-        List<AppList.App> apps = AppList.launchers(this);
+        List<AppList.App> apps = AppList.launchers(this, true, prefs);
         LinearLayout row = null;
         for (int i = 0; i < apps.size(); i++) {
             if (i % COLUMNS == 0) {
@@ -167,6 +167,7 @@ public class AppsActivity extends Activity {
         });
         box.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
+                prefs.recordAppLaunch(app.pkg);
                 try {
                     startActivity(app.launch);
                 } catch (Throwable ignored) {
@@ -286,6 +287,7 @@ public class AppsActivity extends Activity {
 
     private void runAppAction(AppList.App app, int action) {
         if (action == 0) {
+            prefs.recordAppLaunch(app.pkg);
             try { startActivity(app.launch); } catch (Throwable ignored) {}
             return;
         }

@@ -960,6 +960,7 @@ public class SearchActivity extends Activity {
     }
 
     private void openApp(AppList.App app) {
+        prefs.recordAppLaunch(app.pkg);
         try {
             startActivity(app.launch);
         } catch (Throwable ignored) {

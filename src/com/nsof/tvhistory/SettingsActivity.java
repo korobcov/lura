@@ -573,6 +573,18 @@ public class SettingsActivity extends Activity {
 
             case 2:
                 group(T.of("Полка приложений"));
+                choice(T.of("Сортировка приложений"),
+                        new String[]{
+                                T.of("По имени"),
+                                T.of("По частоте запуска"),
+                                T.of("Вручную")
+                        },
+                        appSortIndex(), new Picker() {
+                            @Override public void pick(int i) {
+                                prefs.appSort(i == 1 ? Prefs.SORT_COUNT
+                                        : i == 2 ? Prefs.SORT_MANUAL : Prefs.SORT_NAME);
+                            }
+                        });
                 drillRow(T.of("Порядок приложений"), null, new Runnable() {
                     @Override public void run() {
                         level = 5;
@@ -1739,6 +1751,13 @@ public class SettingsActivity extends Activity {
     private int dimIndex() {
         String v = prefs.backdropDim();
         return Prefs.DIM_LOW.equals(v) ? 0 : Prefs.DIM_HIGH.equals(v) ? 2 : 1;
+    }
+
+    private int appSortIndex() {
+        String s = prefs.appSort();
+        if (Prefs.SORT_COUNT.equals(s)) return 1;
+        if (Prefs.SORT_MANUAL.equals(s)) return 2;
+        return 0;
     }
 
     private int scopeIndex() {

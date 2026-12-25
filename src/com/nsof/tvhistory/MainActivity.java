@@ -162,7 +162,8 @@ public class MainActivity extends Activity {
                 || key.equals("last_update_check")
                 || key.equals("good_api_base")
                 || key.equals("meta_ttl_days")
-                || key.equals("image_cache_mb");
+                || key.equals("image_cache_mb")
+                || key.startsWith("app_launches_");
     }
 
     private final android.content.SharedPreferences.OnSharedPreferenceChangeListener prefListener =
@@ -1604,7 +1605,7 @@ public class MainActivity extends Activity {
     /** The first shelf is the box itself: the apps, with "all apps" as the last tile. */
     private void addAppsRow() {
         firstAppPkg = null;
-        final List<AppList.App> apps = AppList.launchers(this, false, prefs.appOrder(), prefs.appHidden());
+        final List<AppList.App> apps = AppList.launchers(this, false, prefs);
         if (apps.isEmpty()) return;
 
         LinearLayout block = new LinearLayout(this);
@@ -1654,6 +1655,7 @@ public class MainActivity extends Activity {
             line.addView(appTile(app.pkg, app.label, app.icon,
                     new Runnable() {
                         @Override public void run() {
+                            prefs.recordAppLaunch(app.pkg);
                             try { startActivity(app.launch); } catch (Throwable ignored) {}
                         }
                     }));
@@ -1809,7 +1811,7 @@ public class MainActivity extends Activity {
             if (tag instanceof String) order.add((String) tag);
         }
         // Keep the apps hidden from this row (and not seen at all) at the end of the order.
-        for (AppList.App app : AppList.launchers(this, true, prefs.appOrder(), prefs.appHidden())) {
+        for (AppList.App app : AppList.launchers(this, true, prefs)) {
             if (!order.contains(app.pkg)) order.add(app.pkg);
         }
         prefs.appOrder(order);

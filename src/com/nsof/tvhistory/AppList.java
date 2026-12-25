@@ -33,7 +33,29 @@ final class AppList {
     private AppList() {}
 
     static List<App> launchers(Context ctx) {
-        return launchers(ctx, false, null, null);
+        return launchers(ctx, false, (List<String>) null, null);
+    }
+
+    /** Launchers sorted according to the viewer's appSort preference (name / launch count / manual). */
+    static List<App> launchers(Context ctx, boolean includeHidden, final Prefs prefs) {
+        if (prefs == null) return launchers(ctx, includeHidden, (List<String>) null, null);
+        String sort = prefs.appSort();
+        java.util.Set<String> hidden = prefs.appHidden();
+        if (Prefs.SORT_MANUAL.equals(sort)) {
+            return launchers(ctx, includeHidden, prefs.appOrder(), hidden);
+        }
+        List<App> apps = launchers(ctx, includeHidden, (List<String>) null, hidden);
+        if (Prefs.SORT_COUNT.equals(sort)) {
+            Collections.sort(apps, new Comparator<App>() {
+                @Override public int compare(App a, App b) {
+                    int ca = prefs.appLaunchCount(a.pkg);
+                    int cb = prefs.appLaunchCount(b.pkg);
+                    if (ca != cb) return cb - ca;
+                    return a.label.compareToIgnoreCase(b.label);
+                }
+            });
+        }
+        return apps;
     }
 
     /** All launchers, or only the ones shown on the shelf, in the order the viewer set. */
