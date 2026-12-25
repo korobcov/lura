@@ -440,7 +440,10 @@ public class DetailActivity extends Activity {
                     queryJustWatch(localized != null ? localized : title, effTmdbId);
                 }
                 if (!hasOpen || !"ru.kinopoisk.tv".equals(appPackage)) {
-                    queryKinopoisk(localized != null ? localized : title, year, original);
+                    boolean isSeriesKp = "tv".equals(item.optString("media_type"))
+                            || item.has("first_air_date")
+                            || seriesExtra;
+                    queryKinopoisk(localized != null ? localized : title, year, original, effTmdbId, isSeriesKp);
                 }
                 if (!hasOpen || !"com.plexapp.android".equals(appPackage)) {
                     boolean isSeries = "tv".equals(item.optString("media_type"))
@@ -735,11 +738,25 @@ public class DetailActivity extends Activity {
     }
 
     /** KinoPoisk deep-links by its own id; find it via its search provider (full coverage)
-     *  and match by title + original name to avoid a same-title different film. */
-    private void queryKinopoisk(final String q, final String year, final String original) {
+     *  and match by title + original name. For ambiguous single-word Russian titles (where the
+     *  provider returns neither year nor original title), cross-check via JustWatch by exact TMDB id. */
+    private void queryKinopoisk(final String q, final String year, final String original,
+                                final String tmdbId, final boolean series) {
         if (q == null || q.trim().isEmpty()) return;
         if (!hasApp(SearchApps.PKG_KINOPOISK) || !SearchApps.isEnabled(this, prefs, SearchApps.PKG_KINOPOISK)) return;
         final String want = q.trim();
+        final String wantOriginal = original == null ? "" : normTitle(original);
+        final boolean foreign = !wantOriginal.isEmpty() && !wantOriginal.equals(normTitle(want));
+        final boolean ambiguousRussian = !foreign && !normTitle(want).contains(" ");
+        if (ambiguousRussian && tmdbId != null && !tmdbId.isEmpty()) {
+            JustWatch.lookup(this, want, tmdbId, series, new JustWatch.Callback() {
+                @Override public void onResult(JustWatch.Result r) {
+                    if (isFinishing() || r == null || r.kinopoisk == null) return;
+                    addKinopoiskButton("kpatv://film?filmId=" + r.kinopoisk);
+                }
+            });
+            return;
+        }
         final String qy = (year != null && !year.trim().isEmpty()) ? want + " " + year.trim() : want;
         new Thread(new Runnable() {
             @Override public void run() {
@@ -755,8 +772,6 @@ public class DetailActivity extends Activity {
                     int id = c.getColumnIndex("suggest_intent_data");
                     int iYear = c.getColumnIndex("suggest_production_year");
                     if (i1 < 0 || id < 0) return;
-                    String wantOriginal = original == null ? "" : normTitle(original);
-                    boolean foreign = !wantOriginal.isEmpty() && !wantOriginal.equals(normTitle(want));
                     int wantYear = parseYear(year);
                     String nearLink = null;
                     String noYearLink = null;
@@ -791,6 +806,15 @@ public class DetailActivity extends Activity {
                     runOnUiThread(new Runnable() {
                         @Override public void run() {
                             if (!isFinishing()) addKinopoiskButton(deep);
+                        }
+                    });
+                } else if (tmdbId != null && !tmdbId.isEmpty()) {
+                    // Provider had ambiguous duplicates — fall back to exact TMDB id check via JustWatch.
+                    JustWatch.lookup(DetailActivity.this, want, tmdbId, series, new JustWatch.Callback() {
+                        @Override public void onResult(JustWatch.Result r) {
+                            if (!isFinishing() && r != null && r.kinopoisk != null) {
+                                addKinopoiskButton("kpatv://film?filmId=" + r.kinopoisk);
+                            }
                         }
                     });
                 }

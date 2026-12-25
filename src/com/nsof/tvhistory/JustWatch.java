@@ -15,10 +15,11 @@ import java.net.URL;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
-/** JustWatch lookup: by TMDB id and type, find Okko's deep-link. */
+/** JustWatch lookup: by TMDB id and type, find Okko's and KinoPoisk's deep-links. */
 final class JustWatch {
     static final class Result {
-        String okko; // okko://movie?uid=<uuid>&type=movie|serial&referrer=okkoweb
+        String okko;      // okko://movie?uid=<uuid>&type=movie|serial&referrer=okkoweb
+        String kinopoisk; // 32-hex contentId for kpatv://film?filmId=<id>
     }
 
     interface Callback { void onResult(Result r); }
@@ -81,16 +82,31 @@ final class JustWatch {
                         JSONObject o = offers.getJSONObject(j);
                         JSONObject pkg = o.optJSONObject("package");
                         if (pkg == null) continue;
-                        if ("okk".equals(pkg.optString("shortName", "")) && r.okko == null) {
+                        String sn = pkg.optString("shortName", "");
+                        if ("okk".equals(sn) && r.okko == null) {
                             r.okko = okkoFrom(o.optString("deeplinkURL", ""));
+                        } else if ("kpk".equals(sn) && r.kinopoisk == null) {
+                            r.kinopoisk = kpFrom(o.optString("standardWebURL", ""));
                         }
                     }
                 }
-                if (r.okko != null) return r;
+                if (r.okko != null || r.kinopoisk != null) return r;
             }
         } catch (Throwable ignored) {
         }
         return null;
+    }
+
+    /** https://hd.kinopoisk.ru/film/<32-hex>[?...] → <32-hex> */
+    private static String kpFrom(String web) {
+        if (web == null) return null;
+        int q = web.indexOf('?');
+        String clean = q >= 0 ? web.substring(0, q) : web;
+        if (clean.endsWith("/")) clean = clean.substring(0, clean.length() - 1);
+        int slash = clean.lastIndexOf('/');
+        if (slash < 0) return null;
+        String id = clean.substring(slash + 1);
+        return id.matches("[0-9a-f]{32}") ? id : null;
     }
 
     /** intent://movie?uid=..&type=MOVIE#Intent;… → okko://movie?uid=..&type=movie&referrer=okkoweb */
