@@ -560,7 +560,7 @@ public class SettingsActivity extends Activity {
                         new Runnable() {
                             @Override public void run() { askPlexLogin(); }
                         });
-                drillRow(T.of("Приложения в поиске"), blockedAppsSummary(), new Runnable() {
+                drillRow(T.of("Приложения в поиске"), null, new Runnable() {
                     @Override public void run() {
                         level = 8;
                         rebuild();
@@ -1686,18 +1686,23 @@ public class SettingsActivity extends Activity {
         hint(T.of("Загрузка…"));
         new Thread(new Runnable() {
             @Override public void run() {
-                final List<AppList.App> list = AppList.launchers(SettingsActivity.this);
+                final List<SearchApps.Candidate> list = SearchApps.candidates(SettingsActivity.this);
                 runOnUiThread(new Runnable() {
                     @Override public void run() {
                         if (isFinishing() || level != 8) return;
                         rows.removeAllViews();
                         rowViews.clear();
                         firstRow = null;
-                        for (AppList.App app : list) {
-                            final String pkg = app.pkg;
-                            switchRow(app.label, !prefs.blockedSearchApps().contains(pkg), new Setter() {
+                        if (list.isEmpty()) {
+                            hint(T.of("Ничего не найдено"));
+                            return;
+                        }
+                        for (SearchApps.Candidate cand : list) {
+                            final String pkg = cand.app.pkg;
+                            boolean on = SearchApps.isEnabled(SettingsActivity.this, prefs, pkg);
+                            switchRow(cand.app.label, on, new Setter() {
                                 @Override public void set(boolean v) {
-                                    prefs.blockSearchApp(pkg, !v);
+                                    SearchApps.setEnabled(prefs, pkg, v);
                                 }
                             });
                         }
@@ -1711,11 +1716,6 @@ public class SettingsActivity extends Activity {
                 });
             }
         }).start();
-    }
-
-    private String blockedAppsSummary() {
-        int count = prefs.blockedSearchApps().size();
-        return count > 0 ? T.of("скрыто: ") + count : T.of("все");
     }
 
     private String citySummary() {

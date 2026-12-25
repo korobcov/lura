@@ -75,6 +75,17 @@ final class Prefs {
         sp.edit().putStringSet("blocked_search_apps", s).apply();
     }
 
+    java.util.Set<String> allowedSearchApps() {
+        java.util.Set<String> s = sp.getStringSet("allowed_search_apps", null);
+        return s == null ? new java.util.HashSet<String>() : new java.util.HashSet<String>(s);
+    }
+
+    void allowSearchApp(String pkg, boolean allowed) {
+        java.util.Set<String> s = allowedSearchApps();
+        if (allowed) s.add(pkg); else s.remove(pkg);
+        sp.edit().putStringSet("allowed_search_apps", s).apply();
+    }
+
     boolean showAppLabel() { return sp.getBoolean("show_app", false); }
 
     void showAppLabel(boolean v) { sp.edit().putBoolean("show_app", v).apply(); }

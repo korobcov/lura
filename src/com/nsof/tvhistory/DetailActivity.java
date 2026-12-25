@@ -650,34 +650,22 @@ public class DetailActivity extends Activity {
     /** The installed apps that really support search, in the order the launcher lists them. */
     private void populateSearchApps(final String tmdbId) {
         if (appSearchRow == null) return;
-        final SearchManager sm = (SearchManager) getSystemService(Context.SEARCH_SERVICE);
-        if (sm == null) return;
-        final java.util.Set<String> blocked = prefs.blockedSearchApps();
         final boolean hasOpen = intentUri != null && !intentUri.isEmpty();
         final String skipPkg = hasOpen ? appPackage : null;
         new Thread(new Runnable() {
             @Override public void run() {
                 final java.util.List<SearchEntry> entries = new java.util.ArrayList<>();
-                for (AppList.App app : AppList.launchers(DetailActivity.this)) {
-                    ComponentName launch = app.launch != null ? app.launch.getComponent() : null;
-                    if (launch == null) continue;
-                    if (blocked.contains(app.pkg)) continue;
+                for (SearchApps.Candidate cand : SearchApps.candidates(DetailActivity.this)) {
+                    AppList.App app = cand.app;
+                    if (!SearchApps.isEnabled(DetailActivity.this, prefs, app.pkg)) continue;
                     if (skipPkg != null && skipPkg.equals(app.pkg)) continue;
                     // LAMPA can deep-link to the exact title by TMDB id — better than opening its search.
-                    if (tmdbId != null && !tmdbId.isEmpty() && "top.rootu.lampa".equals(launch.getPackageName())) {
+                    if (tmdbId != null && !tmdbId.isEmpty() && SearchApps.PKG_LAMPA.equals(app.pkg)) {
                         entries.add(new SearchEntry(T.of("Смотреть в ") + app.label, tmdbId, null));
                         continue;
                     }
-                    SearchableInfo info;
-                    try {
-                        info = sm.getSearchableInfo(launch);
-                    } catch (Exception e) {
-                        continue;
-                    }
-                    if (info == null) continue;
-                    ComponentName searchActivity = info.getSearchActivity();
-                    if (searchActivity == null) continue;
-                    entries.add(new SearchEntry(T.of("Искать в ") + app.label, null, searchActivity));
+                    if (cand.searchActivity == null) continue;
+                    entries.add(new SearchEntry(T.of("Искать в ") + app.label, null, cand.searchActivity));
                 }
                 runOnUiThread(new Runnable() {
                     @Override public void run() {
@@ -714,7 +702,7 @@ public class DetailActivity extends Activity {
 
     /** Look the title up on JustWatch by TMDB id; add «Смотреть в Okko» if Okko is installed. */
     private void queryJustWatch(final String q, final String tmdbId) {
-        if (!hasApp("tv.okko.androidtv") || prefs.blockedSearchApps().contains("tv.okko.androidtv")) return;
+        if (!hasApp(SearchApps.PKG_OKKO) || !SearchApps.isEnabled(this, prefs, SearchApps.PKG_OKKO)) return;
         boolean series = getIntent().getBooleanExtra("series", false);
         JustWatch.lookup(this, q, tmdbId, series, new JustWatch.Callback() {
             @Override public void onResult(JustWatch.Result r) {
@@ -737,7 +725,7 @@ public class DetailActivity extends Activity {
      *  and match by title + original name to avoid a same-title different film. */
     private void queryKinopoisk(final String q, final String year, final String original) {
         if (q == null || q.trim().isEmpty()) return;
-        if (!hasApp("ru.kinopoisk.tv") || prefs.blockedSearchApps().contains("ru.kinopoisk.tv")) return;
+        if (!hasApp(SearchApps.PKG_KINOPOISK) || !SearchApps.isEnabled(this, prefs, SearchApps.PKG_KINOPOISK)) return;
         final String want = q.trim();
         final String qy = (year != null && !year.trim().isEmpty()) ? want + " " + year.trim() : want;
         new Thread(new Runnable() {
@@ -819,8 +807,8 @@ public class DetailActivity extends Activity {
     /** Look the title up on the user's Plex servers (token from settings) and add "Смотреть в Plex". */
     private void queryPlex(final String localized, final String original) {
         final String token = prefs.plexToken();
-        if (prefs.blockedSearchApps().contains("com.plexapp.android")) return;
-        if (!hasApp("com.plexapp.android")) return;
+        if (!SearchApps.isEnabled(this, prefs, SearchApps.PKG_PLEX)) return;
+        if (!hasApp(SearchApps.PKG_PLEX)) return;
         if (token == null || token.trim().isEmpty()) return;
         // The library often keeps the original title (e.g. English), not the localized one.
         final java.util.List<String> titles = new java.util.ArrayList<>();
@@ -854,8 +842,8 @@ public class DetailActivity extends Activity {
     private void queryAnixart(final String q, final String original, final boolean anime) {
         if (!anime) return;
         if (q == null || q.trim().isEmpty()) return;
-        if (prefs.blockedSearchApps().contains("com.swiftsoft.anixartd")) return;
-        if (!hasApp("com.swiftsoft.anixartd")) return;
+        if (!SearchApps.isEnabled(this, prefs, SearchApps.PKG_ANIXART)) return;
+        if (!hasApp(SearchApps.PKG_ANIXART)) return;
         Anixart.search(this, q.trim(), original, new Anixart.Callback() {
             @Override public void onResult(String deepLink) {
                 if (isFinishing() || deepLink == null) return;
