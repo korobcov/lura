@@ -104,6 +104,8 @@ public class SearchActivity extends Activity {
     private boolean loadingLocal;
     private boolean pendingSearch;
     private int searchSeq;
+    private long micPermReqAt;
+    private boolean micPermRetried;
     private final List<AppList.App> apps = new ArrayList<>();
     private final List<Card.Item> media = new ArrayList<>();
 
@@ -333,6 +335,7 @@ public class SearchActivity extends Activity {
     private void startVoice() {
         if (checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)
                 != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            micPermReqAt = android.os.SystemClock.elapsedRealtime();
             requestPermissions(new String[]{android.Manifest.permission.RECORD_AUDIO}, REQ_RECORD_AUDIO);
             return;
         }
@@ -347,7 +350,18 @@ public class SearchActivity extends Activity {
                 @Override public void onEndOfSpeech() { }
                 @Override public void onError(int error) {
                     stopVoice();
-                    if (error != SpeechRecognizer.ERROR_CLIENT && !isFinishing()) {
+                    if (isFinishing()) return;
+                    if (error == SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS) {
+                        if (!micPermRetried) {
+                            micPermRetried = true;
+                            micPermReqAt = android.os.SystemClock.elapsedRealtime();
+                            requestPermissions(new String[]{android.Manifest.permission.RECORD_AUDIO}, REQ_RECORD_AUDIO);
+                        } else {
+                            openMicPermissionSettings();
+                        }
+                        return;
+                    }
+                    if (error != SpeechRecognizer.ERROR_CLIENT) {
                         Toast.makeText(SearchActivity.this, T.of("Не удалось распознать речь"),
                                 Toast.LENGTH_SHORT).show();
                     }
@@ -376,6 +390,17 @@ public class SearchActivity extends Activity {
         }
     }
 
+    private void openMicPermissionSettings() {
+        Toast.makeText(this, T.of("Разрешите доступ к микрофону в настройках приложения"),
+                Toast.LENGTH_LONG).show();
+        try {
+            Intent i = new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                    Uri.parse("package:" + getPackageName()));
+            startActivity(i);
+        } catch (Throwable ignored) {
+        }
+    }
+
     private void stopVoice() {
         if (recognizer == null) return;
         SpeechRecognizer r = recognizer;
@@ -395,9 +420,21 @@ public class SearchActivity extends Activity {
     }
 
     @Override public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
-        if (requestCode == REQ_RECORD_AUDIO && grantResults.length > 0
-                && grantResults[0] == android.content.pm.PackageManager.PERMISSION_GRANTED) {
-            startVoice();
+        if (requestCode == REQ_RECORD_AUDIO) {
+            if (grantResults.length > 0
+                    && grantResults[0] == android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                micPermRetried = false;
+                startVoice();
+            } else if (!isFinishing()) {
+                long elapsed = android.os.SystemClock.elapsedRealtime() - micPermReqAt;
+                boolean dialogSkipped = elapsed < 350
+                        || !shouldShowRequestPermissionRationale(android.Manifest.permission.RECORD_AUDIO);
+                if (dialogSkipped) {
+                    openMicPermissionSettings();
+                } else {
+                    Toast.makeText(this, T.of("Нет разрешения на микрофон"), Toast.LENGTH_SHORT).show();
+                }
+            }
         }
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
     }
