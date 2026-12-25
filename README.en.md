@@ -61,7 +61,9 @@ The **Search** button in the header opens a film/TV search:
 
 - **local database** — apps, Continue Watching, Favourites;
 - **live TMDB search** — films and series not on your shelves;
-- **voice input** and an on-screen keyboard (Russian, English, symbols).
+- **voice input** and an on-screen keyboard (Russian, English, Arabic, symbols).
+
+![Search](docs/screenshots/search.png)
 
 On the film page the **“Where to watch”** block offers buttons that open the film straight in the right app:
 
@@ -72,7 +74,7 @@ On the film page the **“Where to watch”** block offers buttons that open the
 - **“Watch in AniXart”** — when the anime is on AniXart;
 - **“Search in …”** — search in other installed apps.
 
-Which apps to skip is set under Settings → Search → Blocked apps.
+Which apps appear in “Where to watch” is set under Settings → Search → Apps in search.
 
 ### TV & HDMI-CEC inputs
 

@@ -15,11 +15,10 @@ import java.net.URL;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
-/** JustWatch lookup: by TMDB id, find Okko's deep-link and KinoPoisk's content id. */
+/** JustWatch lookup: by TMDB id and type, find Okko's deep-link. */
 final class JustWatch {
     static final class Result {
-        String okko;      // okko://movie?uid=<uuid>&type=MOVIE|SERIAL
-        String kinopoisk; // 32-hex contentId for kpatv://film?filmId=<id>
+        String okko; // okko://movie?uid=<uuid>&type=movie|serial&referrer=okkoweb
     }
 
     interface Callback { void onResult(Result r); }
@@ -34,7 +33,8 @@ final class JustWatch {
             + "{edges{node{objectType content(country:RU,language:\"ru\"){externalIds{imdbId tmdbId}}"
             + " offers(country:RU,platform:WEB){standardWebURL deeplinkURL(platform:ANDROID_TV) package{shortName}}}}}}";
 
-    static void lookup(final Context ctx, final String title, final String tmdbId, final Callback cb) {
+    static void lookup(final Context ctx, final String title, final String tmdbId,
+                       final boolean series, final Callback cb) {
         if (title == null || title.trim().isEmpty() || tmdbId == null || tmdbId.isEmpty()) {
             cb.onResult(null);
             return;
@@ -43,7 +43,7 @@ final class JustWatch {
         final String id = tmdbId.trim();
         POOL.execute(new Runnable() {
             @Override public void run() {
-                final Result r = find(t, id);
+                final Result r = find(t, id, series);
                 MAIN.post(new Runnable() {
                     @Override public void run() { cb.onResult(r); }
                 });
@@ -51,7 +51,7 @@ final class JustWatch {
         });
     }
 
-    private static Result find(String title, String tmdbId) {
+    private static Result find(String title, String tmdbId, boolean series) {
         try {
             JSONObject payload = new JSONObject();
             payload.put("query", QUERY);
@@ -61,10 +61,13 @@ final class JustWatch {
             String body = post(payload.toString());
             if (body.isEmpty()) return null;
 
+            String wantType = series ? "SHOW" : "MOVIE";
             JSONObject root = new JSONObject(body);
             JSONArray edges = root.getJSONObject("data").getJSONObject("popularTitles").getJSONArray("edges");
             for (int i = 0; i < edges.length(); i++) {
                 JSONObject node = edges.getJSONObject(i).getJSONObject("node");
+                String objType = node.optString("objectType", "");
+                if (!objType.isEmpty() && !wantType.equalsIgnoreCase(objType)) continue;
                 JSONObject content = node.optJSONObject("content");
                 if (content == null) continue;
                 JSONObject ids = content.optJSONObject("externalIds");
@@ -78,15 +81,12 @@ final class JustWatch {
                         JSONObject o = offers.getJSONObject(j);
                         JSONObject pkg = o.optJSONObject("package");
                         if (pkg == null) continue;
-                        String sn = pkg.optString("shortName", "");
-                        if ("okk".equals(sn) && r.okko == null) {
+                        if ("okk".equals(pkg.optString("shortName", "")) && r.okko == null) {
                             r.okko = okkoFrom(o.optString("deeplinkURL", ""));
-                        } else if ("kpk".equals(sn) && r.kinopoisk == null) {
-                            r.kinopoisk = kpFrom(o.optString("standardWebURL", ""));
                         }
                     }
                 }
-                if (r.okko != null || r.kinopoisk != null) return r;
+                if (r.okko != null) return r;
             }
         } catch (Throwable ignored) {
         }
@@ -104,33 +104,27 @@ final class JustWatch {
         return "okko://" + body + "&referrer=okkoweb";
     }
 
-    /** https://hd.kinopoisk.ru/film/<32-hex>  →  <32-hex> */
-    private static String kpFrom(String web) {
-        if (web == null) return null;
-        int slash = web.lastIndexOf('/');
-        if (slash < 0) return null;
-        String id = web.substring(slash + 1);
-        return id.matches("[0-9a-f]{32}") ? id : null;
-    }
-
     private static String post(String body) throws Exception {
         HttpURLConnection c = (HttpURLConnection) new URL(ENDPOINT).openConnection();
-        c.setConnectTimeout(8000);
-        c.setReadTimeout(10000);
-        c.setRequestMethod("POST");
-        c.setRequestProperty("Content-Type", "application/json");
-        c.setRequestProperty("User-Agent", "Mozilla/5.0");
-        c.setDoOutput(true);
-        OutputStream os = c.getOutputStream();
-        os.write(body.getBytes("UTF-8"));
-        os.close();
-        if (c.getResponseCode() != 200) return "";
-        BufferedReader r = new BufferedReader(new InputStreamReader(c.getInputStream(), "UTF-8"));
-        StringBuilder sb = new StringBuilder();
-        String line;
-        while ((line = r.readLine()) != null) sb.append(line).append('\n');
-        r.close();
-        c.disconnect();
-        return sb.toString();
+        try {
+            c.setConnectTimeout(8000);
+            c.setReadTimeout(10000);
+            c.setRequestMethod("POST");
+            c.setRequestProperty("Content-Type", "application/json");
+            c.setRequestProperty("User-Agent", "Mozilla/5.0");
+            c.setDoOutput(true);
+            OutputStream os = c.getOutputStream();
+            os.write(body.getBytes("UTF-8"));
+            os.close();
+            if (c.getResponseCode() != 200) return "";
+            BufferedReader r = new BufferedReader(new InputStreamReader(c.getInputStream(), "UTF-8"));
+            StringBuilder sb = new StringBuilder();
+            String line;
+            while ((line = r.readLine()) != null) sb.append(line).append('\n');
+            r.close();
+            return sb.toString();
+        } finally {
+            c.disconnect();
+        }
     }
 }

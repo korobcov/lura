@@ -20,10 +20,12 @@
 | `src/com/nsof/tvhistory/Card.java` | Карточка фильма/сериала (`2:3`) или YouTube (`16:9`), прогресс-бар, рамка фокуса |
 | `src/com/nsof/tvhistory/Row.java` | Горизонтальный ряд с выравниванием по границам карточек, правым клиппингом и перехватом `DPAD_RIGHT` |
 | `src/com/nsof/tvhistory/Panel.java` | Правая стеклянная панель деталей, полноэкранный фон TMDB и `Panel.glassColor(dim)` |
-| `src/com/nsof/tvhistory/DetailActivity.java` | Полноэкранная страница фильма/сериала с прокручиваемым описанием, прогрессом и кнопками действий |
+| `src/com/nsof/tvhistory/DetailActivity.java` | Полноэкранная страница фильма/сериала с прокручиваемым описанием, прогрессом и блоком «Где смотреть» |
+| `src/com/nsof/tvhistory/SearchActivity.java` | Экран поиска: экранная клавиатура (RU / EN / AR / символы), голосовой ввод, локальный и глобальный (TMDB) поиск |
+| `src/com/nsof/tvhistory/Plex.java`, `JustWatch.java`, `Anixart.java` | Интеграции блока «Где смотреть»: Plex (OAuth PIN + поиск по серверам), Okko через JustWatch, AniXart для аниме |
 | `src/com/nsof/tvhistory/AppsActivity.java` | Отцентрованная сетка «Все приложения» (6 колонок, отступы 48 dp) |
 | `src/com/nsof/tvhistory/TvInputsActivity.java` | Модальное окно «Входы и сигналы ТВ» с поддержкой HDMI-CEC и запуском системного ТВ-плеера |
-| `src/com/nsof/tvhistory/SettingsActivity.java` | Выезжающая справа панель настроек (4 раздела) и выбор главного экрана по умолчанию |
+| `src/com/nsof/tvhistory/SettingsActivity.java` | Выезжающая справа панель настроек (5 разделов: Главный экран, Поиск, Приложения и полки, Метаданные и сеть, Система) |
 | `src/com/nsof/tvhistory/Weather.java` | Погода в шапке: провайдеры (`Авто`, Яндекс, Yr.no, Open-Meteo, wttr.in), осадки / «без осадков», IP-геолокация |
 | `src/com/nsof/tvhistory/Tmdb.java`, `Omdb.java`, `Proxy.java`, `RatingLine.java` | Метаданные TMDB, рейтинги IMDb / Rotten Tomatoes / Metacritic через OMDb, работа через прокси |
 | `src/com/nsof/tvhistory/ImageLoader.java`, `DiskCache.java`, `PosterStore.java` | Загрузка изображений (память → `files/cache/img` → сеть), скругление на воркере, кеш метаданных (`files/cache/meta`) |

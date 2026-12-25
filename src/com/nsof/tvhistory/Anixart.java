@@ -45,10 +45,14 @@ final class Anixart {
             JSONArray content = searchReleases(title);
             if (content == null) return null;
             String want = norm(title);
+            String wantOrig = norm(original);
             for (int i = 0; i < content.length(); i++) {
                 JSONObject r = content.getJSONObject(i);
                 String ru = r.optString("title_ru", "");
-                if (norm(ru).equals(want)) {
+                String orig = r.optString("title_original", "");
+                boolean match = norm(ru).equals(want)
+                        || (!wantOrig.isEmpty() && norm(orig).equals(wantOrig));
+                if (match) {
                     int id = r.optInt("id", 0);
                     if (id > 0) return "https://anixart.tv/release/" + id;
                 }
@@ -60,29 +64,30 @@ final class Anixart {
 
     private static JSONArray searchReleases(String query) throws Exception {
         HttpURLConnection c = (HttpURLConnection) new URL("https://api.anixart.tv/search/releases/0").openConnection();
-        c.setConnectTimeout(8000);
-        c.setReadTimeout(10000);
-        c.setRequestMethod("POST");
-        c.setRequestProperty("Content-Type", "application/json");
-        c.setRequestProperty("User-Agent", "Mozilla/5.0");
-        c.setDoOutput(true);
-        OutputStream os = c.getOutputStream();
-        os.write(("{\"query\":\"" + json(query) + "\"}").getBytes("UTF-8"));
-        os.close();
-        if (c.getResponseCode() != 200) return null;
-        BufferedReader r = new BufferedReader(new InputStreamReader(c.getInputStream(), "UTF-8"));
-        StringBuilder sb = new StringBuilder();
-        String line;
-        while ((line = r.readLine()) != null) sb.append(line).append('\n');
-        r.close();
-        c.disconnect();
-        JSONObject root = new JSONObject(sb.toString());
-        JSONArray a = root.optJSONArray("content");
-        return a != null ? a : root.optJSONArray("releases");
-    }
-
-    private static String json(String s) {
-        return s.replace("\\", "\\\\").replace("\"", "\\\"");
+        try {
+            c.setConnectTimeout(8000);
+            c.setReadTimeout(10000);
+            c.setRequestMethod("POST");
+            c.setRequestProperty("Content-Type", "application/json");
+            c.setRequestProperty("User-Agent", "Mozilla/5.0");
+            c.setDoOutput(true);
+            JSONObject payload = new JSONObject();
+            payload.put("query", query);
+            OutputStream os = c.getOutputStream();
+            os.write(payload.toString().getBytes("UTF-8"));
+            os.close();
+            if (c.getResponseCode() != 200) return null;
+            BufferedReader r = new BufferedReader(new InputStreamReader(c.getInputStream(), "UTF-8"));
+            StringBuilder sb = new StringBuilder();
+            String line;
+            while ((line = r.readLine()) != null) sb.append(line).append('\n');
+            r.close();
+            JSONObject root = new JSONObject(sb.toString());
+            JSONArray a = root.optJSONArray("content");
+            return a != null ? a : root.optJSONArray("releases");
+        } finally {
+            c.disconnect();
+        }
     }
 
     private static String norm(String s) {

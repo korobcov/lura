@@ -90,14 +90,19 @@ final class Youtube {
             return;
         }
         final File cache = new File(new File(new File(host.getFilesDir(), "cache"), "yt"), id + ".channel.txt");
-        String cached = read(cache);
-        if (cached != null && !cached.trim().isEmpty()) {
-            cb.onResult(cached.trim());
-            return;
-        }
-        if (cached != null) cache.delete();
         new Thread(new Runnable() {
             @Override public void run() {
+                String cached = read(cache);
+                if (cached != null && !cached.trim().isEmpty()) {
+                    final String hit = cached.trim();
+                    host.runOnUiThread(new Runnable() {
+                        @Override public void run() {
+                            if (!host.isFinishing()) cb.onResult(hit);
+                        }
+                    });
+                    return;
+                }
+                if (cached != null) cache.delete();
                 final String text = fetchChannel(id);
                 if (text != null) write(cache, text);
                 host.runOnUiThread(new Runnable() {

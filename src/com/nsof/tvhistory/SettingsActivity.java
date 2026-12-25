@@ -35,7 +35,7 @@ import java.util.Map;
 
 /**
  * Launcher settings in a unified frosted-glass drawer on the right.
- * Top level lists the 4 launcher sections with short summaries; each drills into uniform rows,
+ * Top level lists the 5 launcher sections with short summaries; each drills into uniform rows,
  * and Back steps up one level at a time.
  */
 public class SettingsActivity extends Activity {
@@ -74,6 +74,7 @@ public class SettingsActivity extends Activity {
 
     private final Map<String, View> rowViews = new HashMap<>();
     private boolean refreshOnResume;
+    private volatile boolean plexCancelled;
 
     private String[] sections() {
         return new String[]{
@@ -190,6 +191,11 @@ public class SettingsActivity extends Activity {
         }
     }
 
+    @Override protected void onDestroy() {
+        plexCancelled = true;
+        super.onDestroy();
+    }
+
     @Override protected void onResume() {
         super.onResume();
         if (refreshOnResume) {
@@ -248,7 +254,7 @@ public class SettingsActivity extends Activity {
         }
         if (level == 8) {
             level = 1;
-            focusRow = T.of("Запретные приложения");
+            focusRow = T.of("Приложения в поиске");
             rebuild();
             return;
         }
@@ -299,7 +305,7 @@ public class SettingsActivity extends Activity {
             title.setText(T.of("Поля погоды"));
             buildWeatherFieldsRows();
         } else if (level == 8) {
-            title.setText(T.of("Запретные приложения"));
+            title.setText(T.of("Приложения в поиске"));
             buildBlockedAppsRows();
         } else {
             title.setText(secs[section]);
@@ -554,7 +560,7 @@ public class SettingsActivity extends Activity {
                         new Runnable() {
                             @Override public void run() { askPlexLogin(); }
                         });
-                drillRow(T.of("Запретные приложения"), blockedAppsSummary(), new Runnable() {
+                drillRow(T.of("Приложения в поиске"), blockedAppsSummary(), new Runnable() {
                     @Override public void run() {
                         level = 8;
                         rebuild();
@@ -1181,10 +1187,10 @@ public class SettingsActivity extends Activity {
         box.addView(hint);
 
         View cancel = dialogButton(T.of("Отмена"));
-        final boolean[] cancelled = {false};
+        plexCancelled = false;
         cancel.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
-                cancelled[0] = true;
+                plexCancelled = true;
                 d.dismiss();
             }
         });
@@ -1198,18 +1204,18 @@ public class SettingsActivity extends Activity {
             d.getWindow().setLayout(dp(700), LinearLayout.LayoutParams.WRAP_CONTENT);
         }
         d.setOnCancelListener(new android.content.DialogInterface.OnCancelListener() {
-            @Override public void onCancel(android.content.DialogInterface di) { cancelled[0] = true; }
+            @Override public void onCancel(android.content.DialogInterface di) { plexCancelled = true; }
         });
 
         final String clientId = prefs.plexClientId();
         new Thread(new Runnable() {
             @Override public void run() {
                 final String[] pin = Plex.createPin(clientId);
-                if (cancelled[0]) return;
+                if (plexCancelled || isFinishing()) return;
                 if (pin == null) {
                     SettingsActivity.this.runOnUiThread(new Runnable() {
                         @Override public void run() {
-                            if (!d.isShowing()) return;
+                            if (isFinishing() || !d.isShowing()) return;
                             status.setText(T.of("Не удалось создать код. Проверьте интернет."));
                         }
                     });
@@ -1219,21 +1225,23 @@ public class SettingsActivity extends Activity {
                 final String code = pin[1];
                 SettingsActivity.this.runOnUiThread(new Runnable() {
                     @Override public void run() {
-                        if (!d.isShowing()) return;
+                        if (isFinishing() || !d.isShowing()) return;
                         status.setText(T.of("Жду подтверждения…"));
                         codeView.setText(code);
                         codeView.setVisibility(View.VISIBLE);
                         hint.setVisibility(View.VISIBLE);
                     }
                 });
-                for (int i = 0; i < 150 && !cancelled[0]; i++) {
+                for (int i = 0; i < 150 && !plexCancelled && !isFinishing(); i++) {
                     String token = Plex.pollPin(clientId, pinId);
                     if (token != null) {
                         final String tkn = token;
                         SettingsActivity.this.runOnUiThread(new Runnable() {
                             @Override public void run() {
+                                if (isFinishing() || plexCancelled) return;
                                 prefs.plexToken(tkn);
-                                d.dismiss();
+                                if (d.isShowing()) d.dismiss();
+                                focusRow = T.of("Plex");
                                 rebuild();
                                 Toast.makeText(SettingsActivity.this, T.of("Plex подключён"), Toast.LENGTH_SHORT).show();
                             }
@@ -1248,7 +1256,7 @@ public class SettingsActivity extends Activity {
                 }
                 SettingsActivity.this.runOnUiThread(new Runnable() {
                     @Override public void run() {
-                        if (!d.isShowing()) return;
+                        if (isFinishing() || !d.isShowing()) return;
                         status.setText(T.of("Код истёк. Попробуйте ещё раз."));
                     }
                 });
@@ -1675,19 +1683,39 @@ public class SettingsActivity extends Activity {
     }
 
     private void buildBlockedAppsRows() {
-        for (AppList.App app : AppList.launchers(this)) {
-            final String pkg = app.pkg;
-            switchRow(app.label, !prefs.blockedSearchApps().contains(pkg), new Setter() {
-                @Override public void set(boolean v) {
-                    prefs.blockSearchApp(pkg, !v);
-                }
-            });
-        }
+        hint(T.of("Загрузка…"));
+        new Thread(new Runnable() {
+            @Override public void run() {
+                final List<AppList.App> list = AppList.launchers(SettingsActivity.this);
+                runOnUiThread(new Runnable() {
+                    @Override public void run() {
+                        if (isFinishing() || level != 8) return;
+                        rows.removeAllViews();
+                        rowViews.clear();
+                        firstRow = null;
+                        for (AppList.App app : list) {
+                            final String pkg = app.pkg;
+                            switchRow(app.label, !prefs.blockedSearchApps().contains(pkg), new Setter() {
+                                @Override public void set(boolean v) {
+                                    prefs.blockSearchApp(pkg, !v);
+                                }
+                            });
+                        }
+                        if (firstRow != null) {
+                            final View f = firstRow;
+                            f.post(new Runnable() {
+                                @Override public void run() { f.requestFocus(); }
+                            });
+                        }
+                    }
+                });
+            }
+        }).start();
     }
 
     private String blockedAppsSummary() {
         int count = prefs.blockedSearchApps().size();
-        return count > 0 ? String.valueOf(count) : T.of("нет");
+        return count > 0 ? T.of("скрыто: ") + count : T.of("все");
     }
 
     private String citySummary() {

@@ -2,7 +2,6 @@ package com.nsof.tvhistory;
 
 import android.app.Activity;
 import android.content.ContentResolver;
-import android.content.Context;
 import android.content.Intent;
 import android.content.pm.ApplicationInfo;
 import android.database.Cursor;
@@ -15,18 +14,12 @@ import android.os.Bundle;
 import android.speech.RecognitionListener;
 import android.speech.RecognizerIntent;
 import android.speech.SpeechRecognizer;
-import android.text.Editable;
-import android.text.InputType;
 import android.text.TextUtils;
-import android.text.TextWatcher;
 import android.util.TypedValue;
+import android.view.FocusFinder;
 import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.View;
-import android.view.inputmethod.EditorInfo;
-import android.view.inputmethod.InputMethodInfo;
-import android.view.inputmethod.InputMethodManager;
-import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.HorizontalScrollView;
 import android.widget.ImageView;
@@ -35,22 +28,21 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import org.json.JSONObject;
+
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 
-import org.json.JSONObject;
-
 /**
- * Search: a query field (clear + search buttons), a full-screen on-screen keyboard for input and,
- * after the search button is pressed, the results as poster cards. Built by hand on classic Views —
- * no leanback, no Gradle. Keyboard and results take turns: the keyboard fills the screen while
- * typing, the cards fill it once the search runs. Step 3 is local search; live TMDB comes next.
+ * Search: a query field (mic + search + clear buttons), a full-screen on-screen keyboard
+ * (RU / EN / AR / symbols) and sectioned results as poster cards with the side details panel.
  */
 public class SearchActivity extends Activity {
 
-    private static final int LAYOUT_RU = 0, LAYOUT_EN = 1, LAYOUT_SYM = 2;
+    private static final int LAYOUT_RU = 0, LAYOUT_EN = 1, LAYOUT_AR = 2, LAYOUT_SYM = 3;
     private static final int REQ_RECORD_AUDIO = 2;
 
     private static final String WATCH_NEXT = "content://android.media.tv/watch_next_program";
@@ -77,6 +69,11 @@ public class SearchActivity extends Activity {
             {"A", "S", "D", "F", "G", "H", "J", "K", "L"},
             {"Z", "X", "C", "V", "B", "N", "M"}
     };
+    private static final String[][] ROWS_AR = {
+            {"ض", "ص", "ث", "ق", "ف", "غ", "ع", "ه", "خ", "ح", "ج", "د"},
+            {"ش", "س", "ي", "ب", "ل", "ا", "ت", "ن", "م", "ك", "ط"},
+            {"ئ", "ء", "ؤ", "ر", "لا", "ى", "ة", "و", "ز", "ظ"}
+    };
     private static final String[][] ROWS_SYM = {
             {"!", "@", "#", "$", "%", "^", "&", "*", "(", ")"},
             {"-", "_", "+", "=", "/", "\\", ":", ";", "\"", "'"},
@@ -94,16 +91,19 @@ public class SearchActivity extends Activity {
     private LinearLayout keyboard;
     private ScrollView resultsScroller;
     private LinearLayout results;
+    private View loadingView;
     private View firstKey;
     private View firstResult;
     private Panel panel;
     private View micView;
-    private boolean systemIme;
     private SpeechRecognizer recognizer;
     private ImageView wallpaperView;
     private View wallpaperScrim;
 
     private boolean loaded;
+    private boolean loadingLocal;
+    private boolean pendingSearch;
+    private int searchSeq;
     private final List<AppList.App> apps = new ArrayList<>();
     private final List<Card.Item> media = new ArrayList<>();
 
@@ -112,7 +112,8 @@ public class SearchActivity extends Activity {
         prefs = new Prefs(this);
         posterStore = new PosterStore(this);
         T.init(prefs);
-        systemIme = hasSystemIme();
+        layout = T.isArabic() ? LAYOUT_AR : T.isRussian() ? LAYOUT_RU : LAYOUT_EN;
+        lastLetters = layout;
         boolean wallpaperBg = Prefs.SEARCH_BG_WALLPAPER.equals(prefs.searchBackground());
 
         FrameLayout screen = new FrameLayout(this);
@@ -154,18 +155,17 @@ public class SearchActivity extends Activity {
 
         results = new LinearLayout(this);
         results.setOrientation(LinearLayout.VERTICAL);
+        results.setClipToPadding(false);
         resultsScroller.addView(results, new ScrollView.LayoutParams(
                 ScrollView.LayoutParams.MATCH_PARENT, ScrollView.LayoutParams.WRAP_CONTENT));
 
-        if (!systemIme) {
-            keyboard = new LinearLayout(this);
-            keyboard.setOrientation(LinearLayout.VERTICAL);
-            LinearLayout.LayoutParams klp = new LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-            klp.topMargin = dp(12);
-            root.addView(keyboard, klp);
-            buildKeyboard();
-        }
+        keyboard = new LinearLayout(this);
+        keyboard.setOrientation(LinearLayout.VERTICAL);
+        LinearLayout.LayoutParams klp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        klp.topMargin = dp(12);
+        root.addView(keyboard, klp);
+        buildKeyboard();
 
         screen.addView(root, new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
@@ -176,17 +176,36 @@ public class SearchActivity extends Activity {
         });
         panel.placeAbove(root);
         boolean showPanel = prefs.showDetailsPanel();
-        results.setPadding(0, 0, showPanel ? panel.width(prefs) + dp(28) : 0, 0);
+        results.setPaddingRelative(0, 0, showPanel ? panel.width(prefs) + dp(28) : 0, dp(96));
 
         Ui.rtl(screen);
         setContentView(screen);
 
         paintWallpaper();
+        preloadLocal();
         updateQueryView();
         showKeyboard();
-        queryView.post(new Runnable() {
-            @Override public void run() { queryView.requestFocus(); }
-        });
+    }
+
+    @Override public boolean dispatchKeyEvent(KeyEvent e) {
+        if (!keyboardMode && e.getAction() == KeyEvent.ACTION_DOWN
+                && e.getKeyCode() == KeyEvent.KEYCODE_DPAD_DOWN) {
+            View cur = getCurrentFocus();
+            if (cur != null && isDescendant(results, cur)) {
+                View next = FocusFinder.getInstance().findNextFocus(results, cur, View.FOCUS_DOWN);
+                if (next == null) return true;
+            }
+        }
+        return super.dispatchKeyEvent(e);
+    }
+
+    private static boolean isDescendant(View ancestor, View v) {
+        android.view.ViewParent p = v.getParent();
+        while (p != null) {
+            if (p == ancestor) return true;
+            p = p.getParent();
+        }
+        return false;
     }
 
     private void paintWallpaper() {
@@ -212,12 +231,6 @@ public class SearchActivity extends Activity {
     }
 
     @Override public void onBackPressed() {
-        if (systemIme) {
-            InputMethodManager imm = (InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
-            if (imm != null && imm.hideSoftInputFromWindow(queryView.getWindowToken(), 0)) return;
-            super.onBackPressed();
-            return;
-        }
         if (!keyboardMode) {
             showKeyboard();
             return;
@@ -228,34 +241,35 @@ public class SearchActivity extends Activity {
     // — modes —
 
     private void showKeyboard() {
-        if (systemIme) {
-            keyboardMode = true;
-            if (panel != null) panel.hide();
-            hideIme();
-            queryView.requestFocus();
-            return;
-        }
         keyboardMode = true;
         resultsScroller.setVisibility(View.GONE);
         keyboard.setVisibility(View.VISIBLE);
         if (panel != null) panel.hide();
-        if (firstKey != null) firstKey.requestFocus();
+        final View target = firstKey;
+        if (target != null) {
+            target.post(new Runnable() {
+                @Override public void run() {
+                    if (keyboardMode) target.requestFocus();
+                }
+            });
+        }
     }
 
     private void showResults() {
         keyboardMode = false;
-        if (keyboard != null) keyboard.setVisibility(View.GONE);
+        keyboard.setVisibility(View.GONE);
         resultsScroller.setVisibility(View.VISIBLE);
-        if (systemIme) {
-            InputMethodManager imm = (InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
-            if (imm != null) imm.hideSoftInputFromWindow(queryView.getWindowToken(), 0);
-        }
+        focusFirstResult();
+    }
+
+    private void focusFirstResult() {
         final View target = firstResult;
-        if (target != null) {
-            target.post(new Runnable() {
-                @Override public void run() { target.requestFocus(); }
-            });
-        }
+        if (target == null || keyboardMode) return;
+        target.post(new Runnable() {
+            @Override public void run() {
+                if (!keyboardMode && target.isAttachedToWindow()) target.requestFocus();
+            }
+        });
     }
 
     // — query field + buttons —
@@ -273,7 +287,7 @@ public class SearchActivity extends Activity {
             @Override public void run() { startVoice(); }
         });
         LinearLayout.LayoutParams mlp = new LinearLayout.LayoutParams(dp(60), dp(52));
-        mlp.rightMargin = dp(8);
+        mlp.setMarginEnd(dp(8));
         row.addView(micView, mlp);
         if (!SpeechRecognizer.isRecognitionAvailable(this)) {
             micView.setVisibility(View.GONE);
@@ -283,76 +297,26 @@ public class SearchActivity extends Activity {
             @Override public void run() { search(); }
         });
         LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(dp(60), dp(52));
-        slp.rightMargin = dp(8);
+        slp.setMarginEnd(dp(8));
         row.addView(search, slp);
 
-        if (systemIme) {
-            EditText edit = new EditText(this);
-            edit.setSingleLine(true);
-            edit.setInputType(InputType.TYPE_CLASS_TEXT);
-            edit.setImeOptions(EditorInfo.IME_ACTION_SEARCH);
-            edit.setShowSoftInputOnFocus(false);
-            edit.setHint(T.of("Введите запрос"));
-            edit.setHintTextColor(0xFF9C9CA6);
-            edit.setTextColor(0xFFFFFFFF);
-            edit.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18);
-            edit.setPadding(dp(20), dp(14), dp(20), dp(14));
-            edit.setBackground(face(false));
-            edit.setFocusable(true);
-            edit.setClickable(true);
-            edit.setOnFocusChangeListener(new View.OnFocusChangeListener() {
-                @Override public void onFocusChange(View v, boolean focused) {
-                    v.setBackground(face(focused));
-                    if (focused) {
-                        if (panel != null) panel.hide();
-                        v.postDelayed(new Runnable() {
-                            @Override public void run() { hideIme(); }
-                        }, 150);
-                    }
-                }
-            });
-            edit.setOnClickListener(new View.OnClickListener() {
-                @Override public void onClick(View v) {
-                    InputMethodManager imm = (InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
-                    if (imm != null) imm.showSoftInput(v, InputMethodManager.SHOW_IMPLICIT);
-                }
-            });
-            edit.addTextChangedListener(new TextWatcher() {
-                @Override public void beforeTextChanged(CharSequence s, int a, int b, int c) { }
-                @Override public void onTextChanged(CharSequence s, int a, int b, int c) {
-                    query = s.toString();
-                }
-                @Override public void afterTextChanged(Editable s) { }
-            });
-            edit.setOnEditorActionListener(new TextView.OnEditorActionListener() {
-                @Override public boolean onEditorAction(TextView v, int actionId, KeyEvent event) {
-                    if (actionId == EditorInfo.IME_ACTION_SEARCH) {
-                        search();
-                        return true;
-                    }
-                    return false;
-                }
-            });
-            queryView = edit;
-        } else {
-            queryView = new TextView(this);
-            queryView.setSingleLine(true);
-            queryView.setEllipsize(TextUtils.TruncateAt.END);
-            queryView.setFocusable(true);
-            queryView.setClickable(true);
-            queryView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18);
-            queryView.setPadding(dp(20), dp(14), dp(20), dp(14));
-            queryView.setBackground(face(false));
-            queryView.setOnFocusChangeListener(new View.OnFocusChangeListener() {
-                @Override public void onFocusChange(View v, boolean focused) {
-                    v.setBackground(face(focused));
-                    if (focused && panel != null) panel.hide();
-                }
-            });
-            queryView.setOnClickListener(new View.OnClickListener() {
-                @Override public void onClick(View v) { showKeyboard(); }
-            });
-        }
+        queryView = new TextView(this);
+        queryView.setSingleLine(true);
+        queryView.setEllipsize(TextUtils.TruncateAt.END);
+        queryView.setFocusable(true);
+        queryView.setClickable(true);
+        queryView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18);
+        queryView.setPadding(dp(20), dp(14), dp(20), dp(14));
+        queryView.setBackground(face(false));
+        queryView.setOnFocusChangeListener(new View.OnFocusChangeListener() {
+            @Override public void onFocusChange(View v, boolean focused) {
+                v.setBackground(face(focused));
+                if (focused && panel != null) panel.hide();
+            }
+        });
+        queryView.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { showKeyboard(); }
+        });
         row.addView(queryView, new LinearLayout.LayoutParams(0,
                 LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
 
@@ -360,7 +324,7 @@ public class SearchActivity extends Activity {
             @Override public void run() { clear(); }
         });
         LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(dp(60), dp(52));
-        clp.leftMargin = dp(8);
+        clp.setMarginStart(dp(8));
         row.addView(clear, clp);
 
         return row;
@@ -372,7 +336,6 @@ public class SearchActivity extends Activity {
             requestPermissions(new String[]{android.Manifest.permission.RECORD_AUDIO}, REQ_RECORD_AUDIO);
             return;
         }
-        hideIme();
         try {
             if (recognizer != null) stopVoice();
             recognizer = SpeechRecognizer.createSpeechRecognizer(this);
@@ -384,15 +347,19 @@ public class SearchActivity extends Activity {
                 @Override public void onEndOfSpeech() { }
                 @Override public void onError(int error) {
                     stopVoice();
+                    if (error != SpeechRecognizer.ERROR_CLIENT && !isFinishing()) {
+                        Toast.makeText(SearchActivity.this, T.of("Не удалось распознать речь"),
+                                Toast.LENGTH_SHORT).show();
+                    }
                 }
                 @Override public void onResults(Bundle results) {
                     List<String> matches = results.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
+                    stopVoice();
                     if (matches != null && !matches.isEmpty()) {
                         query = matches.get(0);
                         updateQueryView();
+                        search();
                     }
-                    stopVoice();
-                    hideIme();
                 }
                 @Override public void onPartialResults(Bundle partialResults) { }
                 @Override public void onEvent(int eventType, Bundle params) { }
@@ -407,13 +374,6 @@ public class SearchActivity extends Activity {
             stopVoice();
             micView.setVisibility(View.GONE);
         }
-    }
-
-    private void hideIme() {
-        try {
-            InputMethodManager imm = (InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
-            if (imm != null) imm.hideSoftInputFromWindow(queryView.getWindowToken(), 0);
-        } catch (Exception ignored) { }
     }
 
     private void stopVoice() {
@@ -457,6 +417,7 @@ public class SearchActivity extends Activity {
     private String[][] contentRows() {
         switch (layout) {
             case LAYOUT_EN: return ROWS_EN;
+            case LAYOUT_AR: return ROWS_AR;
             case LAYOUT_SYM: return ROWS_SYM;
             default: return ROWS_RU;
         }
@@ -473,7 +434,7 @@ public class SearchActivity extends Activity {
                 @Override public void run() { append(ch); }
             });
             LinearLayout.LayoutParams klp = new LinearLayout.LayoutParams(dp(62), dp(58));
-            if (i > 0) klp.leftMargin = dp(6);
+            if (i > 0) klp.setMarginStart(dp(6));
             line.addView(k, klp);
         }
         return line;
@@ -493,8 +454,8 @@ public class SearchActivity extends Activity {
             @Override public void run() { append(" "); }
         });
         LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(0, dp(58), 1f);
-        slp.leftMargin = dp(8);
-        slp.rightMargin = dp(8);
+        slp.setMarginStart(dp(8));
+        slp.setMarginEnd(dp(8));
         line.addView(space, slp);
 
         View backspace = key("⌫", new Runnable() {
@@ -506,7 +467,7 @@ public class SearchActivity extends Activity {
             @Override public void run() { toggleSym(); }
         });
         LinearLayout.LayoutParams sylp = new LinearLayout.LayoutParams(dp(92), dp(58));
-        sylp.leftMargin = dp(5);
+        sylp.setMarginStart(dp(5));
         line.addView(sym, sylp);
         return line;
     }
@@ -532,14 +493,25 @@ public class SearchActivity extends Activity {
         return k;
     }
 
+    private int nextLettersLayout(int current) {
+        if (current == LAYOUT_RU) return LAYOUT_EN;
+        if (current == LAYOUT_EN) return LAYOUT_AR;
+        return LAYOUT_RU;
+    }
+
     private String langLabel() {
-        if (layout == LAYOUT_RU) return "EN";
-        if (layout == LAYOUT_EN) return "RU";
-        return lastLetters == LAYOUT_RU ? "RU" : "EN";
+        int next = layout == LAYOUT_SYM ? lastLetters : nextLettersLayout(layout);
+        if (next == LAYOUT_EN) return "EN";
+        if (next == LAYOUT_AR) return "AR";
+        return "RU";
     }
 
     private String symLabel() {
-        if (layout == LAYOUT_SYM) return lastLetters == LAYOUT_RU ? "АБВ" : "ABC";
+        if (layout == LAYOUT_SYM) {
+            if (lastLetters == LAYOUT_EN) return "ABC";
+            if (lastLetters == LAYOUT_AR) return "أبج";
+            return "АБВ";
+        }
         return "?!#";
     }
 
@@ -547,7 +519,7 @@ public class SearchActivity extends Activity {
         if (layout == LAYOUT_SYM) {
             layout = lastLetters;
         } else {
-            layout = layout == LAYOUT_RU ? LAYOUT_EN : LAYOUT_RU;
+            layout = nextLettersLayout(layout);
             lastLetters = layout;
         }
         buildKeyboard();
@@ -585,9 +557,26 @@ public class SearchActivity extends Activity {
 
     private void search() {
         if (query == null || query.trim().isEmpty()) return;
-        ensureLoaded();
+        if (!loaded) {
+            pendingSearch = true;
+            results.removeAllViews();
+            firstResult = null;
+            loadingView = hint(T.of("Поиск…"));
+            results.addView(loadingView);
+            showResults();
+            preloadLocal();
+            return;
+        }
+        pendingSearch = false;
+        runSearch();
+    }
+
+    private void runSearch() {
+        if (query == null || query.trim().isEmpty()) return;
+        final int seq = ++searchSeq;
         results.removeAllViews();
         firstResult = null;
+        loadingView = null;
 
         String scope = prefs.searchScope();
         boolean wantLocal = !Prefs.SCOPE_GLOBAL.equals(scope);
@@ -595,7 +584,9 @@ public class SearchActivity extends Activity {
 
         if (wantLocal) renderMediaSection();
         if (wantGlobal) {
-            tmdbSearch(wantLocal);
+            loadingView = hint(T.of("Поиск…"));
+            results.addView(loadingView);
+            tmdbSearch(wantLocal, seq);
         } else {
             renderAppsSection();
             maybeNothingFound();
@@ -604,14 +595,19 @@ public class SearchActivity extends Activity {
     }
 
     /** Live TMDB: titles not in the local shelves. Apps render after it, once the network answers. */
-    private void tmdbSearch(final boolean wantLocal) {
+    private void tmdbSearch(final boolean wantLocal, final int seq) {
         final String q = query.trim();
         Tmdb.searchList(this, q, new Tmdb.ListCallback() {
-            @Override public void onResults(java.util.List<JSONObject> found) {
-                if (isFinishing()) return;
+            @Override public void onResults(List<JSONObject> found) {
+                if (isFinishing() || seq != searchSeq) return;
                 if (!q.equals(query.trim())) return;
+                if (loadingView != null) {
+                    results.removeView(loadingView);
+                    loadingView = null;
+                }
+                boolean hadResult = firstResult != null;
                 if (found != null && !found.isEmpty()) {
-                    java.util.List<Card.Item> items = new java.util.ArrayList<>();
+                    List<Card.Item> items = new ArrayList<>();
                     for (JSONObject o : found) {
                         String t = Tmdb.localizedTitle(o);
                         if (t == null) continue;
@@ -621,16 +617,17 @@ public class SearchActivity extends Activity {
                 }
                 if (wantLocal) renderAppsSection();
                 maybeNothingFound();
+                if (!hadResult && firstResult != null) focusFirstResult();
             }
         });
     }
 
     private void renderMediaSection() {
-        String q = query.trim().toLowerCase(java.util.Locale.ROOT);
-        java.util.List<Card.Item> hits = new java.util.ArrayList<>();
+        String q = query.trim().toLowerCase(Locale.ROOT);
+        List<Card.Item> hits = new ArrayList<>();
         for (Card.Item item : media) {
-            String t = item.title == null ? "" : item.title.toLowerCase(java.util.Locale.ROOT);
-            String a = item.app == null ? "" : item.app.toLowerCase(java.util.Locale.ROOT);
+            String t = item.title == null ? "" : item.title.toLowerCase(Locale.ROOT);
+            String a = item.app == null ? "" : item.app.toLowerCase(Locale.ROOT);
             if (t.contains(q) || a.contains(q)) hits.add(item);
         }
         if (hits.isEmpty()) return;
@@ -638,16 +635,16 @@ public class SearchActivity extends Activity {
         results.addView(mediaShelf(hits, true), shelfLp());
     }
 
-    private void renderTmdbSection(java.util.List<Card.Item> items) {
+    private void renderTmdbSection(List<Card.Item> items) {
         results.addView(sectionHeader(T.of("Глобальный поиск")));
         results.addView(mediaShelf(items, false), shelfLp());
     }
 
     private void renderAppsSection() {
-        String q = query.trim().toLowerCase(java.util.Locale.ROOT);
-        java.util.List<AppList.App> hits = new java.util.ArrayList<>();
+        String q = query.trim().toLowerCase(Locale.ROOT);
+        List<AppList.App> hits = new ArrayList<>();
         for (AppList.App app : apps) {
-            if (app.label != null && app.label.toLowerCase(java.util.Locale.ROOT).contains(q)) hits.add(app);
+            if (app.label != null && app.label.toLowerCase(Locale.ROOT).contains(q)) hits.add(app);
         }
         if (hits.isEmpty()) return;
         results.addView(sectionHeader(T.of("Приложения")));
@@ -692,32 +689,43 @@ public class SearchActivity extends Activity {
 
     private void updateQueryView() {
         boolean empty = query == null || query.isEmpty();
-        if (systemIme) {
-            queryView.setText(empty ? "" : query);
-        } else {
-            queryView.setText(empty ? T.of("Введите запрос") : query);
-            queryView.setTextColor(empty ? 0xFF9C9CA6 : 0xFFFFFFFF);
-        }
+        queryView.setText(empty ? T.of("Введите запрос") : query);
+        queryView.setTextColor(empty ? 0xFF9C9CA6 : 0xFFFFFFFF);
     }
 
-    /** We keep our own keyboard: the system IME on TV grabs the D-pad and hides the mic. */
-    private boolean hasSystemIme() {
-        return false;
-    }
+    // — local search (off UI thread) —
 
-    // — local search —
-
-    private void ensureLoaded() {
-        if (loaded) return;
-        loaded = true;
-        apps.addAll(AppList.launchers(this));
-        Set<String> seen = new HashSet<>();
-        for (Card.Item it : loadMedia(WATCH_NEXT)) {
-            if (it.title != null && seen.add(it.title.toLowerCase(java.util.Locale.ROOT))) media.add(it);
-        }
-        for (Card.Item it : loadMedia(PREVIEW)) {
-            if (it.title != null && seen.add(it.title.toLowerCase(java.util.Locale.ROOT))) media.add(it);
-        }
+    private void preloadLocal() {
+        if (loaded || loadingLocal) return;
+        loadingLocal = true;
+        new Thread(new Runnable() {
+            @Override public void run() {
+                final List<AppList.App> loadedApps = AppList.launchers(SearchActivity.this);
+                final List<Card.Item> loadedMedia = new ArrayList<>();
+                Set<String> seen = new HashSet<>();
+                for (Card.Item it : loadMedia(WATCH_NEXT)) {
+                    if (it.title != null && seen.add(it.title.toLowerCase(Locale.ROOT))) loadedMedia.add(it);
+                }
+                for (Card.Item it : loadMedia(PREVIEW)) {
+                    if (it.title != null && seen.add(it.title.toLowerCase(Locale.ROOT))) loadedMedia.add(it);
+                }
+                runOnUiThread(new Runnable() {
+                    @Override public void run() {
+                        if (isFinishing()) return;
+                        apps.clear();
+                        apps.addAll(loadedApps);
+                        media.clear();
+                        media.addAll(loadedMedia);
+                        loaded = true;
+                        loadingLocal = false;
+                        if (pendingSearch) {
+                            pendingSearch = false;
+                            runSearch();
+                        }
+                    }
+                });
+            }
+        }).start();
     }
 
     private List<Card.Item> loadMedia(String uri) {
@@ -733,9 +741,11 @@ public class SearchActivity extends Activity {
                 ApplicationInfo ai = appInfo(pkg);
                 if (pkg != null && !pkg.isEmpty() && ai == null) continue;
                 String title = str(c, "title");
+                String channel = null;
                 if (title != null && ai != null && ai.packageName != null
                         && ai.packageName.contains("youtube")) {
-                    title = title.replaceAll("\\s+@[\\p{L}\\p{N}_.-]+\\s*$", "").trim();
+                    channel = Youtube.channelFromTitle(title);
+                    title = Youtube.stripChannel(title);
                 }
                 String intent = str(c, "intent_uri");
                 if (title == null && intent == null) continue;
@@ -750,6 +760,7 @@ public class SearchActivity extends Activity {
                         ai == null ? T.of("Другое") : label(ai), series,
                         (int) num(c, "season_display_number"), (int) num(c, "episode_display_number"),
                         str(c, "episode_title"), pkg);
+                item.channel = channel;
                 out.add(item);
             }
         } catch (Exception ignored) {
@@ -800,11 +811,11 @@ public class SearchActivity extends Activity {
             });
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                     cardW, LinearLayout.LayoutParams.WRAP_CONTENT);
-            lp.rightMargin = margin;
+            lp.setMarginEnd(margin);
             card.setLayoutParams(lp);
             line.addView(card);
             if (firstResult == null) firstResult = card;
-            if (resolveTmdb) resolvePoster(item, card);
+            if (resolveTmdb && !Youtube.isYoutube(item.pkg)) resolvePoster(item, card);
         }
         scroll.addView(line, new HorizontalScrollView.LayoutParams(
                 HorizontalScrollView.LayoutParams.WRAP_CONTENT,
@@ -821,7 +832,8 @@ public class SearchActivity extends Activity {
             return;
         }
         Tmdb.find(this, item.title, item.series, new Tmdb.Callback() {
-            @Override public void onResult(org.json.JSONObject found) {
+            @Override public void onResult(JSONObject found) {
+                if (isFinishing()) return;
                 String url = Tmdb.posterUrl(found);
                 if (url != null && !url.isEmpty()) {
                     posterStore.put(key, url, Tmdb.localizedTitle(found));
@@ -851,7 +863,7 @@ public class SearchActivity extends Activity {
             View tile = appTile(app);
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                     tileW, LinearLayout.LayoutParams.WRAP_CONTENT);
-            lp.rightMargin = margin;
+            lp.setMarginEnd(margin);
             tile.setLayoutParams(lp);
             line.addView(tile);
             if (firstResult == null) firstResult = tile;
@@ -920,6 +932,7 @@ public class SearchActivity extends Activity {
     private void openDetail(Card.Item item) {
         Intent detail = new Intent(this, DetailActivity.class);
         detail.putExtra("title", item.title);
+        detail.putExtra("intent", item.intentUri);
         detail.putExtra("app", item.app);
         detail.putExtra("poster", item.poster);
         detail.putExtra("series", item.series);

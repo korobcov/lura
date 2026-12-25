@@ -55,6 +55,7 @@ public class DetailActivity extends Activity {
     private LinearLayout appSearchRow;
     private LinearLayout buttonLine;
     private int buttonLineWidth;
+    private boolean focusedAnyButton;
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
@@ -404,12 +405,19 @@ public class DetailActivity extends Activity {
                 populateSearchApps(effTmdbId);
                 String original = Tmdb.text(item, "original_title");
                 if (original == null) original = Tmdb.text(item, "original_name");
-                queryJustWatch(localized != null ? localized : title, effTmdbId);
-                queryKinopoisk(localized != null ? localized : title, year, original);
-                if (intentUri == null || intentUri.isEmpty() || !"com.plexapp.android".equals(appPackage)) {
+                boolean hasOpen = intentUri != null && !intentUri.isEmpty();
+                if (!hasOpen || !"tv.okko.androidtv".equals(appPackage)) {
+                    queryJustWatch(localized != null ? localized : title, effTmdbId);
+                }
+                if (!hasOpen || !"ru.kinopoisk.tv".equals(appPackage)) {
+                    queryKinopoisk(localized != null ? localized : title, year, original);
+                }
+                if (!hasOpen || !"com.plexapp.android".equals(appPackage)) {
                     queryPlex(localized != null ? localized : title, original);
                 }
-                queryAnixart(localized != null ? localized : title, original, Tmdb.isAnime(item));
+                if (!hasOpen || !"com.swiftsoft.anixartd".equals(appPackage)) {
+                    queryAnixart(localized != null ? localized : title, original, Tmdb.isAnime(item));
+                }
                 if (!Youtube.isYoutube(appPackage)) {
                     String omdbTitle = Tmdb.text(item, "original_title");
                     if (omdbTitle == null) omdbTitle = Tmdb.text(item, "original_name");
@@ -512,13 +520,18 @@ public class DetailActivity extends Activity {
         b.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED);
         int w = b.getMeasuredWidth();
         int maxW = appSearchRow.getWidth();
-        if (maxW <= 0) maxW = getResources().getDisplayMetrics().widthPixels - dp(48);
+        if (maxW <= 0) {
+            maxW = Math.max(dp(320), getResources().getDisplayMetrics().widthPixels - dp(48 * 2 + 300 + 32 + 28 * 2));
+        }
         int margin = buttonLine != null && buttonLine.getChildCount() > 0 ? dp(12) : 0;
         if (buttonLine == null || buttonLineWidth + margin + w > maxW) {
             buttonLine = new LinearLayout(this);
             buttonLine.setOrientation(LinearLayout.HORIZONTAL);
             buttonLine.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
-            appSearchRow.addView(buttonLine);
+            LinearLayout.LayoutParams lineLp = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+            if (appSearchRow.getChildCount() > 0) lineLp.topMargin = dp(10);
+            appSearchRow.addView(buttonLine, lineLp);
             buttonLineWidth = 0;
             margin = 0;
         }
@@ -529,6 +542,15 @@ public class DetailActivity extends Activity {
         lp.setMarginStart(margin);
         b.setLayoutParams(lp);
         buttonLineWidth += margin + w;
+        if (!focusedAnyButton) {
+            focusedAnyButton = true;
+            final View target = b;
+            target.post(new Runnable() {
+                @Override public void run() {
+                    if (!isFinishing() && target.isAttachedToWindow()) target.requestFocus();
+                }
+            });
+        }
     }
 
     private GradientDrawable buttonFace(boolean focused) {
@@ -560,8 +582,13 @@ public class DetailActivity extends Activity {
     }
 
     private void focusPrimaryButton() {
-        if (openButton != null) openButton.requestFocus();
-        else if (firstAppButton != null) firstAppButton.requestFocus();
+        if (openButton != null) {
+            focusedAnyButton = true;
+            openButton.requestFocus();
+        } else if (firstAppButton != null) {
+            focusedAnyButton = true;
+            firstAppButton.requestFocus();
+        }
     }
 
     private String currentSearchQuery() {
@@ -581,40 +608,67 @@ public class DetailActivity extends Activity {
         }
     }
 
+    private static final class SearchEntry {
+        final String label;
+        final String lampaTmdbId;
+        final ComponentName searchActivity;
+        SearchEntry(String label, String lampaTmdbId, ComponentName searchActivity) {
+            this.label = label;
+            this.lampaTmdbId = lampaTmdbId;
+            this.searchActivity = searchActivity;
+        }
+    }
+
     /** The installed apps that really support search, in the order the launcher lists them. */
     private void populateSearchApps(final String tmdbId) {
         if (appSearchRow == null) return;
-        appSearchRow.removeAllViews();
-        buttonLine = null;
-        buttonLineWidth = 0;
-        firstAppButton = null;
-        if (openButton != null) addButton(openButton);
-        SearchManager sm = (SearchManager) getSystemService(Context.SEARCH_SERVICE);
+        final SearchManager sm = (SearchManager) getSystemService(Context.SEARCH_SERVICE);
         if (sm == null) return;
-        for (AppList.App app : AppList.launchers(this)) {
-            ComponentName launch = app.launch != null ? app.launch.getComponent() : null;
-            if (launch == null) continue;
-            if (prefs.blockedSearchApps().contains(app.pkg)) continue;
-            // LAMPA can deep-link to the exact title by TMDB id — better than opening its search.
-            if (tmdbId != null && !tmdbId.isEmpty() && "top.rootu.lampa".equals(launch.getPackageName())) {
-                addButton(makeButton(T.of("Смотреть в ") + app.label, new Runnable() {
-                    @Override public void run() { openInLampa(tmdbId); }
-                }));
-                continue;
+        final java.util.Set<String> blocked = prefs.blockedSearchApps();
+        final boolean hasOpen = intentUri != null && !intentUri.isEmpty();
+        final String skipPkg = hasOpen ? appPackage : null;
+        new Thread(new Runnable() {
+            @Override public void run() {
+                final java.util.List<SearchEntry> entries = new java.util.ArrayList<>();
+                for (AppList.App app : AppList.launchers(DetailActivity.this)) {
+                    ComponentName launch = app.launch != null ? app.launch.getComponent() : null;
+                    if (launch == null) continue;
+                    if (blocked.contains(app.pkg)) continue;
+                    if (skipPkg != null && skipPkg.equals(app.pkg)) continue;
+                    // LAMPA can deep-link to the exact title by TMDB id — better than opening its search.
+                    if (tmdbId != null && !tmdbId.isEmpty() && "top.rootu.lampa".equals(launch.getPackageName())) {
+                        entries.add(new SearchEntry(T.of("Смотреть в ") + app.label, tmdbId, null));
+                        continue;
+                    }
+                    SearchableInfo info;
+                    try {
+                        info = sm.getSearchableInfo(launch);
+                    } catch (Exception e) {
+                        continue;
+                    }
+                    if (info == null) continue;
+                    ComponentName searchActivity = info.getSearchActivity();
+                    if (searchActivity == null) continue;
+                    entries.add(new SearchEntry(T.of("Искать в ") + app.label, null, searchActivity));
+                }
+                runOnUiThread(new Runnable() {
+                    @Override public void run() {
+                        if (isFinishing() || appSearchRow == null) return;
+                        for (final SearchEntry entry : entries) {
+                            if (entry.lampaTmdbId != null) {
+                                addButton(makeButton(entry.label, new Runnable() {
+                                    @Override public void run() { openInLampa(entry.lampaTmdbId); }
+                                }));
+                            } else {
+                                addButton(makeButton(entry.label, new Runnable() {
+                                    @Override public void run() { searchIn(entry.searchActivity); }
+                                }));
+                            }
+                        }
+                    }
+                });
             }
-            SearchableInfo info;
-            try {
-                info = sm.getSearchableInfo(launch);
-            } catch (Exception e) {
-                continue;
-            }
-            if (info == null) continue;
-            final ComponentName searchActivity = info.getSearchActivity();
-            if (searchActivity == null) continue;
-            addButton(makeButton(T.of("Искать в ") + app.label, new Runnable() {
-                @Override public void run() { searchIn(searchActivity); }
-            }));
-        }
+        }).start();
     }
 
     /** Open the exact title inside LAMPA via its search-provider deep-link (content://…/video/<id>). */
@@ -630,14 +684,14 @@ public class DetailActivity extends Activity {
         }
     }
 
-    /** Look the title up on JustWatch by TMDB id; add «Смотреть в Okko» and «Смотреть в Кинопоиск»
-     *  for the services that are installed and actually have the title. */
+    /** Look the title up on JustWatch by TMDB id; add «Смотреть в Okko» if Okko is installed. */
     private void queryJustWatch(final String q, final String tmdbId) {
-        JustWatch.lookup(this, q, tmdbId, new JustWatch.Callback() {
+        if (!hasApp("tv.okko.androidtv") || prefs.blockedSearchApps().contains("tv.okko.androidtv")) return;
+        boolean series = getIntent().getBooleanExtra("series", false);
+        JustWatch.lookup(this, q, tmdbId, series, new JustWatch.Callback() {
             @Override public void onResult(JustWatch.Result r) {
                 if (isFinishing() || r == null) return;
-                if (r.okko != null && hasApp("tv.okko.androidtv")
-                        && !prefs.blockedSearchApps().contains("tv.okko.androidtv")) addOkkoButton(r.okko);
+                if (r.okko != null) addOkkoButton(r.okko);
             }
         });
     }
@@ -655,7 +709,7 @@ public class DetailActivity extends Activity {
      *  and match by title + original name to avoid a same-title different film. */
     private void queryKinopoisk(final String q, final String year, final String original) {
         if (q == null || q.trim().isEmpty()) return;
-        if (prefs.blockedSearchApps().contains("ru.kinopoisk.tv")) return;
+        if (!hasApp("ru.kinopoisk.tv") || prefs.blockedSearchApps().contains("ru.kinopoisk.tv")) return;
         final String want = q.trim();
         final String qy = (year != null && !year.trim().isEmpty()) ? want + " " + year.trim() : want;
         new Thread(new Runnable() {
@@ -667,12 +721,16 @@ public class DetailActivity extends Activity {
                             android.net.Uri.parse("content://ru.kinopoisk.tv.search.kinopoisk.tv/search_suggest_query"),
                             null, " ?", new String[]{qy}, null);
                     if (c == null) return;
+                    int i1 = c.getColumnIndex("suggest_text_1");
+                    int i2 = c.getColumnIndex("suggest_text_2");
+                    int id = c.getColumnIndex("suggest_intent_data");
+                    if (i1 < 0 || id < 0) return;
                     String wantOriginal = original == null ? "" : normTitle(original);
                     boolean foreign = !wantOriginal.isEmpty() && !wantOriginal.equals(normTitle(want));
                     while (c.moveToNext()) {
-                        String t = c.getString(c.getColumnIndex("suggest_text_1"));
-                        String t2 = c.getString(c.getColumnIndex("suggest_text_2"));
-                        String data = c.getString(c.getColumnIndex("suggest_intent_data"));
+                        String t = c.getString(i1);
+                        String t2 = i2 >= 0 ? c.getString(i2) : null;
+                        String data = c.getString(id);
                         if (t == null || data == null || !data.startsWith("kpatv://")) continue;
                         if (!normTitle(t).equals(normTitle(want))) continue;
                         String gotOriginal = t2 == null ? "" : normTitle(t2);
