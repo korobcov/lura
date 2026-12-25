@@ -533,6 +533,9 @@ public class SettingsActivity extends Activity {
                 break;
 
             case 1:
+                switchRow(T.of("Кнопка «Поиск» в шапке"), prefs.showSearch(), new Setter() {
+                    @Override public void set(boolean v) { prefs.showSearch(v); }
+                });
                 choice(T.of("Область поиска"),
                         new String[]{
                                 T.of("Только локальный"), T.of("Локальный + глобальный"),

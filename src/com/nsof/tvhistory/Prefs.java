@@ -36,6 +36,10 @@ final class Prefs {
 
     void posterSize(String v) { sp.edit().putString("poster_size", v).apply(); }
 
+    boolean showSearch() { return sp.getBoolean("show_search", true); }
+
+    void showSearch(boolean v) { sp.edit().putBoolean("show_search", v).apply(); }
+
     String searchScope() { return sp.getString("search_scope", SCOPE_BOTH); }
 
     void searchScope(String v) { sp.edit().putString("search_scope", v).apply(); }

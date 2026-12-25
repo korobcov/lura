@@ -23,6 +23,7 @@ final class T {
         EN.put("История", "History");
         EN.put("Настройки", "Settings");
         EN.put("Поиск", "Search");
+        EN.put("Кнопка «Поиск» в шапке", "Search button in header");
         EN.put("Введите запрос", "Type a query");
         EN.put("Пробел", "Space");
         EN.put("Ничего не найдено", "Nothing found");
@@ -491,6 +492,7 @@ final class T {
         AR.put("Проверить ключ", "اختبار المفتاح");
         AR.put("запрос", "طلب");
         AR.put("Поиск", "بحث");
+        AR.put("Кнопка «Поиск» в шапке", "زر البحث في الشريط العلوي");
         AR.put("Введите запрос", "اكتب للبحث");
         AR.put("Пробел", "مسافة");
         AR.put("Ничего не найдено", "لا نتائج");

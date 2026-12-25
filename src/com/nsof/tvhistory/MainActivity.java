@@ -174,6 +174,7 @@ public class MainActivity extends Activity {
                             || key.startsWith("weather_")
                             || key.startsWith("geo_")
                             || key.equals("tv_inputs_mode")
+                            || key.equals("show_search")
                             || key.equals("default_bg_theme")
                             || key.equals("wallpaper_ver")
                             || key.equals("backdrop_dim")
@@ -2100,22 +2101,37 @@ public class MainActivity extends Activity {
     }
 
     private void updateHeaderPrefs() {
+        boolean showSearch = prefs.showSearch();
+        if (searchView != null) {
+            if (searchView instanceof TextView) {
+                ((TextView) searchView).setText("🔍  " + T.of("Поиск"));
+            }
+            searchView.setVisibility(showSearch ? View.VISIBLE : View.GONE);
+        }
+        boolean showTv = false;
         if (tvInputsView != null) {
             String mode = prefs.tvInputsMode();
-            boolean show = Prefs.TV_INPUTS_SHOW.equals(mode)
+            showTv = Prefs.TV_INPUTS_SHOW.equals(mode)
                     || (!Prefs.TV_INPUTS_HIDE.equals(mode) && hasTuner());
             if (tvInputsView instanceof TextView) {
                 ((TextView) tvInputsView).setText("▣  " + T.of("ТВ и входы"));
             }
-            tvInputsView.setVisibility(show ? View.VISIBLE : View.GONE);
-            if (systemSettingsView != null && systemSettingsView.getLayoutParams() instanceof LinearLayout.LayoutParams) {
-                LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) systemSettingsView.getLayoutParams();
-                lp.leftMargin = show ? dp(10) : 0;
-                systemSettingsView.setLayoutParams(lp);
+            tvInputsView.setVisibility(showTv ? View.VISIBLE : View.GONE);
+            if (tvInputsView.getLayoutParams() instanceof LinearLayout.LayoutParams) {
+                LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) tvInputsView.getLayoutParams();
+                lp.leftMargin = showSearch ? dp(10) : 0;
+                tvInputsView.setLayoutParams(lp);
             }
         }
-        if (systemSettingsView instanceof TextView) {
-            ((TextView) systemSettingsView).setText("⚙  " + T.of("Настройки ТВ"));
+        if (systemSettingsView != null) {
+            if (systemSettingsView instanceof TextView) {
+                ((TextView) systemSettingsView).setText("⚙  " + T.of("Настройки ТВ"));
+            }
+            if (systemSettingsView.getLayoutParams() instanceof LinearLayout.LayoutParams) {
+                LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) systemSettingsView.getLayoutParams();
+                lp.leftMargin = (showSearch || showTv) ? dp(10) : 0;
+                systemSettingsView.setLayoutParams(lp);
+            }
         }
     }
 
