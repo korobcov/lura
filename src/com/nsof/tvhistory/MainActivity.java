@@ -2019,51 +2019,20 @@ public class MainActivity extends Activity {
     /** The launcher header: a big clock, the date and the weather, and the system shortcuts. */
     private View buildHeader() {
         LinearLayout header = new LinearLayout(this);
-        header.setOrientation(LinearLayout.HORIZONTAL);
-        header.setGravity(Gravity.TOP);
+        header.setOrientation(LinearLayout.VERTICAL);
         header.setPadding(dp(48), dp(24), dp(48), dp(6));
 
-        LinearLayout left = new LinearLayout(this);
-        left.setOrientation(LinearLayout.VERTICAL);
+        LinearLayout topRow = new LinearLayout(this);
+        topRow.setOrientation(LinearLayout.HORIZONTAL);
+        topRow.setGravity(Gravity.TOP);
+
         clockView = new TextView(this);
         clockView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 52);
         clockView.setTextColor(0xFFFFFFFF);
         clockView.setIncludeFontPadding(false);
         clockView.setTypeface(android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.BOLD));
         clockView.setShadowLayer(dp(6), 0, dp(2), 0xAA000000);
-        left.addView(clockView);
-
-        LinearLayout line = new LinearLayout(this);
-        line.setOrientation(LinearLayout.HORIZONTAL);
-        line.setGravity(Gravity.CENTER_VERTICAL);
-        line.setPadding(0, dp(6), 0, 0);
-        dateView = new TextView(this);
-        dateView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
-        dateView.setTextColor(0xFFF1F5F9);
-        dateView.setTypeface(android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.NORMAL));
-        dateView.setShadowLayer(dp(4), 0, dp(1), 0xD9000000);
-        line.addView(dateView);
-        weatherView = new TextView(this);
-        weatherView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
-        weatherView.setTextColor(0xFFF1F5F9);
-        weatherView.setTypeface(android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.NORMAL));
-        weatherView.setShadowLayer(dp(4), 0, dp(1), 0xD9000000);
-        weatherView.setSingleLine(true);
-        weatherView.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        weatherView.setPadding(dp(12), 0, dp(16), 0);
-        line.addView(weatherView);
-        left.addView(line);
-        weatherSubView = new TextView(this);
-        weatherSubView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
-        weatherSubView.setTextColor(0xFFE2E8F0);
-        weatherSubView.setTypeface(android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.NORMAL));
-        weatherSubView.setShadowLayer(dp(4), 0, dp(1), 0xD9000000);
-        weatherSubView.setSingleLine(true);
-        weatherSubView.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        weatherSubView.setPadding(0, dp(2), dp(8), 0);
-        weatherSubView.setVisibility(View.GONE);
-        left.addView(weatherSubView);
-        header.addView(left, new LinearLayout.LayoutParams(0,
+        topRow.addView(clockView, new LinearLayout.LayoutParams(0,
                 LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
 
         LinearLayout buttons = new LinearLayout(this);
@@ -2094,7 +2063,43 @@ public class MainActivity extends Activity {
         }, true);
         buttons.addView(gear);
         gearView = gear;
-        header.addView(buttons);
+        topRow.addView(buttons);
+        header.addView(topRow, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+
+        LinearLayout line = new LinearLayout(this);
+        line.setOrientation(LinearLayout.HORIZONTAL);
+        line.setGravity(Gravity.CENTER_VERTICAL);
+        line.setPadding(0, dp(6), 0, 0);
+        dateView = new TextView(this);
+        dateView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
+        dateView.setTextColor(0xFFF1F5F9);
+        dateView.setTypeface(android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.NORMAL));
+        dateView.setShadowLayer(dp(4), 0, dp(1), 0xD9000000);
+        line.addView(dateView);
+        weatherView = new TextView(this);
+        weatherView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
+        weatherView.setTextColor(0xFFF1F5F9);
+        weatherView.setTypeface(android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.NORMAL));
+        weatherView.setShadowLayer(dp(4), 0, dp(1), 0xD9000000);
+        weatherView.setSingleLine(true);
+        weatherView.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        weatherView.setPadding(dp(12), 0, dp(16), 0);
+        line.addView(weatherView);
+        header.addView(line, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+
+        weatherSubView = new TextView(this);
+        weatherSubView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+        weatherSubView.setTextColor(0xFFE2E8F0);
+        weatherSubView.setTypeface(android.graphics.Typeface.create("sans-serif", android.graphics.Typeface.NORMAL));
+        weatherSubView.setShadowLayer(dp(4), 0, dp(1), 0xD9000000);
+        weatherSubView.setSingleLine(true);
+        weatherSubView.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        weatherSubView.setPadding(0, dp(2), 0, 0);
+        weatherSubView.setVisibility(View.GONE);
+        header.addView(weatherSubView, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
 
         updateHeaderPrefs();
         updateClock();
