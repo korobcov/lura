@@ -628,16 +628,21 @@ public class DetailActivity extends Activity {
                 ? searchQuery : getIntent().getStringExtra("title");
     }
 
+    private void launchExternal(Intent intent) {
+        try {
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            startActivity(intent);
+        } catch (Throwable ignored) {
+        }
+    }
+
     private void searchIn(ComponentName searchActivity) {
         Intent intent = new Intent(Intent.ACTION_SEARCH);
         intent.setComponent(searchActivity);
         String q = currentSearchQuery();
         intent.putExtra(SearchManager.QUERY, q);
         intent.putExtra(Intent.EXTRA_TEXT, q);
-        try {
-            startActivity(intent);
-        } catch (Exception ignored) {
-        }
+        launchExternal(intent);
     }
 
     private static final class SearchEntry {
@@ -693,15 +698,12 @@ public class DetailActivity extends Activity {
 
     /** Open the exact title inside LAMPA via its search-provider deep-link (content://…/video/<id>). */
     private void openInLampa(String id) {
-        try {
-            Intent intent = new Intent("GLOBALSEARCH",
-                    android.net.Uri.parse("content://top.rootu.lampa.atvsearch/video/" + id));
-            intent.setComponent(new ComponentName("top.rootu.lampa", "top.rootu.lampa.MainActivity"));
-            intent.putExtra(SearchManager.EXTRA_DATA_KEY,
-                    getIntent().getBooleanExtra("series", false) ? "tv" : "movie");
-            startActivity(intent);
-        } catch (Throwable ignored) {
-        }
+        Intent intent = new Intent("GLOBALSEARCH",
+                android.net.Uri.parse("content://top.rootu.lampa.atvsearch/video/" + id));
+        intent.setComponent(new ComponentName("top.rootu.lampa", "top.rootu.lampa.MainActivity"));
+        intent.putExtra(SearchManager.EXTRA_DATA_KEY,
+                getIntent().getBooleanExtra("series", false) ? "tv" : "movie");
+        launchExternal(intent);
     }
 
     /** Look the title up on JustWatch by TMDB id; add «Смотреть в Okko» if Okko is installed. */
@@ -787,10 +789,7 @@ public class DetailActivity extends Activity {
     }
 
     private void openInKinopoisk(String deepLink) {
-        try {
-            startActivity(new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(deepLink)));
-        } catch (Throwable ignored) {
-        }
+        launchExternal(new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(deepLink)));
     }
 
     private void addOkkoButton(final String deepLink) {
@@ -802,10 +801,7 @@ public class DetailActivity extends Activity {
     }
 
     private void openInOkko(String deepLink) {
-        try {
-            startActivity(new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(deepLink)));
-        } catch (Throwable ignored) {
-        }
+        launchExternal(new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(deepLink)));
     }
 
     /** Look the title up on the user's Plex servers (token from settings) and add "Смотреть в Plex".
@@ -856,10 +852,7 @@ public class DetailActivity extends Activity {
     }
 
     private void openInPlex(String deepLink) {
-        try {
-            startActivity(new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(deepLink)));
-        } catch (Throwable ignored) {
-        }
+        launchExternal(new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(deepLink)));
     }
 
     /** Look the anime up on AniXart (api.anixart.tv) and add "Смотреть в AniXart". */
@@ -884,10 +877,9 @@ public class DetailActivity extends Activity {
     }
 
     private void openInAnixart(String deepLink) {
-        try {
-            startActivity(new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(deepLink)));
-        } catch (Throwable ignored) {
-        }
+        Intent intent = new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(deepLink));
+        intent.setPackage(SearchApps.PKG_ANIXART);
+        launchExternal(intent);
     }
 
     private boolean pageSupported() {
