@@ -1535,18 +1535,7 @@ public class MainActivity extends Activity {
                 break;
             }
         }
-        Intent detail = new Intent(this, DetailActivity.class);
-        detail.putExtra("title", item.title);
-        detail.putExtra("intent", item.intentUri);
-        detail.putExtra("app", item.app);
-        detail.putExtra("poster", item.poster);
-        detail.putExtra("series", item.series);
-        detail.putExtra("season", item.season);
-        detail.putExtra("episode", item.episode);
-        detail.putExtra("episodeTitle", item.episodeTitle);
-        detail.putExtra("pkg", item.pkg);
-        detail.putExtra("position", item.position);
-        detail.putExtra("duration", item.duration);
+        Intent detail = DetailActivity.intent(this, item);
         if (prefs.clickOpensService()) detail.putExtra("openNow", true);
         // Coming back from a title page changes nothing on the shelves: rebuilding them made every
         // poster blink while it was fetched again.

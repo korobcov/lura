@@ -29,6 +29,7 @@ final class T {
         EN.put("Искать через Google", "Search with Google");
         EN.put("Искать в ", "Search in ");
         EN.put("Смотреть в ", "Watch in ");
+        EN.put("Смотреть", "Watch");
         EN.put("Область поиска", "Search scope");
         EN.put("Только локальный", "Local only");
         EN.put("Локальный + глобальный", "Local + global");
@@ -494,6 +495,7 @@ final class T {
         AR.put("Искать через Google", "ابحث في Google");
         AR.put("Искать в ", "ابحث في ");
         AR.put("Смотреть в ", "شاهد في ");
+        AR.put("Смотреть", "شاهد");
         AR.put("Область поиска", "نطاق البحث");
         AR.put("Только локальный", "محلي فقط");
         AR.put("Локальный + глобальный", "محلي + عام");

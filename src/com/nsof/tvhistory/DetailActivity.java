@@ -57,6 +57,28 @@ public class DetailActivity extends Activity {
     private int buttonLineWidth;
     private boolean focusedAnyButton;
 
+    /** Build an intent to open this unified title page from any screen (home shelves or search). */
+    static Intent intent(Context ctx, Card.Item item) {
+        Intent detail = new Intent(ctx, DetailActivity.class);
+        detail.putExtra("title", item.title);
+        detail.putExtra("intent", item.intentUri);
+        detail.putExtra("app", item.app);
+        detail.putExtra("poster", item.poster);
+        detail.putExtra("series", item.series);
+        detail.putExtra("season", item.season);
+        detail.putExtra("episode", item.episode);
+        detail.putExtra("episodeTitle", item.episodeTitle);
+        detail.putExtra("pkg", item.pkg);
+        detail.putExtra("position", item.position);
+        detail.putExtra("duration", item.duration);
+        if (item.year != null) detail.putExtra("year", item.year);
+        if (item.overview != null) detail.putExtra("overview", item.overview);
+        if (item.tmdbRating > 0) detail.putExtra("rating", item.tmdbRating);
+        if (item.backdrop != null) detail.putExtra("backdrop", item.backdrop);
+        if (item.tmdbId != null) detail.putExtra("tmdbId", item.tmdbId);
+        return detail;
+    }
+
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
         prefs = new Prefs(this);
@@ -112,6 +134,12 @@ public class DetailActivity extends Activity {
         FrameLayout posterBox = buildPosterBox();
         root.addView(posterBox);
         ImageLoader.loadFill(this, providerPoster, poster);
+        if (prefs.showBackdrop()) {
+            String initialBg = getIntent().getStringExtra("backdrop");
+            if (initialBg != null && !initialBg.isEmpty()) {
+                ImageLoader.loadBackdrop(this, initialBg, backdrop);
+            }
+        }
 
         LinearLayout card = buildDetailsCard(title);
         root.addView(card);
@@ -274,8 +302,8 @@ public class DetailActivity extends Activity {
         card.addView(appSearchRow);
 
         if (intentUri != null && !intentUri.isEmpty()) {
-            String openLabel = "▶  " + (appName == null
-                    ? T.of("Перейти в приложение") : T.of("Перейти в ") + appName);
+            String openLabel = appName == null
+                    ? T.of("Смотреть") : T.of("Смотреть в ") + appName;
             openButton = makeButton(openLabel, new Runnable() {
                 @Override public void run() { openService(); }
             });

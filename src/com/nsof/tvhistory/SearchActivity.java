@@ -930,24 +930,7 @@ public class SearchActivity extends Activity {
     }
 
     private void openDetail(Card.Item item) {
-        Intent detail = new Intent(this, DetailActivity.class);
-        detail.putExtra("title", item.title);
-        detail.putExtra("intent", item.intentUri);
-        detail.putExtra("app", item.app);
-        detail.putExtra("poster", item.poster);
-        detail.putExtra("series", item.series);
-        detail.putExtra("season", item.season);
-        detail.putExtra("episode", item.episode);
-        detail.putExtra("episodeTitle", item.episodeTitle);
-        detail.putExtra("pkg", item.pkg);
-        detail.putExtra("position", item.position);
-        detail.putExtra("duration", item.duration);
-        detail.putExtra("year", item.year);
-        detail.putExtra("overview", item.overview);
-        detail.putExtra("rating", item.tmdbRating);
-        detail.putExtra("backdrop", item.backdrop);
-        detail.putExtra("tmdbId", item.tmdbId);
-        startActivity(detail);
+        startActivity(DetailActivity.intent(this, item));
     }
 
     // — helpers —
