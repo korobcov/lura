@@ -441,7 +441,11 @@ public class DetailActivity extends Activity {
                     queryKinopoisk(localized != null ? localized : title, year, original);
                 }
                 if (!hasOpen || !"com.plexapp.android".equals(appPackage)) {
-                    queryPlex(localized != null ? localized : title, original);
+                    boolean isSeries = "tv".equals(item.optString("media_type"))
+                            || item.has("first_air_date")
+                            || getIntent().getBooleanExtra("series", false);
+                    queryPlex(localized != null ? localized : title, original,
+                            effTmdbId, item.optString("original_language", ""), isSeries);
                 }
                 if (!hasOpen || !"com.swiftsoft.anixartd".equals(appPackage)) {
                     queryAnixart(localized != null ? localized : title, original, Tmdb.isAnime(item));
@@ -804,8 +808,11 @@ public class DetailActivity extends Activity {
         }
     }
 
-    /** Look the title up on the user's Plex servers (token from settings) and add "Смотреть в Plex". */
-    private void queryPlex(final String localized, final String original) {
+    /** Look the title up on the user's Plex servers (token from settings) and add "Смотреть в Plex".
+     *  If not found by original/localized title and original_language != en (e.g. Japanese anime),
+     *  fetch the English TMDB title by id and retry. */
+    private void queryPlex(final String localized, final String original,
+                           final String tmdbId, final String origLang, final boolean series) {
         final String token = prefs.plexToken();
         if (!SearchApps.isEnabled(this, prefs, SearchApps.PKG_PLEX)) return;
         if (!hasApp(SearchApps.PKG_PLEX)) return;
@@ -817,8 +824,25 @@ public class DetailActivity extends Activity {
         if (titles.isEmpty()) return;
         Plex.search(this, titles, token, new Plex.Callback() {
             @Override public void onResult(String deepLink) {
-                if (isFinishing() || deepLink == null) return;
-                addPlexButton(deepLink);
+                if (isFinishing()) return;
+                if (deepLink != null) {
+                    addPlexButton(deepLink);
+                    return;
+                }
+                if (tmdbId == null || tmdbId.isEmpty() || "en".equalsIgnoreCase(origLang)) return;
+                Tmdb.englishTitle(DetailActivity.this, tmdbId, series, new Tmdb.TextCallback() {
+                    @Override public void onResult(String english) {
+                        if (isFinishing() || english == null || english.trim().isEmpty()) return;
+                        String en = english.trim();
+                        if (en.equalsIgnoreCase(original) || en.equalsIgnoreCase(localized)) return;
+                        Plex.search(DetailActivity.this, java.util.Collections.singletonList(en),
+                                token, new Plex.Callback() {
+                                    @Override public void onResult(String enLink) {
+                                        if (!isFinishing() && enLink != null) addPlexButton(enLink);
+                                    }
+                                });
+                    }
+                });
             }
         });
     }

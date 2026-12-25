@@ -33,7 +33,13 @@ final class Plex {
             return;
         }
         final List<String> q = new ArrayList<>();
-        for (String s : titles) if (s != null && !s.trim().isEmpty()) q.add(s.trim());
+        java.util.Set<String> seen = new java.util.HashSet<>();
+        for (String s : titles) {
+            if (s == null) continue;
+            String trimmed = s.trim();
+            if (trimmed.isEmpty()) continue;
+            if (seen.add(norm(trimmed))) q.add(trimmed);
+        }
         if (q.isEmpty()) {
             cb.onResult(null);
             return;
@@ -176,8 +182,12 @@ final class Plex {
             if (ev == XmlPullParser.START_TAG
                     && ("Video".equals(p.getName()) || "Directory".equals(p.getName()))) {
                 String t = p.getAttributeValue(null, "title");
+                String orig = p.getAttributeValue(null, "originalTitle");
                 String key = p.getAttributeValue(null, "ratingKey");
-                if (t != null && key != null && norm(t).equals(want)) return key;
+                if (key != null && ((t != null && norm(t).equals(want))
+                        || (orig != null && norm(orig).equals(want)))) {
+                    return key;
+                }
             }
         }
         return null;

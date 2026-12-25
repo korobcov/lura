@@ -52,6 +52,7 @@ final class Tmdb {
 
     interface Callback { void onResult(JSONObject result); }
     interface ListCallback { void onResults(java.util.List<JSONObject> results); }
+    interface TextCallback { void onResult(String text); }
 
     private Tmdb() {}
 
@@ -168,6 +169,69 @@ final class Tmdb {
                 });
             }
         });
+    }
+
+    /** Fetch the English title for an exact TMDB id (cached in meta cache), e.g. for anime/foreign Plex lookup. */
+    static void englishTitle(final android.content.Context ctx, final String tmdbId,
+                             final boolean series, final TextCallback cb) {
+        if (tmdbId == null || tmdbId.trim().isEmpty()) {
+            cb.onResult(null);
+            return;
+        }
+        final String id = tmdbId.trim();
+        final String kind = series ? "tv" : "movie";
+        final String cacheKey = "en_title:" + kind + ":" + id;
+        POOL.execute(new Runnable() {
+            @Override public void run() {
+                String cached = DiskCache.readMeta(ctx, cacheKey, new Prefs(ctx).metaTtlMs());
+                if (cached != null && !cached.trim().isEmpty()) {
+                    final String hit = cached.trim();
+                    MAIN.post(new Runnable() {
+                        @Override public void run() { cb.onResult(hit); }
+                    });
+                    return;
+                }
+                String title = null;
+                for (String base : Proxy.apiBases(new Prefs(ctx))) {
+                    title = fetchTitleById(ctx, base, kind, id, "en-US");
+                    if (title != null && !title.isEmpty()) {
+                        Proxy.markApi(base);
+                        DiskCache.writeMeta(ctx, cacheKey, title);
+                        break;
+                    }
+                }
+                final String result = title;
+                MAIN.post(new Runnable() {
+                    @Override public void run() { cb.onResult(result); }
+                });
+            }
+        });
+    }
+
+    private static String fetchTitleById(android.content.Context ctx, String base,
+                                         String kind, String id, String language) {
+        HttpURLConnection c = null;
+        try {
+            String url = base + "/" + kind + "/" + URLEncoder.encode(id, "UTF-8")
+                    + "?api_key=" + key(ctx) + "&language=" + language;
+            c = (HttpURLConnection) new URL(url).openConnection();
+            c.setConnectTimeout(8000);
+            c.setReadTimeout(10000);
+            if (c.getResponseCode() != 200) return null;
+            StringBuilder body = new StringBuilder();
+            BufferedReader r = new BufferedReader(new InputStreamReader(c.getInputStream(), "UTF-8"));
+            String line;
+            while ((line = r.readLine()) != null) body.append(line);
+            r.close();
+            JSONObject o = new JSONObject(body.toString());
+            String t = text(o, "title");
+            if (t == null) t = text(o, "name");
+            return t;
+        } catch (Exception e) {
+            return null;
+        } finally {
+            if (c != null) c.disconnect();
+        }
     }
 
     private static java.util.List<JSONObject> searchAt(android.content.Context ctx, String base, String title) {
