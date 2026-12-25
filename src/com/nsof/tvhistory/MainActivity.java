@@ -610,6 +610,19 @@ public class MainActivity extends Activity {
                 }
             }
         }
+        if (event.getAction() == android.view.KeyEvent.ACTION_DOWN
+                && (code == android.view.KeyEvent.KEYCODE_DPAD_LEFT
+                || code == android.view.KeyEvent.KEYCODE_DPAD_RIGHT)) {
+            View focus = getCurrentFocus();
+            if (focus != null && headerView instanceof android.view.ViewGroup
+                    && isDescendantOf(focus, headerView)) {
+                int dir = code == android.view.KeyEvent.KEYCODE_DPAD_LEFT
+                        ? View.FOCUS_LEFT : View.FOCUS_RIGHT;
+                View next = android.view.FocusFinder.getInstance()
+                        .findNextFocus((android.view.ViewGroup) headerView, focus, dir);
+                if (next == null) return true;
+            }
+        }
         return super.dispatchKeyEvent(event);
     }
 
