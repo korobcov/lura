@@ -34,10 +34,6 @@ public class SettingsActivity extends Activity {
     private static final int REQ_WALLPAPER = 41;
     private static final int REQ_HOME_ROLE = 42;
 
-    private static final String LANG_RU = "Русский";
-    private static final String LANG_EN = "English";
-    private static final String LANG_AR = "العربية";
-
     private Prefs prefs;
     private LinearLayout rows;
     private ScrollView scroller;
@@ -58,6 +54,7 @@ public class SettingsActivity extends Activity {
     private final List<View> optionViews = new ArrayList<>();
 
     private SettingsLists lists;
+    private SettingsSections sectionBuilder;
 
     private final Map<String, View> rowViews = new HashMap<>();
     private boolean refreshOnResume;
@@ -178,6 +175,35 @@ public class SettingsActivity extends Activity {
                     });
                 }
             }
+        });
+        sectionBuilder = new SettingsSections(new SettingsSections.Host() {
+            @Override public Activity activity() { return SettingsActivity.this; }
+            @Override public Prefs prefs() { return prefs; }
+            @Override public void group(String text) { SettingsActivity.this.group(text); }
+            @Override public void row(String label, String value, Runnable action) { SettingsActivity.this.row(label, value, action); }
+            @Override public void drillRow(String label, String value, Runnable action) { SettingsActivity.this.drillRow(label, value, action); }
+            @Override public void switchRow(String label, boolean value, Setter setter) { SettingsActivity.this.switchRow(label, value, setter); }
+            @Override public void choice(String label, String[] options, int current, Picker picker) { SettingsActivity.this.choice(label, options, current, picker); }
+            @Override public void openLevel(int nextLevel) {
+                level = nextLevel;
+                rebuild();
+            }
+            @Override public void rebuildWithFocus(String focusLabel) {
+                focusRow = focusLabel;
+                rebuild();
+            }
+            @Override public void pickWallpaper() { SettingsActivity.this.pickWallpaper(); }
+            @Override public void askPlexLogin() { SettingsActivity.this.askPlexLogin(); }
+            @Override public void askProxy(boolean images) { SettingsActivity.this.askProxy(images); }
+            @Override public void askKey(String heading, String hintText, String current, String placeholder,
+                                       KeySaver saver, String focusLabel) {
+                SettingsActivity.this.askKey(heading, hintText, current, placeholder, saver, focusLabel);
+            }
+            @Override public void checkKey() { SettingsActivity.this.checkKey(); }
+            @Override public void askClearCache() { SettingsActivity.this.askClearCache(); }
+            @Override public void askClearMetaCache() { SettingsActivity.this.askClearMetaCache(); }
+            @Override public String homeStatus() { return SettingsActivity.this.homeStatus(); }
+            @Override public void openHomeChooser() { SettingsActivity.this.openHomeChooser(); }
         });
         rebuild();
     }
@@ -304,7 +330,7 @@ public class SettingsActivity extends Activity {
             lists.buildBlockedAppsRows();
         } else {
             title.setText(secs[section]);
-            buildSectionRows();
+            sectionBuilder.build(section);
         }
 
         View target = null;
@@ -332,436 +358,6 @@ public class SettingsActivity extends Activity {
                 section = index;
                 level = 1;
                 rebuild();
-            }
-        });
-    }
-
-    private void buildSectionRows() {
-        switch (section) {
-            case 0: buildHomeSection(); break;
-            case 1: buildSearchSection(); break;
-            case 2: buildAppsSection(); break;
-            case 3: buildMetaSection(); break;
-            default: buildSystemSection(); break;
-        }
-    }
-
-    private void buildHomeSection() {
-        group(T.of("Фон"));
-        choice(T.of("Фон экрана"),
-                new String[]{
-                        T.of("Фото дня (Bing)"), T.of("Кадры из кино"),
-                        T.of("Природа"), T.of("Космос"),
-                        T.of("Ночной город"), T.of("Горы"),
-                        T.of("Океан"), T.of("Минимализм"),
-                        T.of("Своя картинка"), T.of("Нет (тёмный)")
-                },
-                defaultBgThemeIndex(), new Picker() {
-                    @Override public void pick(int i) {
-                        if (i == 8) {
-                            pickWallpaper();
-                            return;
-                        }
-                        String[] keys = {
-                                Prefs.BG_BING, Prefs.BG_CINEMA,
-                                Prefs.BG_NATURE, Prefs.BG_SPACE,
-                                Prefs.BG_CITY, Prefs.BG_MOUNTAINS,
-                                Prefs.BG_OCEAN, Prefs.BG_MINIMAL,
-                                Prefs.BG_BING, Prefs.BG_NONE
-                        };
-                        Wallpaper.clear(SettingsActivity.this);
-                        prefs.defaultBgTheme(keys[Math.max(0, Math.min(i, keys.length - 1))]);
-                        prefs.defaultBgForceRefresh(true);
-                    }
-                });
-        if (!Wallpaper.has(this) && !Prefs.BG_NONE.equals(prefs.defaultBgTheme())) {
-            row(T.of("Обновить фон"), T.of("новая картинка"), new Runnable() {
-                @Override public void run() {
-                    final SettingsActivity host = SettingsActivity.this;
-                    Toast.makeText(host, T.of("Загрузка…"), Toast.LENGTH_SHORT).show();
-                    Io.net(new Runnable() {
-                        @Override public void run() {
-                            final boolean ok = Wallpaper.refreshOnlineSync(host);
-                            host.runOnUiThread(new Runnable() {
-                                @Override public void run() {
-                                    if (ok) prefs.bumpWallpaperVersion();
-                                    Toast.makeText(host,
-                                            ok ? T.of("Фон обновлён") : T.of("Не удалось загрузить фон"),
-                                            Toast.LENGTH_SHORT).show();
-                                }
-                            });
-                        }
-                    });
-                }
-            });
-        }
-        String appRowMode = prefs.appRowBackdropMode();
-        int appRowIdx = Prefs.APP_ROW_BG_FIRST.equals(appRowMode) ? 1
-                : Prefs.APP_ROW_BG_RANDOM.equals(appRowMode) ? 2 : 0;
-        choice(T.of("Фон полки приложений"),
-                new String[]{
-                        T.of("Стандартный фон"),
-                        T.of("Кадр первого фильма"),
-                        T.of("Случайный кадр приложения")
-                },
-                appRowIdx, new Picker() {
-                    @Override public void pick(int i) {
-                        String mode = i == 1 ? Prefs.APP_ROW_BG_FIRST
-                                : i == 2 ? Prefs.APP_ROW_BG_RANDOM
-                                : Prefs.APP_ROW_BG_DEFAULT;
-                        prefs.appRowBackdropMode(mode);
-                    }
-                });
-        switchRow(T.of("Фоновый кадр фильма"), prefs.showBackdrop(), new Setter() {
-            @Override public void set(boolean v) { prefs.showBackdrop(v); }
-        });
-        choice(T.of("Затемнение фона"),
-                new String[]{T.of("Слабое"), T.of("Среднее"), T.of("Сильное")},
-                dimIndex(), new Picker() {
-                    @Override public void pick(int i) {
-                        prefs.backdropDim(i == 0 ? Prefs.DIM_LOW
-                                : i == 2 ? Prefs.DIM_HIGH : Prefs.DIM_MEDIUM);
-                    }
-                });
-
-        group(T.of("Шапка и погода"));
-        switchRow(T.of("Погода в шапке"), prefs.showWeather(), new Setter() {
-            @Override public void set(boolean v) { prefs.showWeather(v); }
-        });
-        drillRow(T.of("Поля погоды"), weatherFieldsSummary(), new Runnable() {
-            @Override public void run() {
-                level = 6;
-                rebuild();
-            }
-        });
-        row(T.of("Город"), citySummary(),
-                new Runnable() {
-                    @Override public void run() {
-                        askKey(T.of("Город для погоды"), T.of("Пусто — определяется по сети"),
-                                prefs.geoManual() ? prefs.geoCity() : "", T.of("Москва"), new KeySaver() {
-                                    @Override public void save(final String city) {
-                                        final SettingsActivity host = SettingsActivity.this;
-                                        Io.net(new Runnable() {
-                                            @Override public void run() {
-                                                final boolean ok = Weather.setCity(host, city);
-                                                host.runOnUiThread(new Runnable() {
-                                                    @Override public void run() {
-                                                        Toast.makeText(host,
-                                                                ok ? T.of("Город сохранён")
-                                                                        : T.of("Город не найден"),
-                                                                Toast.LENGTH_SHORT).show();
-                                                        focusRow = T.of("Город");
-                                                        rebuild();
-                                                    }
-                                                });
-                                            }
-                                        });
-                                    }
-                                }, T.of("Город"));
-                    }
-                });
-        choice(T.of("Источник погоды"),
-                new String[]{T.of("Авто"), T.of("Яндекс Погода"),
-                        "Yr.no (MET Norway)", "Open-Meteo", "wttr.in"},
-                weatherProviderIndex(), new Picker() {
-                    @Override public void pick(int i) {
-                        String[] codes = {Prefs.WEATHER_AUTO, Prefs.WEATHER_YANDEX,
-                                Prefs.WEATHER_MET_NO, Prefs.WEATHER_OPEN_METEO, Prefs.WEATHER_WTTR};
-                        prefs.weatherProvider(codes[Math.max(0, Math.min(i, codes.length - 1))]);
-                        Weather.invalidate(SettingsActivity.this);
-                    }
-                });
-        if (Prefs.WEATHER_YANDEX.equals(prefs.weatherProvider())
-                || Prefs.WEATHER_AUTO.equals(prefs.weatherProvider())) {
-            row(T.of("Ключ Яндекс Погоды"),
-                    prefs.yandexWeatherKey().isEmpty() ? T.of("не задан") : T.of("задан"),
-                    new Runnable() {
-                        @Override public void run() {
-                            askKey(T.of("Ключ API Яндекс Погоды"),
-                                    T.of("Для точной погоды в РФ (X-Yandex-Weather-Key). Без ключа работает Yr.no / Open-Meteo"),
-                                    prefs.yandexWeatherKey(),
-                                    "xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx",
-                                    new KeySaver() {
-                                        @Override public void save(String key) {
-                                            prefs.yandexWeatherKey(key);
-                                            Weather.invalidate(SettingsActivity.this);
-                                        }
-                                    }, T.of("Ключ Яндекс Погоды"));
-                        }
-                    });
-        }
-        choice(T.of("Кнопка «ТВ и входы»"),
-                new String[]{T.of("Авто"), T.of("Всегда"), T.of("Скрыть")},
-                tvInputsIndex(), new Picker() {
-                    @Override public void pick(int i) {
-                        prefs.tvInputsMode(i == 1 ? Prefs.TV_INPUTS_SHOW
-                                : i == 2 ? Prefs.TV_INPUTS_HIDE : Prefs.TV_INPUTS_AUTO);
-                    }
-                });
-
-        group(T.of("Интерфейс"));
-        choice(T.of("Язык интерфейса"),
-                new String[]{T.of("Как в системе"), LANG_RU, LANG_EN, LANG_AR},
-                uiLangIndex(), new Picker() {
-                    @Override public void pick(int i) {
-                        prefs.uiLang(i == 1 ? Prefs.LANG_RU
-                                : i == 2 ? Prefs.LANG_EN
-                                : i == 3 ? Prefs.LANG_AR : Prefs.LANG_SYSTEM);
-                        T.init(prefs);
-                        Weather.invalidate(SettingsActivity.this);
-                    }
-                });
-        choice(T.of("Цветовая схема"), Ui.names(), Ui.indexOf(prefs.theme()), new Picker() {
-            @Override public void pick(int i) { prefs.theme(Ui.THEMES[i].id); }
-        });
-        choice(T.of("Размер постеров"),
-                new String[]{T.of("Маленькие"), T.of("Средние"), T.of("Большие")},
-                sizeIndex(), new Picker() {
-                    @Override public void pick(int i) {
-                        prefs.posterSize(i == 0 ? Prefs.SMALL : i == 2 ? Prefs.LARGE : Prefs.MEDIUM);
-                    }
-                });
-        switchRow(T.of("Панель описания справа"), prefs.showDetailsPanel(), new Setter() {
-            @Override public void set(boolean v) { prefs.showDetailsPanel(v); }
-        });
-        switchRow(T.of("Жанры в панели описания"), prefs.showPanelGenres(), new Setter() {
-            @Override public void set(boolean v) { prefs.showPanelGenres(v); }
-        });
-        switchRow(T.of("Жанры на странице фильма"), prefs.showDetailGenres(), new Setter() {
-            @Override public void set(boolean v) { prefs.showDetailGenres(v); }
-        });
-        switchRow(T.of("Сезон и серия на карточке"), prefs.showEpisode(), new Setter() {
-            @Override public void set(boolean v) { prefs.showEpisode(v); }
-        });
-    }
-
-    private void buildSearchSection() {
-        switchRow(T.of("Кнопка «Поиск» в шапке"), prefs.showSearch(), new Setter() {
-            @Override public void set(boolean v) { prefs.showSearch(v); }
-        });
-        choice(T.of("Область поиска"),
-                new String[]{
-                        T.of("Только локальный"), T.of("Локальный + глобальный"),
-                        T.of("Только глобальный")
-                },
-                scopeIndex(), new Picker() {
-                    @Override public void pick(int i) {
-                        prefs.searchScope(i == 0 ? Prefs.SCOPE_LOCAL
-                                : i == 2 ? Prefs.SCOPE_GLOBAL : Prefs.SCOPE_BOTH);
-                    }
-                });
-        choice(T.of("Фон поиска"),
-                new String[]{T.of("Тёмный"), T.of("Как на главном")},
-                searchBgIndex(), new Picker() {
-                    @Override public void pick(int i) {
-                        prefs.searchBackground(i == 0 ? Prefs.SEARCH_BG_BLACK : Prefs.SEARCH_BG_WALLPAPER);
-                    }
-                });
-        switchRow(T.of("Добавлять год в поиск"), prefs.searchYear(), new Setter() {
-            @Override public void set(boolean v) { prefs.searchYear(v); }
-        });
-        final String plex = prefs.plexToken();
-        row(T.of("Plex"),
-                plex == null || plex.trim().isEmpty() ? T.of("не подключён") : T.of("подключён"),
-                new Runnable() {
-                    @Override public void run() { askPlexLogin(); }
-                });
-        drillRow(T.of("Приложения в поиске"), null, new Runnable() {
-            @Override public void run() {
-                level = 8;
-                rebuild();
-            }
-        });
-    }
-
-    private void buildAppsSection() {
-        group(T.of("Полка приложений"));
-        choice(T.of("Сортировка приложений"),
-                new String[]{
-                        T.of("По имени"),
-                        T.of("По частоте запуска"),
-                        T.of("Вручную")
-                },
-                appSortIndex(), new Picker() {
-                    @Override public void pick(int i) {
-                        prefs.appSort(i == 1 ? Prefs.SORT_COUNT
-                                : i == 2 ? Prefs.SORT_MANUAL : Prefs.SORT_NAME);
-                    }
-                });
-        drillRow(T.of("Порядок приложений"), null, new Runnable() {
-            @Override public void run() {
-                level = 5;
-                rebuild();
-            }
-        });
-        drillRow(T.of("Приложения на полке"), null, new Runnable() {
-            @Override public void run() {
-                level = 4;
-                rebuild();
-            }
-        });
-
-        group(T.of("Полки контента"));
-        switchRow(T.of("«Продолжить просмотр»"), prefs.showContinue(), new Setter() {
-            @Override public void set(boolean v) { prefs.showContinue(v); }
-        });
-        switchRow(T.of("«Избранное»"), prefs.showFavourites(), new Setter() {
-            @Override public void set(boolean v) { prefs.showFavourites(v); }
-        });
-        choice(T.of("Сначала показывать"),
-                new String[]{T.of("Продолжить просмотр"), T.of("Избранное")},
-                prefs.continueFirst() ? 0 : 1, new Picker() {
-                    @Override public void pick(int i) { prefs.continueFirst(i == 0); }
-                });
-        choice(T.of("Сортировка карточек"),
-                new String[]{T.of("По свежести"), T.of("По названию")},
-                Prefs.SORT_NAME.equals(prefs.itemSort()) ? 1 : 0, new Picker() {
-                    @Override public void pick(int i) {
-                        prefs.itemSort(i == 1 ? Prefs.SORT_NAME : Prefs.SORT_RECENT);
-                    }
-                });
-        switchRow(T.of("Прятать рекламу Кинопоиска"), prefs.hideKinopoiskAds(), new Setter() {
-            @Override public void set(boolean v) { prefs.hideKinopoiskAds(v); }
-        });
-    }
-
-    private void buildMetaSection() {
-        group(T.of("TMDB и прокси"));
-        choice(T.of("Язык данных TMDB"),
-                new String[]{T.of("Как в системе"), LANG_RU, LANG_EN, LANG_AR},
-                langIndex(), new Picker() {
-                    @Override public void pick(int i) {
-                        prefs.langSetting(i == 1 ? Prefs.LANG_RU
-                                : i == 2 ? Prefs.LANG_EN
-                                : i == 3 ? Prefs.LANG_AR : Prefs.LANG_SYSTEM);
-                    }
-                });
-        choice(T.of("Прокси TMDB"),
-                new String[]{T.of("Автоматически"), T.of("Только через прокси"), T.of("Выключено")},
-                proxyIndex(), new Picker() {
-                    @Override public void pick(int i) {
-                        prefs.tmdbProxy(i == 1 ? Proxy.MODE_ON
-                                : i == 2 ? Proxy.MODE_OFF : Proxy.MODE_AUTO);
-                    }
-                });
-        row(T.of("Источник данных"),
-                sourceName(Proxy.currentApi(prefs) != null && !Proxy.currentApi(prefs).isEmpty()
-                        ? Proxy.currentApi(prefs) : prefs.goodApiBase()), null);
-        row(T.of("Ключ TMDB"), prefs.hasOwnKey() ? T.of("свой") : T.of("встроенный"), new Runnable() {
-            @Override public void run() {
-                askKey("Ключ TMDB API", "Пусто — используется встроенный из сборки",
-                        prefs.hasOwnKey() ? prefs.sp.getString("tmdb_key", "") : "",
-                        "0123456789abcdef0123456789abcdef",
-                        new KeySaver() {
-                            @Override public void save(String key) { prefs.tmdbKey(key); }
-                        }, "Ключ TMDB");
-            }
-        });
-        row(T.of("Ключ OMDb"), prefs.omdbKey().isEmpty() ? T.of("нет") : T.of("свой"),
-                new Runnable() {
-                    @Override public void run() {
-                        askKey("Ключ OMDb API", "Пусто — рейтинги IMDb и Rotten Tomatoes не показываются",
-                                prefs.omdbKey(), "0123456789abcdef0123456789abcdef",
-                                new KeySaver() {
-                                    @Override public void save(String key) { prefs.omdbKey(key); }
-                                }, "Ключ OMDb");
-                    }
-                });
-        if (prefs.hasOwnKey()) {
-            row(T.of("Проверить ключ"), T.of("запрос"), new Runnable() {
-                @Override public void run() { checkKey(); }
-            });
-        }
-        row(T.of("Свой прокси API"),
-                prefs.tmdbApiProxy().isEmpty() ? T.of("не задан") : prefs.tmdbApiProxy(),
-                new Runnable() {
-                    @Override public void run() { askProxy(false); }
-                });
-        row(T.of("Свой прокси картинок"),
-                prefs.tmdbImageProxy().isEmpty() ? T.of("не задан") : prefs.tmdbImageProxy(),
-                new Runnable() {
-                    @Override public void run() { askProxy(true); }
-                });
-
-        group(T.of("Рейтинги"));
-        switchRow("TMDB", prefs.showTmdb(), new Setter() {
-            @Override public void set(boolean v) { prefs.showTmdb(v); }
-        });
-        switchRow("IMDb", prefs.showImdb(), new Setter() {
-            @Override public void set(boolean v) { prefs.showImdb(v); }
-        });
-        switchRow("Rotten Tomatoes", prefs.showRt(), new Setter() {
-            @Override public void set(boolean v) { prefs.showRt(v); }
-        });
-        switchRow("Metacritic", prefs.showMeta(), new Setter() {
-            @Override public void set(boolean v) { prefs.showMeta(v); }
-        });
-
-        group(T.of("Кеш"));
-        choice(T.of("Описания обновлять"),
-                new String[]{T.of("7 дней"), T.of("14 дней"), T.of("30 дней"), T.of("Никогда")},
-                ttlIndex(), new Picker() {
-                    @Override public void pick(int i) {
-                        prefs.metaTtlDays(i == 0 ? 7 : i == 1 ? 14 : i == 2 ? 30 : 0);
-                    }
-                });
-        row(T.of("Кеш картинок"),
-                T.cacheSizeBytes(DiskCache.imagesBytes(this), prefs.imageCacheMb()),
-                new Runnable() {
-                    @Override public void run() { askClearCache(); }
-                });
-        choice(T.of("Лимит кеша картинок"),
-                new String[]{"128 " + T.of("МБ"), "256 " + T.of("МБ"),
-                        "512 " + T.of("МБ"), "1024 " + T.of("МБ")},
-                cacheLimitIndex(), new Picker() {
-                    @Override public void pick(int i) {
-                        int[] limits = {128, 256, 512, 1024};
-                        prefs.imageCacheMb(limits[Math.max(0, Math.min(i, limits.length - 1))]);
-                    }
-                });
-        row(T.of("Кеш описаний"),
-                T.metaCacheSize(DiskCache.metaBytes(this), DiskCache.metaCount(this)),
-                new Runnable() {
-                    @Override public void run() { askClearMetaCache(); }
-                });
-    }
-
-    private void buildSystemSection() {
-        row(T.of("Сделать главным экраном"), homeStatus(), new Runnable() {
-            @Override public void run() { openHomeChooser(); }
-        });
-        row(T.of("Проверить обновления"), null, new Runnable() {
-            @Override public void run() {
-                Updater.check(SettingsActivity.this, new Updater.Callback() {
-                    @Override public void onResult(final Updater.Release release, final String notes) {
-                        if (release == null) {
-                            Toast.makeText(SettingsActivity.this, T.of("У вас последняя версия"),
-                                    Toast.LENGTH_SHORT).show();
-                        } else {
-                            UpdateUi.offer(SettingsActivity.this, release, notes);
-                        }
-                    }
-                });
-            }
-        });
-        switchRow(T.of("Проверять при запуске"), prefs.checkUpdates(), new Setter() {
-            @Override public void set(boolean v) { prefs.checkUpdates(v); }
-        });
-
-        group(T.of("О приложении"));
-        row(T.of("Версия"), versionName(), null);
-        row(T.of("Продолжить просмотр"), countRows(ProgramStore.WATCH_NEXT)
-                + " " + T.of("записей"), null);
-        row(T.of("Избранное"), countRows(ProgramStore.PREVIEW)
-                + " " + T.of("записей"), null);
-        row(T.of("GitHub"), "github.com/korobcov/lura", new Runnable() {
-            @Override public void run() {
-                try {
-                    startActivity(new android.content.Intent(android.content.Intent.ACTION_VIEW,
-                            android.net.Uri.parse("https://github.com/korobcov/lura")));
-                } catch (Exception e) {
-                    android.util.Log.w("TVHISTORY", "open github url failed", e);
-                }
             }
         });
     }
@@ -1065,120 +661,6 @@ public class SettingsActivity extends Activity {
         if (HomeChooser.open(this, REQ_HOME_ROLE)) {
             refreshOnResume = true;
         }
-    }
-
-    private int cacheLimitIndex() {
-        int mb = prefs.imageCacheMb();
-        return mb <= 128 ? 0 : mb <= 256 ? 1 : mb <= 512 ? 2 : 3;
-    }
-
-    private int countRows(String uri) {
-        return ProgramStore.countRows(this, uri);
-    }
-
-    private String versionName() {
-        try {
-            return getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
-        } catch (Exception e) {
-            return "?";
-        }
-    }
-
-    private String weatherFieldsSummary() {
-        return SettingsLists.weatherFieldsSummary(prefs);
-    }
-
-    private String citySummary() {
-        String city = prefs.geoCity();
-        if (prefs.geoManual() && !city.isEmpty()) return city;
-        return city.isEmpty() ? T.of("по сети") : T.of("по сети") + " (" + city + ")";
-    }
-
-    private int weatherProviderIndex() {
-        String p = prefs.weatherProvider();
-        if (Prefs.WEATHER_YANDEX.equals(p)) return 1;
-        if (Prefs.WEATHER_MET_NO.equals(p)) return 2;
-        if (Prefs.WEATHER_OPEN_METEO.equals(p)) return 3;
-        if (Prefs.WEATHER_WTTR.equals(p)) return 4;
-        return 0;
-    }
-
-    private int dimIndex() {
-        String v = prefs.backdropDim();
-        return Prefs.DIM_LOW.equals(v) ? 0 : Prefs.DIM_HIGH.equals(v) ? 2 : 1;
-    }
-
-    private int appSortIndex() {
-        String s = prefs.appSort();
-        if (Prefs.SORT_COUNT.equals(s)) return 1;
-        if (Prefs.SORT_MANUAL.equals(s)) return 2;
-        return 0;
-    }
-
-    private int scopeIndex() {
-        String v = prefs.searchScope();
-        return Prefs.SCOPE_LOCAL.equals(v) ? 0 : Prefs.SCOPE_GLOBAL.equals(v) ? 2 : 1;
-    }
-
-    private int searchBgIndex() {
-        return Prefs.SEARCH_BG_WALLPAPER.equals(prefs.searchBackground()) ? 1 : 0;
-    }
-
-    private int defaultBgThemeIndex() {
-        if (Wallpaper.has(this)) return 8;
-        String v = prefs.defaultBgTheme();
-        if (Prefs.BG_CINEMA.equals(v)) return 1;
-        if (Prefs.BG_NATURE.equals(v)) return 2;
-        if (Prefs.BG_SPACE.equals(v)) return 3;
-        if (Prefs.BG_CITY.equals(v)) return 4;
-        if (Prefs.BG_MOUNTAINS.equals(v)) return 5;
-        if (Prefs.BG_OCEAN.equals(v)) return 6;
-        if (Prefs.BG_MINIMAL.equals(v)) return 7;
-        if (Prefs.BG_NONE.equals(v)) return 9;
-        return 0;
-    }
-
-    private int tvInputsIndex() {
-        String v = prefs.tvInputsMode();
-        return Prefs.TV_INPUTS_SHOW.equals(v) ? 1 : Prefs.TV_INPUTS_HIDE.equals(v) ? 2 : 0;
-    }
-
-    private int sizeIndex() {
-        String v = prefs.posterSize();
-        return Prefs.SMALL.equals(v) ? 0 : Prefs.LARGE.equals(v) ? 2 : 1;
-    }
-
-    private String sourceName(String base) {
-        if (base == null || base.isEmpty()) base = "https://api.themoviedb.org/3";
-        try {
-            return android.net.Uri.parse(base).getHost();
-        } catch (Exception e) {
-            return base;
-        }
-    }
-
-    private int proxyIndex() {
-        String mode = prefs.tmdbProxy();
-        return Proxy.MODE_ON.equals(mode) ? 1 : Proxy.MODE_OFF.equals(mode) ? 2 : 0;
-    }
-
-    private int uiLangIndex() {
-        String v = prefs.uiLang();
-        return Prefs.LANG_RU.equals(v) ? 1
-                : Prefs.LANG_EN.equals(v) ? 2
-                : Prefs.LANG_AR.equals(v) ? 3 : 0;
-    }
-
-    private int langIndex() {
-        String v = prefs.langSetting();
-        return Prefs.LANG_RU.equals(v) ? 1
-                : Prefs.LANG_EN.equals(v) ? 2
-                : Prefs.LANG_AR.equals(v) ? 3 : 0;
-    }
-
-    private int ttlIndex() {
-        int d = prefs.metaTtlDays();
-        return d == 7 ? 0 : d == 14 ? 1 : d == 30 ? 2 : 3;
     }
 
     private Drawable movingFace() {
