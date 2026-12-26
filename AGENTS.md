@@ -16,21 +16,33 @@
 
 | Файл | Назначение |
 |---|---|
-| `src/com/nsof/tvhistory/MainActivity.java` | Главный экран лаунчера: шапка (часы, дата, погода, pill-кнопки), полка приложений, контекстные полки контента, `ContentObserver`, `TvInputCallback`, навигация D-pad |
-| `src/com/nsof/tvhistory/Card.java` | Карточка фильма/сериала (`2:3`) или YouTube (`16:9`), прогресс-бар, рамка фокуса |
+| `src/com/nsof/tvhistory/MainActivity.java` | Главный экран лаунчера: жизненный цикл, `ContentObserver`, `TvInputCallback`, маршрутизация D-pad и координация контроллеров |
+| `src/com/nsof/tvhistory/HeaderBar.java` | Шапка главного экрана: часы, дата, погода на всю ширину и pill-кнопки (`Поиск`, `ТВ и входы`, `Настройки ТВ`, `Lura`) |
+| `src/com/nsof/tvhistory/AppsShelfController.java` | Полка приложений: плитки, счётчик «История • Избранное», меню по долгому ОК и режим перемещения |
+| `src/com/nsof/tvhistory/ShelfModel.java` | Загрузка данных полок из `ProgramStore`, сортировка, фильтрация по приложению и инвентарь полок |
+| `src/com/nsof/tvhistory/ShelfRenderer.java` | Рендер полок контента, гидрация постеров/названий TMDB, фон полки приложений и диалог скрытия карточки |
+| `src/com/nsof/tvhistory/ProgramStore.java` | Чтение системных провайдеров `watch_next_program` и `preview_program` и подсчёт записей |
+| `src/com/nsof/tvhistory/Card.java` | Карточка фильма/сериала (`2:3`) или YouTube (`16:9`), прогресс-бар, рамка фокуса и скролл длинных названий через `Choreographer` |
 | `src/com/nsof/tvhistory/Row.java` | Горизонтальный ряд с выравниванием по границам карточек, правым клиппингом и перехватом `DPAD_RIGHT` |
 | `src/com/nsof/tvhistory/Panel.java` | Правая стеклянная панель деталей, полноэкранный фон TMDB и `Panel.glassColor(dim)` |
-| `src/com/nsof/tvhistory/DetailActivity.java` | Полноэкранная страница фильма/сериала с прокручиваемым описанием, прогрессом и блоком «Где смотреть» |
-| `src/com/nsof/tvhistory/SearchActivity.java` | Экран поиска: экранная клавиатура (RU / EN / AR / символы), голосовой ввод, локальный и глобальный (TMDB) поиск |
-| `src/com/nsof/tvhistory/Plex.java`, `JustWatch.java`, `Anixart.java` | Интеграции блока «Где смотреть»: Plex (OAuth PIN + поиск по серверам), Okko через JustWatch, AniXart для аниме |
+| `src/com/nsof/tvhistory/DetailActivity.java` | Полноэкранная страница фильма/сериала с прокручиваемым описанием, прогрессом и метаданными |
+| `src/com/nsof/tvhistory/WhereToWatch.java` | Блок «Где смотреть» на странице фильма: кнопки, перенос строк и deep-link запросы (LAMPA, Кинопоиск, Okko, Plex, AniXart, поиск) |
+| `src/com/nsof/tvhistory/SearchActivity.java` | Экран поиска: голосовой ввод, локальный и глобальный (TMDB) поиск и рендер результатов |
+| `src/com/nsof/tvhistory/TvKeyboard.java` | Экранная клавиатура для ТВ (RU / EN / AR / символы) |
+| `src/com/nsof/tvhistory/Plex.java`, `JustWatch.java`, `Kinopoisk.java`, `Anixart.java` | Интеграции блока «Где смотреть»: Plex (OAuth PIN + поиск по серверам), Okko/сверка через JustWatch, Кинопоиск, AniXart для аниме |
 | `src/com/nsof/tvhistory/AppsActivity.java` | Отцентрованная сетка «Все приложения» (6 колонок, отступы 48 dp) |
 | `src/com/nsof/tvhistory/TvInputsActivity.java` | Модальное окно «Входы и сигналы ТВ» с поддержкой HDMI-CEC и запуском системного ТВ-плеера |
-| `src/com/nsof/tvhistory/SettingsActivity.java` | Выезжающая справа панель настроек (5 разделов: Главный экран, Поиск, Приложения и полки, Метаданные и сеть, Система) |
-| `src/com/nsof/tvhistory/Weather.java` | Погода в шапке: провайдеры (`Авто`, Яндекс, Yr.no, Open-Meteo, wttr.in), осадки / «без осадков», IP-геолокация |
+| `src/com/nsof/tvhistory/SettingsActivity.java` | Выезжающая справа панель настроек: навигация по уровням, фабрики строк и диалогов |
+| `src/com/nsof/tvhistory/SettingsSections.java` | Сборка 5 разделов настроек (Главный экран, Поиск, Приложения и полки, Метаданные и сеть, Система) и хелперы индексов |
+| `src/com/nsof/tvhistory/SettingsLists.java` | Подэкраны списков: приложения на полке, порядок приложений, поля погоды, приложения в поиске |
+| `src/com/nsof/tvhistory/SettingsDialogs.java`, `HomeChooser.java` | Модальные диалоги настроек (ввод, прокси, подтверждение, Plex PIN) и выбор главного экрана ТВ |
+| `src/com/nsof/tvhistory/Weather.java` | Фасад и дисковый кеш (`weather_v6.txt`) погоды в шапке |
+| `src/com/nsof/tvhistory/WeatherData.java`, `WeatherGeo.java`, `WeatherProviders.java`, `WeatherFormat.java` | Модель/JSON v2, IP-геолокация и геокодинг, провайдеры (Яндекс, Yr.no, Open-Meteo, wttr.in), форматирование с «без осадков» |
 | `src/com/nsof/tvhistory/Tmdb.java`, `Omdb.java`, `Proxy.java`, `RatingLine.java` | Метаданные TMDB, рейтинги IMDb / Rotten Tomatoes / Metacritic через OMDb, работа через прокси |
+| `src/com/nsof/tvhistory/Http.java`, `Io.java` | Общие HTTP-запросы и пулы фоновых/UI-потоков |
 | `src/com/nsof/tvhistory/ImageLoader.java`, `DiskCache.java`, `PosterStore.java` | Загрузка изображений (память → `files/cache/img` → сеть), скругление на воркере, кеш метаданных (`files/cache/meta`) |
 | `src/com/nsof/tvhistory/Prefs.java`, `HideStore.java`, `AppList.java`, `Youtube.java` | Настройки, скрытые элементы, список и порядок приложений, определение YouTube |
-| `src/com/nsof/tvhistory/T.java`, `Ui.java`, `Wallpaper.java`, `Screensaver.java` | Локализация (RU / EN / AR + RTL), темы и акцентный цвет, обои и заставка |
+| `src/com/nsof/tvhistory/T.java`, `Ui.java`, `Wallpaper.java`, `Screensaver.java` | Локализация (RU / EN / AR + RTL), темы/`Ui.dp`/`Ui.round`/`Ui.roundStroke`, обои и заставка |
 | `src/com/nsof/tvhistory/Updater.java`, `UpdateUi.java`, `ApkProvider.java` | Автообновление из GitHub Releases с прокручиваемым списком изменений и установкой через `ContentProvider` |
 | `build.sh`, `.github/workflows/release.yml` | Скрипт сборки без Gradle и GitHub Actions релиз |
 

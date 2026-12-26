@@ -519,15 +519,6 @@ final class AppsShelfController {
         nlp.leftMargin = Ui.dp(act, 12);
         box.addView(name, nlp);
 
-        // Arrows that appear while the tile is picked up for moving.
-        TextView left = new TextView(act);
-        left.setText("◀");
-        left.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18);
-        left.setTextColor(0xFF4CC9F0);
-        left.setVisibility(View.GONE);
-        left.setPadding(0, 0, Ui.dp(act, 8), 0);
-        box.addView(left);
-
         TextView right = new TextView(act);
         right.setText("▶");
         right.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18);
