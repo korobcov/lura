@@ -72,12 +72,17 @@ final class HomeChooser {
             try {
                 Object rm = host.getSystemService("role");
                 if (rm != null) {
-                    Intent roleIntent = (Intent) rm.getClass()
-                            .getMethod("createRequestRoleIntent", String.class)
+                    Boolean available = (Boolean) rm.getClass()
+                            .getMethod("isRoleAvailable", String.class)
                             .invoke(rm, "android.app.role.HOME");
-                    if (roleIntent != null) {
-                        host.startActivityForResult(roleIntent, reqHomeRole);
-                        return true;
+                    if (Boolean.TRUE.equals(available)) {
+                        Intent roleIntent = (Intent) rm.getClass()
+                                .getMethod("createRequestRoleIntent", String.class)
+                                .invoke(rm, "android.app.role.HOME");
+                        if (roleIntent != null && hasRealHandler(host, roleIntent)) {
+                            host.startActivityForResult(roleIntent, reqHomeRole);
+                            return true;
+                        }
                     }
                 }
             } catch (Throwable e) {

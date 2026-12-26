@@ -2,6 +2,7 @@ package com.nsof.tvhistory;
 
 import android.content.ContentProvider;
 import android.content.ContentValues;
+import android.content.Context;
 import android.database.Cursor;
 import android.net.Uri;
 import android.os.ParcelFileDescriptor;
@@ -15,7 +16,9 @@ import java.io.FileNotFoundException;
  */
 public final class ApkProvider extends ContentProvider {
 
-    static final String AUTHORITY = "com.nsof.tvhistory.files";
+    static String authority(Context ctx) {
+        return ctx.getPackageName() + ".files";
+    }
 
     @Override public boolean onCreate() {
         return true;

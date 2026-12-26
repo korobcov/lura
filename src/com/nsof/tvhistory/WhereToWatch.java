@@ -100,6 +100,10 @@ final class WhereToWatch {
     void loadForTmdb(JSONObject item, String fallbackTitle, String localized,
                      String year, String effTmdbId, boolean seriesExtra) {
         searchQuery = buildSearchQuery(item, fallbackTitle);
+        boolean isSeries = "tv".equals(item.optString("media_type"))
+                || item.has("first_air_date")
+                || seriesExtra;
+        resolvedSeries = isSeries;
         populateSearchApps(effTmdbId);
         String original = Tmdb.text(item, "original_title");
         if (original == null) original = Tmdb.text(item, "original_name");
@@ -107,10 +111,6 @@ final class WhereToWatch {
         String appPackage = host.appPackage();
         boolean hasOpen = intentUri != null && !intentUri.isEmpty();
         String queryTitle = localized != null ? localized : fallbackTitle;
-        boolean isSeries = "tv".equals(item.optString("media_type"))
-                || item.has("first_air_date")
-                || seriesExtra;
-        resolvedSeries = isSeries;
         if (!hasOpen || !SearchApps.PKG_OKKO.equals(appPackage)) {
             queryJustWatch(queryTitle, effTmdbId);
         }
@@ -304,7 +304,7 @@ final class WhereToWatch {
         Intent intent = new Intent("GLOBALSEARCH",
                 Uri.parse("content://top.rootu.lampa.atvsearch/video/" + id));
         intent.setComponent(new ComponentName("top.rootu.lampa", "top.rootu.lampa.MainActivity"));
-        intent.putExtra(SearchManager.EXTRA_DATA_KEY, host.isSeries() ? "tv" : "movie");
+        intent.putExtra(SearchManager.EXTRA_DATA_KEY, (resolvedSeries || host.isSeries()) ? "tv" : "movie");
         launchExternal(intent, SearchApps.PKG_LAMPA);
     }
 

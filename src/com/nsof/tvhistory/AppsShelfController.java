@@ -465,12 +465,19 @@ final class AppsShelfController {
     private void openAppSettings(String pkg, boolean uninstall) {
         Activity act = host.activity();
         Intent intent = uninstall
-                ? new Intent(Intent.ACTION_UNINSTALL_PACKAGE, Uri.parse("package:" + pkg))
+                ? new Intent(Intent.ACTION_DELETE, Uri.parse("package:" + pkg))
                 : new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
                         Uri.parse("package:" + pkg));
         try {
             act.startActivity(intent);
         } catch (Throwable e) {
+            if (uninstall) {
+                try {
+                    act.startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                            Uri.parse("package:" + pkg)));
+                    return;
+                } catch (Throwable ignored) {}
+            }
             Toast.makeText(act, T.of("Не удалось открыть"), Toast.LENGTH_SHORT).show();
         }
     }

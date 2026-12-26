@@ -7,10 +7,20 @@
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
+    <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" />
     <queries>
         <intent>
             <action android:name="android.speech.RecognitionService" />
         </intent>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.HOME" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.SEARCH" />
+        </intent>
+        <provider android:authorities="free.zona.TvSearchProvider" />
+        <provider android:authorities="ru.kinopoisk.tv.search.kinopoisk.tv" />
     </queries>
     <application android:supportsRtl="true" android:usesCleartextTraffic="true" android:label="Lura" android:icon="@drawable/icon" android:banner="@drawable/banner">
         <activity android:name=".MainActivity" android:exported="true"

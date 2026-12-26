@@ -89,6 +89,7 @@ public class MainActivity extends Activity {
     private boolean returnToAllApps;
     private boolean initialFocusDone;
     private boolean resumed;
+    private boolean tvListingsPermAsked;
     private boolean livePrefsNeedRebuild;
     private boolean livePrefsPending;
     private final Runnable livePrefsApply = new Runnable() {
@@ -430,7 +431,8 @@ public class MainActivity extends Activity {
         super.onResume();
         resumed = true;
         T.init(prefs);   // the interface language may have been changed in the settings panel
-        if (checkSelfPermission(PERM) != PackageManager.PERMISSION_GRANTED) {
+        if (!tvListingsPermAsked && checkSelfPermission(PERM) != PackageManager.PERMISSION_GRANTED) {
+            tvListingsPermAsked = true;
             requestPermissions(new String[]{PERM}, 1);
         }
         updateClock();

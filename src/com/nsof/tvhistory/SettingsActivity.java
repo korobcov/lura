@@ -219,6 +219,15 @@ public class SettingsActivity extends Activity {
             intent.addCategory(Intent.CATEGORY_OPENABLE);
             intent.setType("image/*");
             startActivityForResult(intent, REQ_WALLPAPER);
+            return;
+        } catch (Throwable e) {
+            android.util.Log.w("TVHISTORY", "ACTION_OPEN_DOCUMENT failed", e);
+        }
+        try {
+            Intent intent = new Intent(Intent.ACTION_GET_CONTENT);
+            intent.addCategory(Intent.CATEGORY_OPENABLE);
+            intent.setType("image/*");
+            startActivityForResult(intent, REQ_WALLPAPER);
         } catch (Throwable e) {
             Toast.makeText(this, T.of("Не удалось открыть выбор файла"), Toast.LENGTH_SHORT).show();
         }

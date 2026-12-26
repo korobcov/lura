@@ -159,19 +159,55 @@ final class Updater {
         Intent i = new Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
                 Uri.parse("package:" + ctx.getPackageName()));
         i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-        ctx.startActivity(i);
+        try {
+            ctx.startActivity(i);
+            return;
+        } catch (Throwable e) {
+            android.util.Log.w("TVHISTORY", "open unknown app sources failed", e);
+        }
+        try {
+            Intent details = new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                    Uri.parse("package:" + ctx.getPackageName()));
+            details.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            ctx.startActivity(details);
+            return;
+        } catch (Throwable e) {
+            android.util.Log.w("TVHISTORY", "open app details for install failed", e);
+        }
+        try {
+            ctx.startActivity(new Intent(android.provider.Settings.ACTION_SETTINGS)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        } catch (Throwable e) {
+            android.util.Log.w("TVHISTORY", "open settings for install failed", e);
+            android.widget.Toast.makeText(ctx, T.of("Не удалось открыть"),
+                    android.widget.Toast.LENGTH_SHORT).show();
+        }
     }
 
     /** Asks the system installer to take over; it shows its own confirmation. */
     @SuppressWarnings("deprecation")
     static void install(Context ctx, File apk) {
-        Uri uri = Uri.parse("content://" + ApkProvider.AUTHORITY + "/" + apk.getName());
+        Uri uri = Uri.parse("content://" + ApkProvider.authority(ctx) + "/" + apk.getName());
         // ACTION_INSTALL_PACKAGE goes straight to the installer; plain VIEW may offer a chooser.
         Intent i = new Intent(Intent.ACTION_INSTALL_PACKAGE).setData(uri);
         i.putExtra(Intent.EXTRA_NOT_UNKNOWN_SOURCE, true);
-        i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-        ctx.startActivity(i);
+        i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+        try {
+            ctx.startActivity(i);
+            return;
+        } catch (Throwable e) {
+            android.util.Log.w("TVHISTORY", "install via ACTION_INSTALL_PACKAGE failed", e);
+        }
+        try {
+            Intent view = new Intent(Intent.ACTION_VIEW)
+                    .setDataAndType(uri, "application/vnd.android.package-archive")
+                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+            ctx.startActivity(view);
+        } catch (Throwable e) {
+            android.util.Log.w("TVHISTORY", "install via ACTION_VIEW failed", e);
+            android.widget.Toast.makeText(ctx, T.of("Не удалось открыть"),
+                    android.widget.Toast.LENGTH_SHORT).show();
+        }
     }
 
     private static int compare(String a, String b) {

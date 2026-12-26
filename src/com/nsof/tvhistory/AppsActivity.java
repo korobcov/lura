@@ -297,15 +297,23 @@ public class AppsActivity extends Activity {
             return;
         }
         Intent intent;
-        if (action == 2) {
+        boolean uninstall = action != 2;
+        if (!uninstall) {
             intent = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
                     Uri.parse("package:" + app.pkg));
         } else {
-            intent = new Intent(Intent.ACTION_UNINSTALL_PACKAGE, Uri.parse("package:" + app.pkg));
+            intent = new Intent(Intent.ACTION_DELETE, Uri.parse("package:" + app.pkg));
         }
         try {
             startActivity(intent);
         } catch (Throwable e) {
+            if (uninstall) {
+                try {
+                    startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                            Uri.parse("package:" + app.pkg)));
+                    return;
+                } catch (Throwable ignored) {}
+            }
             Toast.makeText(this, T.of("Не удалось открыть"), Toast.LENGTH_SHORT).show();
         }
     }
