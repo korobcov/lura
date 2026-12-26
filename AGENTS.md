@@ -26,10 +26,10 @@
 | `src/com/nsof/tvhistory/Row.java` | Горизонтальный ряд с выравниванием по границам карточек, правым клиппингом и перехватом `DPAD_RIGHT` |
 | `src/com/nsof/tvhistory/Panel.java` | Правая стеклянная панель деталей, полноэкранный фон TMDB и `Panel.glassColor(dim)` |
 | `src/com/nsof/tvhistory/DetailActivity.java` | Полноэкранная страница фильма/сериала с прокручиваемым описанием, прогрессом и метаданными |
-| `src/com/nsof/tvhistory/WhereToWatch.java` | Блок «Где смотреть» на странице фильма: кнопки, перенос строк и deep-link запросы (LAMPA, Кинопоиск, Okko, Plex, AniXart, поиск) |
+| `src/com/nsof/tvhistory/WhereToWatch.java` | Блок «Где смотреть» на странице фильма: кнопки, перенос строк и deep-link запросы (LAMPA, NUM, Кинопоиск, Okko, Plex, AniXart, FreeZona, поиск) |
 | `src/com/nsof/tvhistory/SearchActivity.java` | Экран поиска: голосовой ввод, локальный и глобальный (TMDB) поиск и рендер результатов |
 | `src/com/nsof/tvhistory/TvKeyboard.java` | Экранная клавиатура для ТВ (RU / EN / AR / символы) |
-| `src/com/nsof/tvhistory/Plex.java`, `JustWatch.java`, `Kinopoisk.java`, `Anixart.java` | Интеграции блока «Где смотреть»: Plex (OAuth PIN + поиск по серверам), Okko/сверка через JustWatch, Кинопоиск, AniXart для аниме |
+| `src/com/nsof/tvhistory/Plex.java`, `JustWatch.java`, `Kinopoisk.java`, `Anixart.java`, `FreeZona.java` | Интеграции блока «Где смотреть»: Plex (OAuth PIN + поиск по серверам), Okko/сверка через JustWatch, Кинопоиск, AniXart для аниме, FreeZona |
 | `src/com/nsof/tvhistory/AppsActivity.java` | Отцентрованная сетка «Все приложения» (6 колонок, отступы 48 dp) |
 | `src/com/nsof/tvhistory/TvInputsActivity.java` | Модальное окно «Входы и сигналы ТВ» с поддержкой HDMI-CEC и запуском системного ТВ-плеера |
 | `src/com/nsof/tvhistory/SettingsActivity.java` | Выезжающая справа панель настроек: навигация по уровням, фабрики строк и диалогов |

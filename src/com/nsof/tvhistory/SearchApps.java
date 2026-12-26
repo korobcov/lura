@@ -21,13 +21,15 @@ import java.util.Set;
 final class SearchApps {
 
     static final String PKG_LAMPA = "top.rootu.lampa";
+    static final String PKG_NUM = "ru.yourok.num";
+    static final String PKG_FREEZONA = "free.zona";
     static final String PKG_KINOPOISK = "ru.kinopoisk.tv";
     static final String PKG_OKKO = "tv.okko.androidtv";
     static final String PKG_PLEX = "com.plexapp.android";
     static final String PKG_ANIXART = "com.swiftsoft.anixartd";
 
     private static final Set<String> DIRECT_PKGS = new HashSet<>(Arrays.asList(
-            PKG_LAMPA, PKG_KINOPOISK, PKG_OKKO, PKG_PLEX, PKG_ANIXART
+            PKG_LAMPA, PKG_NUM, PKG_FREEZONA, PKG_KINOPOISK, PKG_OKKO, PKG_PLEX, PKG_ANIXART
     ));
 
     private static final Set<String> NON_VIDEO_PKGS = new HashSet<>(Arrays.asList(

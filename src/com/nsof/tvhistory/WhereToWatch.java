@@ -40,11 +40,13 @@ final class WhereToWatch {
     private static final class SearchEntry {
         final String label;
         final String lampaTmdbId;
+        final String numTmdbId;
         final ComponentName searchActivity;
 
-        SearchEntry(String label, String lampaTmdbId, ComponentName searchActivity) {
+        SearchEntry(String label, String lampaTmdbId, String numTmdbId, ComponentName searchActivity) {
             this.label = label;
             this.lampaTmdbId = lampaTmdbId;
+            this.numTmdbId = numTmdbId;
             this.searchActivity = searchActivity;
         }
     }
@@ -57,6 +59,7 @@ final class WhereToWatch {
     private View firstAppButton;
     private boolean focusedAnyButton;
     private String searchQuery;
+    private boolean resolvedSeries;
 
     WhereToWatch(Host host) {
         this.host = host;
@@ -107,6 +110,7 @@ final class WhereToWatch {
         boolean isSeries = "tv".equals(item.optString("media_type"))
                 || item.has("first_air_date")
                 || seriesExtra;
+        resolvedSeries = isSeries;
         if (!hasOpen || !SearchApps.PKG_OKKO.equals(appPackage)) {
             queryJustWatch(queryTitle, effTmdbId);
         }
@@ -119,6 +123,9 @@ final class WhereToWatch {
         }
         if (!hasOpen || !SearchApps.PKG_ANIXART.equals(appPackage)) {
             queryAnixart(queryTitle, original, year, Tmdb.isAnime(item));
+        }
+        if (!hasOpen || !SearchApps.PKG_FREEZONA.equals(appPackage)) {
+            queryFreeZona(queryTitle, original, year);
         }
     }
 
@@ -256,13 +263,17 @@ final class WhereToWatch {
                     AppList.App app = cand.app;
                     if (!SearchApps.isEnabled(act, prefs, app.pkg)) continue;
                     if (skipPkg != null && skipPkg.equals(app.pkg)) continue;
-                    // LAMPA can deep-link to the exact title by TMDB id — better than opening its search.
+                    // LAMPA and NUM can deep-link to the exact title by TMDB id — better than opening search.
                     if (tmdbId != null && !tmdbId.isEmpty() && SearchApps.PKG_LAMPA.equals(app.pkg)) {
-                        entries.add(new SearchEntry(T.of("Смотреть в ") + app.label, tmdbId, null));
+                        entries.add(new SearchEntry(T.of("Смотреть в ") + app.label, tmdbId, null, null));
+                        continue;
+                    }
+                    if (tmdbId != null && !tmdbId.isEmpty() && SearchApps.PKG_NUM.equals(app.pkg)) {
+                        entries.add(new SearchEntry(T.of("Смотреть в ") + app.label, null, tmdbId, null));
                         continue;
                     }
                     if (cand.searchActivity == null) continue;
-                    entries.add(new SearchEntry(T.of("Искать в ") + app.label, null, cand.searchActivity));
+                    entries.add(new SearchEntry(T.of("Искать в ") + app.label, null, null, cand.searchActivity));
                 }
                 act.runOnUiThread(new Runnable() {
                     @Override public void run() {
@@ -271,6 +282,10 @@ final class WhereToWatch {
                             if (entry.lampaTmdbId != null) {
                                 addButton(makeButton(entry.label, new Runnable() {
                                     @Override public void run() { openInLampa(entry.lampaTmdbId); }
+                                }));
+                            } else if (entry.numTmdbId != null) {
+                                addButton(makeButton(entry.label, new Runnable() {
+                                    @Override public void run() { openInNum(entry.numTmdbId); }
                                 }));
                             } else {
                                 addButton(makeButton(entry.label, new Runnable() {
@@ -291,6 +306,38 @@ final class WhereToWatch {
         intent.setComponent(new ComponentName("top.rootu.lampa", "top.rootu.lampa.MainActivity"));
         intent.putExtra(SearchManager.EXTRA_DATA_KEY, host.isSeries() ? "tv" : "movie");
         launchExternal(intent, SearchApps.PKG_LAMPA);
+    }
+
+    /** Open the exact title inside NUM directly by TMDB id (movie/<id> or tv/<id>). */
+    private void openInNum(String id) {
+        String kind = (resolvedSeries || host.isSeries()) ? "tv" : "movie";
+        Intent intent = new Intent(Intent.ACTION_VIEW,
+                Uri.parse("https://www.themoviedb.org/" + kind + "/" + id));
+        intent.setComponent(new ComponentName(SearchApps.PKG_NUM,
+                "ru.yourok.num.activity.details.DetailsActivity"));
+        launchExternal(intent, SearchApps.PKG_NUM);
+    }
+
+    private void queryFreeZona(final String q, final String original, final String year) {
+        Activity act = host.activity();
+        if (!hasApp(SearchApps.PKG_FREEZONA) || !SearchApps.isEnabled(act, host.prefs(), SearchApps.PKG_FREEZONA)) return;
+        FreeZona.lookup(act, q, original, year, new FreeZona.Callback() {
+            @Override public void onResult(String deepLink) {
+                if (!host.activity().isFinishing() && deepLink != null) addFreeZonaButton(deepLink);
+            }
+        });
+    }
+
+    private void addFreeZonaButton(final String deepLink) {
+        addButton(makeButton(T.of("Смотреть в ") + "FreeZona", new Runnable() {
+            @Override public void run() { openInFreeZona(deepLink); }
+        }));
+    }
+
+    private void openInFreeZona(String deepLink) {
+        Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(deepLink));
+        intent.setPackage(SearchApps.PKG_FREEZONA);
+        launchExternal(intent, SearchApps.PKG_FREEZONA);
     }
 
     /** Look the title up on JustWatch by TMDB id; add «Смотреть в Okko» if Okko is installed. */
