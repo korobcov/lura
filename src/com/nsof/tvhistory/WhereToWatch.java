@@ -125,7 +125,7 @@ final class WhereToWatch {
             queryAnixart(queryTitle, original, year, Tmdb.isAnime(item));
         }
         if (!hasOpen || !SearchApps.PKG_FREEZONA.equals(appPackage)) {
-            queryFreeZona(queryTitle, original, year);
+            queryFreeZona(queryTitle, original, year, isSeries);
         }
     }
 
@@ -318,10 +318,10 @@ final class WhereToWatch {
         launchExternal(intent, SearchApps.PKG_NUM);
     }
 
-    private void queryFreeZona(final String q, final String original, final String year) {
+    private void queryFreeZona(final String q, final String original, final String year, final boolean series) {
         Activity act = host.activity();
         if (!hasApp(SearchApps.PKG_FREEZONA) || !SearchApps.isEnabled(act, host.prefs(), SearchApps.PKG_FREEZONA)) return;
-        FreeZona.lookup(act, q, original, year, new FreeZona.Callback() {
+        FreeZona.lookup(act, q, original, year, series, new FreeZona.Callback() {
             @Override public void onResult(String deepLink) {
                 if (!host.activity().isFinishing() && deepLink != null) addFreeZonaButton(deepLink);
             }
