@@ -1,9 +1,6 @@
 package com.nsof.tvhistory;
 
 import android.app.Activity;
-import android.app.SearchManager;
-import android.app.SearchableInfo;
-import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.graphics.ColorMatrix;
@@ -41,8 +38,7 @@ public class DetailActivity extends Activity {
     private TextView genres;
     private TextView overview;
     private ScrollView description;
-    private View openButton;
-    private View firstAppButton;
+    private WhereToWatch whereToWatch;
     private String intentUri;
     private String appName;
     private String channel;
@@ -51,11 +47,6 @@ public class DetailActivity extends Activity {
     private String providerPoster;
     private String appPackage;
     private boolean hasOverview;
-    private String searchQuery;
-    private LinearLayout appSearchRow;
-    private LinearLayout buttonLine;
-    private int buttonLineWidth;
-    private boolean focusedAnyButton;
 
     /** Build an intent to open this unified title page from any screen (home shelves or search). */
     static Intent intent(Context ctx, Card.Item item) {
@@ -148,7 +139,7 @@ public class DetailActivity extends Activity {
                 FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
         Ui.rtl(screen);
         setContentView(screen);
-        focusPrimaryButton();
+        whereToWatch.focusPrimaryButton();
 
         if (getIntent().getBooleanExtra("openNow", false)) {
             getWindow().getDecorView().postDelayed(new Runnable() {
@@ -259,7 +250,7 @@ public class DetailActivity extends Activity {
                     if (description.canScrollVertically(1)) {
                         description.smoothScrollBy(0, step);
                     } else {
-                        focusPrimaryButton();
+                        whereToWatch.focusPrimaryButton();
                     }
                     return true;
                 }
@@ -283,22 +274,19 @@ public class DetailActivity extends Activity {
 
         addProgressBlock(card);
 
-        appSearchRow = new LinearLayout(this);
-        appSearchRow.setOrientation(LinearLayout.VERTICAL);
-        appSearchRow.setGravity(Gravity.START);
-        appSearchRow.setPadding(0, Ui.dp(DetailActivity.this, 14), 0, 0);
-        appSearchRow.setClipChildren(false);
-        appSearchRow.setClipToPadding(false);
-        card.addView(appSearchRow);
-
-        if (intentUri != null && !intentUri.isEmpty()) {
-            String openLabel = appName == null
-                    ? T.of("Смотреть") : T.of("Смотреть в ") + appName;
-            openButton = makeButton(openLabel, new Runnable() {
-                @Override public void run() { openService(); }
-            });
-            addButton(openButton);
-        }
+        whereToWatch = new WhereToWatch(new WhereToWatch.Host() {
+            @Override public Activity activity() { return DetailActivity.this; }
+            @Override public Prefs prefs() { return prefs; }
+            @Override public String appPackage() { return appPackage; }
+            @Override public String intentUri() { return intentUri; }
+            @Override public boolean isSeries() { return getIntent().getBooleanExtra("series", false); }
+            @Override public String fallbackTitle() { return getIntent().getStringExtra("title"); }
+            @Override public boolean hasOverview() { return hasOverview; }
+            @Override public void focusDescription() { description.requestFocus(); }
+            @Override public void onOpenService() { openService(); }
+        });
+        card.addView(whereToWatch.view());
+        whereToWatch.addPrimaryButton(appName);
         return card;
     }
 
@@ -416,30 +404,7 @@ public class DetailActivity extends Activity {
                 final int itemId = item.optInt("id", 0);
                 final String effTmdbId = (tmdbId != null && !tmdbId.isEmpty())
                         ? tmdbId : (itemId > 0 ? String.valueOf(itemId) : null);
-                searchQuery = buildSearchQuery(item, title);
-                populateSearchApps(effTmdbId);
-                String original = Tmdb.text(item, "original_title");
-                if (original == null) original = Tmdb.text(item, "original_name");
-                boolean hasOpen = intentUri != null && !intentUri.isEmpty();
-                if (!hasOpen || !"tv.okko.androidtv".equals(appPackage)) {
-                    queryJustWatch(localized != null ? localized : title, effTmdbId);
-                }
-                if (!hasOpen || !"ru.kinopoisk.tv".equals(appPackage)) {
-                    boolean isSeriesKp = "tv".equals(item.optString("media_type"))
-                            || item.has("first_air_date")
-                            || seriesExtra;
-                    queryKinopoisk(localized != null ? localized : title, year, original, effTmdbId, isSeriesKp);
-                }
-                if (!hasOpen || !"com.plexapp.android".equals(appPackage)) {
-                    boolean isSeries = "tv".equals(item.optString("media_type"))
-                            || item.has("first_air_date")
-                            || seriesExtra;
-                    queryPlex(localized != null ? localized : title, original, year,
-                            effTmdbId, item.optString("original_language", ""), isSeries);
-                }
-                if (!hasOpen || !"com.swiftsoft.anixartd".equals(appPackage)) {
-                    queryAnixart(localized != null ? localized : title, original, year, Tmdb.isAnime(item));
-                }
+                whereToWatch.loadForTmdb(item, title, localized, year, effTmdbId, seriesExtra);
                 if (!Youtube.isYoutube(appPackage)) {
                     String omdbTitle = Tmdb.text(item, "original_title");
                     if (omdbTitle == null) omdbTitle = Tmdb.text(item, "original_name");
@@ -532,331 +497,8 @@ public class DetailActivity extends Activity {
         });
     }
 
-    private View makeButton(String label, final Runnable action) {
-        final TextView b = new TextView(this);
-        b.setText(label);
-        b.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15.5f);
-        b.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
-        b.setGravity(Gravity.CENTER);
-        b.setPadding(Ui.dp(DetailActivity.this, 24), Ui.dp(DetailActivity.this, 12), Ui.dp(DetailActivity.this, 24), Ui.dp(DetailActivity.this, 12));
-        b.setFocusable(true);
-        b.setClickable(true);
-        b.setTextColor(0xFFE6E1E6);
-        b.setBackground(buttonFace(false));
-        b.setLayoutParams(new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT));
-        b.setOnFocusChangeListener(new View.OnFocusChangeListener() {
-            @Override public void onFocusChange(View v, boolean focused) {
-                b.setBackground(buttonFace(focused));
-                b.setTextColor(focused ? 0xFFFFFFFF : 0xFFCBD5E1);
-            }
-        });
-        b.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) { action.run(); }
-        });
-        b.setOnKeyListener(new View.OnKeyListener() {
-            @Override public boolean onKey(View v, int code, KeyEvent e) {
-                if (e.getAction() == KeyEvent.ACTION_DOWN
-                        && code == KeyEvent.KEYCODE_DPAD_UP && hasOverview) {
-                    description.requestFocus();
-                    return true;
-                }
-                return false;
-            }
-        });
-        return b;
-    }
-
-    /** Wrap a button into horizontal lines so several «Смотреть в …» buttons don't run off-screen. */
-    private void addButton(View b) {
-        if (appSearchRow == null) return;
-        b.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED);
-        int w = b.getMeasuredWidth();
-        int maxW = appSearchRow.getWidth();
-        if (maxW <= 0) {
-            maxW = Math.max(Ui.dp(DetailActivity.this, 320), getResources().getDisplayMetrics().widthPixels - Ui.dp(DetailActivity.this, 48 * 2 + 300 + 32 + 28 * 2));
-        }
-        int margin = buttonLine != null && buttonLine.getChildCount() > 0 ? Ui.dp(DetailActivity.this, 12) : 0;
-        if (buttonLine == null || buttonLineWidth + margin + w > maxW) {
-            buttonLine = new LinearLayout(this);
-            buttonLine.setOrientation(LinearLayout.HORIZONTAL);
-            buttonLine.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
-            LinearLayout.LayoutParams lineLp = new LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-            if (appSearchRow.getChildCount() > 0) lineLp.topMargin = Ui.dp(DetailActivity.this, 10);
-            appSearchRow.addView(buttonLine, lineLp);
-            buttonLineWidth = 0;
-            margin = 0;
-        }
-        if (b.getParent() != null) ((android.view.ViewGroup) b.getParent()).removeView(b);
-        buttonLine.addView(b);
-        if (firstAppButton == null) firstAppButton = b;
-        LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) b.getLayoutParams();
-        lp.setMarginStart(margin);
-        b.setLayoutParams(lp);
-        buttonLineWidth += margin + w;
-        if (!focusedAnyButton) {
-            focusedAnyButton = true;
-            final View target = b;
-            target.post(new Runnable() {
-                @Override public void run() {
-                    if (!isFinishing() && target.isAttachedToWindow()) target.requestFocus();
-                }
-            });
-        }
-    }
-
-    private GradientDrawable buttonFace(boolean focused) {
-        return Ui.roundStroke(
-                focused ? 0xCC223344 : 0x99232934,
-                Ui.dp(DetailActivity.this, 12),
-                Ui.dp(DetailActivity.this, focused ? 2 : 1),
-                focused ? Ui.accent(prefs) : 0x33FFFFFF);
-    }
-
     private CharSequence metaLine(String year, String kind, double rating, String ratings) {
         return RatingLine.make(this, year, kind, season, episode, appName, rating, ratings);
-    }
-
-    private String buildSearchQuery(JSONObject item, String fallback) {
-        String original = Tmdb.text(item, "original_title");
-        if (original == null) original = Tmdb.text(item, "original_name");
-        if (original == null) original = Tmdb.text(item, "title");
-        if (original == null) original = Tmdb.text(item, "name");
-        if (original == null) original = fallback;
-        if (!new Prefs(this).searchYear()) return original;
-        String year = Tmdb.year(item);
-        return year == null ? original : original + " (" + year + ")";
-    }
-
-    private void focusPrimaryButton() {
-        if (openButton != null) {
-            focusedAnyButton = true;
-            openButton.requestFocus();
-        } else if (firstAppButton != null) {
-            focusedAnyButton = true;
-            firstAppButton.requestFocus();
-        }
-    }
-
-    private String currentSearchQuery() {
-        return searchQuery != null && !searchQuery.isEmpty()
-                ? searchQuery : getIntent().getStringExtra("title");
-    }
-
-    private void launchExternal(Intent intent, String pkg) {
-        prefs.recordAppLaunch(pkg);
-        try {
-            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-            startActivity(intent);
-        } catch (Throwable e) {
-            android.util.Log.w("TVHISTORY", "launch external failed: " + pkg, e);
-        }
-    }
-
-    private void searchIn(ComponentName searchActivity) {
-        Intent intent = new Intent(Intent.ACTION_SEARCH);
-        intent.setComponent(searchActivity);
-        String q = currentSearchQuery();
-        intent.putExtra(SearchManager.QUERY, q);
-        intent.putExtra(Intent.EXTRA_TEXT, q);
-        launchExternal(intent, searchActivity != null ? searchActivity.getPackageName() : null);
-    }
-
-    private static final class SearchEntry {
-        final String label;
-        final String lampaTmdbId;
-        final ComponentName searchActivity;
-        SearchEntry(String label, String lampaTmdbId, ComponentName searchActivity) {
-            this.label = label;
-            this.lampaTmdbId = lampaTmdbId;
-            this.searchActivity = searchActivity;
-        }
-    }
-
-    /** The installed apps that really support search, in the order the launcher lists them. */
-    private void populateSearchApps(final String tmdbId) {
-        if (appSearchRow == null) return;
-        final boolean hasOpen = intentUri != null && !intentUri.isEmpty();
-        final String skipPkg = hasOpen ? appPackage : null;
-        Io.net(new Runnable() {
-            @Override public void run() {
-                final java.util.List<SearchEntry> entries = new java.util.ArrayList<>();
-                for (SearchApps.Candidate cand : SearchApps.candidates(DetailActivity.this)) {
-                    AppList.App app = cand.app;
-                    if (!SearchApps.isEnabled(DetailActivity.this, prefs, app.pkg)) continue;
-                    if (skipPkg != null && skipPkg.equals(app.pkg)) continue;
-                    // LAMPA can deep-link to the exact title by TMDB id — better than opening its search.
-                    if (tmdbId != null && !tmdbId.isEmpty() && SearchApps.PKG_LAMPA.equals(app.pkg)) {
-                        entries.add(new SearchEntry(T.of("Смотреть в ") + app.label, tmdbId, null));
-                        continue;
-                    }
-                    if (cand.searchActivity == null) continue;
-                    entries.add(new SearchEntry(T.of("Искать в ") + app.label, null, cand.searchActivity));
-                }
-                runOnUiThread(new Runnable() {
-                    @Override public void run() {
-                        if (isFinishing() || appSearchRow == null) return;
-                        for (final SearchEntry entry : entries) {
-                            if (entry.lampaTmdbId != null) {
-                                addButton(makeButton(entry.label, new Runnable() {
-                                    @Override public void run() { openInLampa(entry.lampaTmdbId); }
-                                }));
-                            } else {
-                                addButton(makeButton(entry.label, new Runnable() {
-                                    @Override public void run() { searchIn(entry.searchActivity); }
-                                }));
-                            }
-                        }
-                    }
-                });
-            }
-        });
-    }
-
-    /** Open the exact title inside LAMPA via its search-provider deep-link (content://…/video/<id>). */
-    private void openInLampa(String id) {
-        Intent intent = new Intent("GLOBALSEARCH",
-                android.net.Uri.parse("content://top.rootu.lampa.atvsearch/video/" + id));
-        intent.setComponent(new ComponentName("top.rootu.lampa", "top.rootu.lampa.MainActivity"));
-        intent.putExtra(SearchManager.EXTRA_DATA_KEY,
-                getIntent().getBooleanExtra("series", false) ? "tv" : "movie");
-        launchExternal(intent, SearchApps.PKG_LAMPA);
-    }
-
-    /** Look the title up on JustWatch by TMDB id; add «Смотреть в Okko» if Okko is installed. */
-    private void queryJustWatch(final String q, final String tmdbId) {
-        if (!hasApp(SearchApps.PKG_OKKO) || !SearchApps.isEnabled(this, prefs, SearchApps.PKG_OKKO)) return;
-        boolean series = getIntent().getBooleanExtra("series", false);
-        JustWatch.lookup(this, q, tmdbId, series, new JustWatch.Callback() {
-            @Override public void onResult(JustWatch.Result r) {
-                if (isFinishing() || r == null) return;
-                if (r.okko != null) addOkkoButton(r.okko);
-            }
-        });
-    }
-
-    private boolean hasApp(String pkg) {
-        try {
-            getPackageManager().getPackageInfo(pkg, 0);
-            return true;
-        } catch (Throwable ignored) {
-            return false;
-        }
-    }
-
-    /** KinoPoisk deep-links by its own id; find it via its search provider (full coverage)
-     *  and match by title + original name. For ambiguous single-word Russian titles (where the
-     *  provider returns neither year nor original title), cross-check via JustWatch by exact TMDB id. */
-    private void queryKinopoisk(final String q, final String year, final String original,
-                                final String tmdbId, final boolean series) {
-        if (!hasApp(SearchApps.PKG_KINOPOISK) || !SearchApps.isEnabled(this, prefs, SearchApps.PKG_KINOPOISK)) return;
-        Kinopoisk.lookup(this, q, year, original, tmdbId, series, new Kinopoisk.Callback() {
-            @Override public void onResult(String deepLink) {
-                if (!isFinishing() && deepLink != null) addKinopoiskButton(deepLink);
-            }
-        });
-    }
-
-    private void addKinopoiskButton(final String deepLink) {
-        if (appSearchRow == null) return;
-        addButton(makeButton(T.of("Смотреть в ") + "Кинопоиск", new Runnable() {
-            @Override public void run() { openInKinopoisk(deepLink); }
-        }));
-    }
-
-    private void openInKinopoisk(String deepLink) {
-        launchExternal(new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(deepLink)), SearchApps.PKG_KINOPOISK);
-    }
-
-    private void addOkkoButton(final String deepLink) {
-        if (appSearchRow == null) return;
-        View b = makeButton(T.of("Смотреть в ") + "Okko", new Runnable() {
-            @Override public void run() { openInOkko(deepLink); }
-        });
-        addButton(b);
-    }
-
-    private void openInOkko(String deepLink) {
-        launchExternal(new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(deepLink)), SearchApps.PKG_OKKO);
-    }
-
-    /** Look the title up on the user's Plex servers (token from settings) and add "Смотреть в Plex".
-     *  If not found by original/localized title and original_language != en (e.g. Japanese anime),
-     *  fetch the English TMDB title by id and retry. */
-    private void queryPlex(final String localized, final String original, final String year,
-                           final String tmdbId, final String origLang, final boolean series) {
-        final String token = prefs.plexToken();
-        if (!SearchApps.isEnabled(this, prefs, SearchApps.PKG_PLEX)) return;
-        if (!hasApp(SearchApps.PKG_PLEX)) return;
-        if (token == null || token.trim().isEmpty()) return;
-        // The library often keeps the original title (e.g. English), not the localized one.
-        final java.util.List<String> titles = new java.util.ArrayList<>();
-        if (original != null && !original.trim().isEmpty()) titles.add(original.trim());
-        if (localized != null && !localized.trim().isEmpty()) titles.add(localized.trim());
-        if (titles.isEmpty()) return;
-        Plex.search(this, titles, year, token, new Plex.Callback() {
-            @Override public void onResult(String deepLink) {
-                if (isFinishing()) return;
-                if (deepLink != null) {
-                    addPlexButton(deepLink);
-                    return;
-                }
-                if (tmdbId == null || tmdbId.isEmpty() || "en".equalsIgnoreCase(origLang)) return;
-                Tmdb.englishTitle(DetailActivity.this, tmdbId, series, new Tmdb.TextCallback() {
-                    @Override public void onResult(String english) {
-                        if (isFinishing() || english == null || english.trim().isEmpty()) return;
-                        String en = english.trim();
-                        if (en.equalsIgnoreCase(original) || en.equalsIgnoreCase(localized)) return;
-                        Plex.search(DetailActivity.this, java.util.Collections.singletonList(en),
-                                year, token, new Plex.Callback() {
-                                    @Override public void onResult(String enLink) {
-                                        if (!isFinishing() && enLink != null) addPlexButton(enLink);
-                                    }
-                                });
-                    }
-                });
-            }
-        });
-    }
-
-    private void addPlexButton(final String deepLink) {
-        if (appSearchRow == null) return;
-        View b = makeButton(T.of("Смотреть в ") + "Plex", new Runnable() {
-            @Override public void run() { openInPlex(deepLink); }
-        });
-        addButton(b);
-    }
-
-    private void openInPlex(String deepLink) {
-        launchExternal(new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(deepLink)), SearchApps.PKG_PLEX);
-    }
-
-    /** Look the anime up on AniXart (api.anixart.tv) and add "Смотреть в AniXart". */
-    private void queryAnixart(final String q, final String original, final String year, final boolean anime) {
-        if (!anime) return;
-        if (q == null || q.trim().isEmpty()) return;
-        if (!SearchApps.isEnabled(this, prefs, SearchApps.PKG_ANIXART)) return;
-        if (!hasApp(SearchApps.PKG_ANIXART)) return;
-        Anixart.search(this, q.trim(), original, year, new Anixart.Callback() {
-            @Override public void onResult(String deepLink) {
-                if (isFinishing() || deepLink == null) return;
-                addAnixartButton(deepLink);
-            }
-        });
-    }
-
-    private void addAnixartButton(final String deepLink) {
-        if (appSearchRow == null) return;
-        addButton(makeButton(T.of("Смотреть в ") + "AniXart", new Runnable() {
-            @Override public void run() { openInAnixart(deepLink); }
-        }));
-    }
-
-    private void openInAnixart(String deepLink) {
-        Intent intent = new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(deepLink));
-        intent.setPackage(SearchApps.PKG_ANIXART);
-        launchExternal(intent, SearchApps.PKG_ANIXART);
     }
 
     private boolean pageSupported() {
