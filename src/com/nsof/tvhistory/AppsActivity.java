@@ -5,7 +5,6 @@ import android.content.Intent;
 import android.graphics.Bitmap;
 import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
-import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
 import android.os.Bundle;
 import android.provider.Settings;
@@ -50,14 +49,14 @@ public class AppsActivity extends Activity {
 
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setPadding(dp(48), dp(28), dp(48), dp(44));
+        root.setPadding(Ui.dp(AppsActivity.this, 48), Ui.dp(AppsActivity.this, 28), Ui.dp(AppsActivity.this, 48), Ui.dp(AppsActivity.this, 44));
         root.setClipChildren(false);
         root.setClipToPadding(false);
 
         int screenW = getResources().getDisplayMetrics().widthPixels;
-        int gap = dp(12);
-        int availW = screenW - dp(96);
-        int tileW = Math.max(dp(110), (availW - (COLUMNS - 1) * gap) / COLUMNS);
+        int gap = Ui.dp(AppsActivity.this, 12);
+        int availW = screenW - Ui.dp(AppsActivity.this, 96);
+        int tileW = Math.max(Ui.dp(AppsActivity.this, 110), (availW - (COLUMNS - 1) * gap) / COLUMNS);
         int rowW = COLUMNS * tileW + (COLUMNS - 1) * gap;
 
         LinearLayout header = new LinearLayout(this);
@@ -80,10 +79,10 @@ public class AppsActivity extends Activity {
 
         View divider = new View(this);
         divider.setBackgroundColor(0x1FFFFFFF);
-        LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(rowW, dp(1));
+        LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(rowW, Ui.dp(AppsActivity.this, 1));
         dlp.gravity = Gravity.CENTER_HORIZONTAL;
-        dlp.topMargin = dp(14);
-        dlp.bottomMargin = dp(18);
+        dlp.topMargin = Ui.dp(AppsActivity.this, 14);
+        dlp.bottomMargin = Ui.dp(AppsActivity.this, 18);
         root.addView(divider, dlp);
 
         List<AppList.App> apps = AppList.launchers(this, true, prefs);
@@ -101,7 +100,7 @@ public class AppsActivity extends Activity {
                 root.addView(row, rlp);
             }
             View card = tile(apps.get(i));
-            LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(tileW, dp(124));
+            LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(tileW, Ui.dp(AppsActivity.this, 124));
             if (i % COLUMNS != COLUMNS - 1) clp.setMarginEnd(gap);
             row.addView(card, clp);
         }
@@ -138,14 +137,14 @@ public class AppsActivity extends Activity {
         box.setFocusable(true);
         box.setClickable(true);
         box.setLongClickable(true);
-        box.setPadding(dp(10), dp(12), dp(10), dp(12));
+        box.setPadding(Ui.dp(AppsActivity.this, 10), Ui.dp(AppsActivity.this, 12), Ui.dp(AppsActivity.this, 10), Ui.dp(AppsActivity.this, 12));
         box.setBackground(face(false));
 
         ImageView icon = new ImageView(this);
-        Bitmap bmp = toBitmap(app.icon, dp(52));
+        Bitmap bmp = toBitmap(app.icon, Ui.dp(AppsActivity.this, 52));
         if (bmp != null) icon.setImageBitmap(bmp);
-        LinearLayout.LayoutParams ilp = new LinearLayout.LayoutParams(dp(52), dp(52));
-        ilp.bottomMargin = dp(10);
+        LinearLayout.LayoutParams ilp = new LinearLayout.LayoutParams(Ui.dp(AppsActivity.this, 52), Ui.dp(AppsActivity.this, 52));
+        ilp.bottomMargin = Ui.dp(AppsActivity.this, 10);
         box.addView(icon, ilp);
 
         final TextView label = new TextView(this);
@@ -161,7 +160,7 @@ public class AppsActivity extends Activity {
         box.setOnFocusChangeListener(new View.OnFocusChangeListener() {
             @Override public void onFocusChange(View v, boolean focused) {
                 v.setBackground(face(focused));
-                v.setElevation(focused ? dp(8) : 0);
+                v.setElevation(focused ? Ui.dp(AppsActivity.this, 8) : 0);
                 label.setTextColor(focused ? 0xFFFFFFFF : 0xFFDCE2EA);
             }
         });
@@ -170,7 +169,8 @@ public class AppsActivity extends Activity {
                 prefs.recordAppLaunch(app.pkg);
                 try {
                     startActivity(app.launch);
-                } catch (Throwable ignored) {
+                } catch (Throwable e) {
+                    android.util.Log.w("TVHISTORY", "launch app failed: " + app.pkg, e);
                 }
             }
         });
@@ -222,16 +222,12 @@ public class AppsActivity extends Activity {
 
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
-        box.setPadding(dp(8), dp(8), dp(8), dp(8));
-        GradientDrawable glass = new GradientDrawable();
-        glass.setColor(0xF5181C24);
-        glass.setCornerRadius(dp(14));
-        glass.setStroke(dp(1), 0x33FFFFFF);
-        box.setBackground(glass);
-        box.setElevation(dp(16));
+        box.setPadding(Ui.dp(AppsActivity.this, 8), Ui.dp(AppsActivity.this, 8), Ui.dp(AppsActivity.this, 8), Ui.dp(AppsActivity.this, 8));
+        box.setBackground(Ui.roundStroke(0xF5181C24, Ui.dp(AppsActivity.this, 14), Ui.dp(AppsActivity.this, 1), 0x33FFFFFF));
+        box.setElevation(Ui.dp(AppsActivity.this, 16));
 
         final android.widget.PopupWindow window = new android.widget.PopupWindow(
-                box, dp(250), ViewGroup.LayoutParams.WRAP_CONTENT, true);
+                box, Ui.dp(AppsActivity.this, 250), ViewGroup.LayoutParams.WRAP_CONTENT, true);
         appMenuWindow = window;
         window.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(0x00000000));
         window.setOutsideTouchable(true);
@@ -244,14 +240,14 @@ public class AppsActivity extends Activity {
             row.setTextColor(0xFFEDF1F6);
             row.setFocusable(true);
             row.setClickable(true);
-            row.setPadding(dp(16), dp(12), dp(16), dp(12));
+            row.setPadding(Ui.dp(AppsActivity.this, 16), Ui.dp(AppsActivity.this, 12), Ui.dp(AppsActivity.this, 16), Ui.dp(AppsActivity.this, 12));
             row.setOnFocusChangeListener(new View.OnFocusChangeListener() {
                 @Override public void onFocusChange(View v, boolean focused) {
-                    GradientDrawable shape = new GradientDrawable();
-                    shape.setCornerRadius(dp(10));
-                    shape.setColor(focused ? 0xFF232F3D : 0x00000000);
-                    shape.setStroke(dp(focused ? 2 : 1), focused ? Ui.accent(prefs) : 0x00000000);
-                    v.setBackground(shape);
+                    v.setBackground(Ui.roundStroke(
+                            focused ? 0xFF232F3D : 0x00000000,
+                            Ui.dp(AppsActivity.this, 10),
+                            Ui.dp(AppsActivity.this, focused ? 2 : 1),
+                            focused ? Ui.accent(prefs) : 0x00000000));
                 }
             });
             row.setOnClickListener(new View.OnClickListener() {
@@ -281,14 +277,18 @@ public class AppsActivity extends Activity {
                 appMenuGuardUntil = android.os.SystemClock.elapsedRealtime() + 350;
             }
         });
-        window.showAsDropDown(anchor, 0, dp(6));
+        window.showAsDropDown(anchor, 0, Ui.dp(AppsActivity.this, 6));
         if (first != null) first.requestFocus();
     }
 
     private void runAppAction(AppList.App app, int action) {
         if (action == 0) {
             prefs.recordAppLaunch(app.pkg);
-            try { startActivity(app.launch); } catch (Throwable ignored) {}
+            try {
+                startActivity(app.launch);
+            } catch (Throwable e) {
+                android.util.Log.w("TVHISTORY", "launch app action failed: " + app.pkg, e);
+            }
             return;
         }
         if (action == 1) {
@@ -310,12 +310,12 @@ public class AppsActivity extends Activity {
         }
     }
 
-    private GradientDrawable face(boolean focused) {
-        GradientDrawable d = new GradientDrawable();
-        d.setCornerRadius(dp(14));
-        d.setColor(focused ? 0xF224303D : 0xCC1E2430);
-        d.setStroke(dp(focused ? 2 : 1), focused ? Ui.accent(prefs) : 0x22FFFFFF);
-        return d;
+    private Drawable face(boolean focused) {
+        return Ui.roundStroke(
+                focused ? 0xF224303D : 0xCC1E2430,
+                Ui.dp(AppsActivity.this, 14),
+                Ui.dp(AppsActivity.this, focused ? 2 : 1),
+                focused ? Ui.accent(prefs) : 0x22FFFFFF);
     }
 
     private Bitmap toBitmap(Drawable drawable, int size) {
@@ -329,9 +329,5 @@ public class AppsActivity extends Activity {
         } catch (Exception e) {
             return null;
         }
-    }
-
-    private int dp(int v) {
-        return (int) (v * getResources().getDisplayMetrics().density + 0.5f);
     }
 }

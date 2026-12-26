@@ -211,7 +211,8 @@ final class HeaderBar {
                 String id = info.getId();
                 if (id != null && id.matches(".*/HW\\d+$")) return true;
             }
-        } catch (Throwable ignored) {
+        } catch (Throwable e) {
+            android.util.Log.w("TVHISTORY", "tuner check failed", e);
         }
         return false;
     }

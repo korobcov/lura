@@ -284,7 +284,8 @@ final class Wallpaper {
                     Bitmap bmp = downloadBitmap(imgBase + "/t/p/w1280" + path);
                     if (bmp != null) return bmp;
                 }
-            } catch (Exception ignored) {
+            } catch (Exception e) {
+                android.util.Log.w("TVHISTORY", "wallpaper backdrop download failed", e);
             }
         }
         return null;

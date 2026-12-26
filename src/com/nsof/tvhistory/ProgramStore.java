@@ -89,7 +89,8 @@ final class ProgramStore {
                 if (hideStore != null && hideStore.isHidden(item, fromContinue)) continue;
                 list.add(item);
             }
-        } catch (Exception ignored) {
+        } catch (Exception e) {
+            android.util.Log.w("TVHISTORY", "program store query failed: " + uri, e);
         } finally {
             if (c != null) c.close();
         }

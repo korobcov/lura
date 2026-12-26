@@ -1,7 +1,6 @@
 package com.nsof.tvhistory;
 
 import android.content.Context;
-import android.graphics.drawable.GradientDrawable;
 import android.text.TextUtils;
 import android.util.TypedValue;
 import android.view.Choreographer;
@@ -68,10 +67,10 @@ final class Card extends LinearLayout {
         pkg = item.pkg;
         setOrientation(VERTICAL);
         setFocusable(true);
-        setPadding(dp(6), dp(6), dp(6), dp(6));
+        setPadding(Ui.dp(getContext(), 6), Ui.dp(getContext(), 6), Ui.dp(getContext(), 6), Ui.dp(getContext(), 6));
 
         // Portrait art keeps the full TMDB poster; YouTube thumbnails retain their native 16:9 shape.
-        widthPx = W - dp(12);
+        widthPx = W - Ui.dp(getContext(), 12);
         final int artH = landscape ? (int) (widthPx * 0.5625f) : (int) (widthPx * 1.5f);
         final int slotH = reservePortraitSlot ? (int) (widthPx * 1.5f) : artH;
 
@@ -81,17 +80,10 @@ final class Card extends LinearLayout {
         FrameLayout.LayoutParams artLp = new FrameLayout.LayoutParams(widthPx, artH);
         artLp.gravity = (landscape && reservePortraitSlot) ? Gravity.BOTTOM : Gravity.TOP;
         art.setLayoutParams(artLp);
-        GradientDrawable frame = new GradientDrawable();
-        frame.setColor(0x00000000);
-        frame.setCornerRadius(dp(10));
-        art.setBackground(frame);
+        art.setBackground(Ui.round(0x00000000, Ui.dp(getContext(), 10)));
 
         final View ring = new View(ctx);
-        GradientDrawable ringShape = new GradientDrawable();
-        ringShape.setColor(0x00000000);
-        ringShape.setCornerRadius(dp(10));
-        ringShape.setStroke(dp(3), Ui.accent(prefs));
-        ring.setBackground(ringShape);
+        ring.setBackground(Ui.roundStroke(0x00000000, Ui.dp(getContext(), 10), Ui.dp(getContext(), 3), Ui.accent(prefs)));
         ring.setLayoutParams(new FrameLayout.LayoutParams(widthPx, artH));
         ring.setVisibility(View.GONE);
         ring.setClickable(false);
@@ -116,15 +108,12 @@ final class Card extends LinearLayout {
             app.setText(item.app);
             app.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
             app.setTextColor(0xFFE6E1E6);
-            app.setPadding(dp(7), dp(2), dp(7), dp(2));
-            GradientDrawable chip = new GradientDrawable();
-            chip.setColor(0xCC000000);
-            chip.setCornerRadius(dp(5));
-            app.setBackground(chip);
+            app.setPadding(Ui.dp(getContext(), 7), Ui.dp(getContext(), 2), Ui.dp(getContext(), 7), Ui.dp(getContext(), 2));
+            app.setBackground(Ui.round(0xCC000000, Ui.dp(getContext(), 5)));
             FrameLayout.LayoutParams clp = new FrameLayout.LayoutParams(
                     LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT);
             clp.gravity = Gravity.BOTTOM | Gravity.START;
-            clp.setMargins(dp(6), 0, 0, dp(9));
+            clp.setMargins(Ui.dp(getContext(), 6), 0, 0, Ui.dp(getContext(), 9));
             app.setLayoutParams(clp);
             art.addView(app);
         }
@@ -137,7 +126,7 @@ final class Card extends LinearLayout {
         titleView = title;
         title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
         title.setTextColor(0xFFE6E1E6);
-        title.setLineSpacing(dp(1), 1f);
+        title.setLineSpacing(Ui.dp(getContext(), 1), 1f);
         // Two lines keep the row compact; long titles are ellipsized at a word boundary.
         title.setMaxLines(3);
         title.setEllipsize(TextUtils.TruncateAt.END);
@@ -167,7 +156,7 @@ final class Card extends LinearLayout {
         addView(artSlot);
         LinearLayout.LayoutParams titleLp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        titleLp.topMargin = dp(7);
+        titleLp.topMargin = Ui.dp(getContext(), 7);
         addView(titleBox, titleLp);
 
         if (item.duration > 0 && item.position > 0) {
@@ -175,7 +164,7 @@ final class Card extends LinearLayout {
             left.setText(timeLeft(item));
             left.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
             left.setTextColor(0xFF94A3B8);
-            left.setPadding(0, dp(2), 0, 0);
+            left.setPadding(0, Ui.dp(getContext(), 2), 0, 0);
             left.setMaxLines(1);
             left.setEllipsize(TextUtils.TruncateAt.END);
             addView(left);
@@ -184,7 +173,7 @@ final class Card extends LinearLayout {
             ep.setText(T.seasonEpisode(item.season, item.episode));
             ep.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
             ep.setTextColor(0xFFCAC4CE);
-            ep.setPadding(0, dp(2), 0, 0);
+            ep.setPadding(0, Ui.dp(getContext(), 2), 0, 0);
             ep.setSingleLine(true);
             ep.setEllipsize(TextUtils.TruncateAt.END);
             addView(ep);
@@ -234,7 +223,7 @@ final class Card extends LinearLayout {
         setOnFocusChangeListener(new OnFocusChangeListener() {
             @Override public void onFocusChange(View v, boolean focused) {
                 if (ring != null) ring.setVisibility(focused ? View.VISIBLE : View.GONE);
-                setElevation(focused ? dp(6) : 0);
+                setElevation(focused ? Ui.dp(getContext(), 6) : 0);
                 // 10-foot UI: the focused card must be obvious from across the room.
                 animate().scaleX(focused ? 1.04f : 1f).scaleY(focused ? 1.04f : 1f)
                         .setDuration(110).start();
@@ -340,7 +329,7 @@ final class Card extends LinearLayout {
             @Override public void run() {
                 if (mine != titleToken || !isFocused() || titleView == null || titleBox == null) return;
                 final float maxY = titleView.getMeasuredHeight() - collapsedTitleHeight;
-                if (maxY <= dp(2)) return;
+                if (maxY <= Ui.dp(getContext(), 2)) return;
                 titleView.setLayerType(View.LAYER_TYPE_HARDWARE, null);
                 final long pauseTopMs = 900L;
                 final long scrollDownMs = Math.max(1400L, (long) (maxY / getResources().getDisplayMetrics().density * 45f));
@@ -420,10 +409,6 @@ final class Card extends LinearLayout {
         if (title == null || title.length() <= 72) return title;
         int cut = title.lastIndexOf(' ', 72);
         return title.substring(0, cut > 0 ? cut : 72).trim() + "…";
-    }
-
-    private int dp(int v) {
-        return (int) (v * getResources().getDisplayMetrics().density + 0.5f);
     }
 
     static final class Item {

@@ -35,18 +35,14 @@ final class Row extends HorizontalScrollView {
 
     @Override protected void dispatchDraw(Canvas canvas) {
         int sx = getScrollX();
-        int pad = dp(10);
+        int pad = Ui.dp(getContext(), 10);
         // Content shelves leave only 4dp on the right for the 1.04x focus ring of the last visible
         // whole card, cutting off any next card well before the details panel's left edge.
-        int rightPad = strictRightClip ? dp(4) : pad;
+        int rightPad = strictRightClip ? Ui.dp(getContext(), 4) : pad;
         canvas.save();
         canvas.clipRect(sx - pad, -pad, sx + getWidth() + rightPad, getHeight() + pad);
         super.dispatchDraw(canvas);
         canvas.restore();
-    }
-
-    private int dp(int v) {
-        return (int) (v * getResources().getDisplayMetrics().density + 0.5f);
     }
 
     /** The last card of the row: Right must not jump into the shelf below. */

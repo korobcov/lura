@@ -93,7 +93,8 @@ final class Updater {
                         }
                         if (!newer.isEmpty()) best = newer.get(0);
                     }
-                } catch (Exception ignored) {
+                } catch (Exception e) {
+                    android.util.Log.w("TVHISTORY", "updater check failed", e);
                 }
                 final Release found = best;
                 final String text = notes.toString();

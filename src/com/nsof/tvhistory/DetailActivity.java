@@ -129,7 +129,7 @@ public class DetailActivity extends Activity {
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.HORIZONTAL);
         root.setGravity(Gravity.CENTER_VERTICAL);
-        root.setPadding(dp(48), dp(36), dp(48), dp(36));
+        root.setPadding(Ui.dp(DetailActivity.this, 48), Ui.dp(DetailActivity.this, 36), Ui.dp(DetailActivity.this, 48), Ui.dp(DetailActivity.this, 36));
 
         FrameLayout posterBox = buildPosterBox();
         root.addView(posterBox);
@@ -166,24 +166,20 @@ public class DetailActivity extends Activity {
         FrameLayout posterBox = new FrameLayout(this);
         LinearLayout.LayoutParams plp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        plp.setMarginEnd(dp(32));
+        plp.setMarginEnd(Ui.dp(DetailActivity.this, 32));
         plp.gravity = Gravity.CENTER_VERTICAL;
         posterBox.setLayoutParams(plp);
 
-        GradientDrawable border = new GradientDrawable();
-        border.setColor(0x66161A22);
-        border.setCornerRadius(dp(14));
-        border.setStroke(dp(1), 0x2EFFFFFF);
-        posterBox.setBackground(border);
-        posterBox.setPadding(dp(1), dp(1), dp(1), dp(1));
-        posterBox.setElevation(dp(12));
+        posterBox.setBackground(Ui.roundStroke(0x66161A22, Ui.dp(DetailActivity.this, 14), Ui.dp(DetailActivity.this, 1), 0x2EFFFFFF));
+        posterBox.setPadding(Ui.dp(DetailActivity.this, 1), Ui.dp(DetailActivity.this, 1), Ui.dp(DetailActivity.this, 1), Ui.dp(DetailActivity.this, 1));
+        posterBox.setElevation(Ui.dp(DetailActivity.this, 12));
 
         poster = new ImageView(this);
         poster.setAdjustViewBounds(true);
-        poster.setMaxWidth(dp(300));
-        poster.setMaxHeight(dp(460));
+        poster.setMaxWidth(Ui.dp(DetailActivity.this, 300));
+        poster.setMaxHeight(Ui.dp(DetailActivity.this, 460));
         poster.setScaleType(ImageView.ScaleType.FIT_CENTER);
-        final int r = dp(13);
+        final int r = Ui.dp(DetailActivity.this, 13);
         poster.setOutlineProvider(new ViewOutlineProvider() {
             @Override public void getOutline(View v, Outline out) {
                 out.setRoundRect(0, 0, v.getWidth(), v.getHeight(), r);
@@ -198,13 +194,9 @@ public class DetailActivity extends Activity {
     private LinearLayout buildDetailsCard(String title) {
         LinearLayout card = new LinearLayout(this);
         card.setOrientation(LinearLayout.VERTICAL);
-        card.setPadding(dp(28), dp(24), dp(28), dp(24));
-        card.setElevation(dp(12));
-        GradientDrawable glass = new GradientDrawable();
-        glass.setColor(Panel.glassColor(prefs.backdropDim()));
-        glass.setCornerRadius(dp(16));
-        glass.setStroke(dp(1), 0x29FFFFFF);
-        card.setBackground(glass);
+        card.setPadding(Ui.dp(DetailActivity.this, 28), Ui.dp(DetailActivity.this, 24), Ui.dp(DetailActivity.this, 28), Ui.dp(DetailActivity.this, 24));
+        card.setElevation(Ui.dp(DetailActivity.this, 12));
+        card.setBackground(Ui.roundStroke(Panel.glassColor(prefs.backdropDim()), Ui.dp(DetailActivity.this, 16), Ui.dp(DetailActivity.this, 1), 0x29FFFFFF));
         if (T.isArabic()) {
             card.setGravity(Gravity.END);
             card.setLayoutDirection(LinearLayout.LAYOUT_DIRECTION_RTL);
@@ -225,7 +217,7 @@ public class DetailActivity extends Activity {
         meta = new TextView(this);
         meta.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
         meta.setTextColor(0xFFB8C0CC);
-        meta.setPadding(0, dp(8), 0, dp(6));
+        meta.setPadding(0, Ui.dp(DetailActivity.this, 8), 0, Ui.dp(DetailActivity.this, 6));
         card.addView(meta);
 
         genres = new TextView(this);
@@ -233,7 +225,7 @@ public class DetailActivity extends Activity {
         genres.setTextColor(0xFFA5B4C8);
         genres.setSingleLine(true);
         genres.setEllipsize(TextUtils.TruncateAt.END);
-        genres.setPadding(0, 0, 0, dp(12));
+        genres.setPadding(0, 0, 0, Ui.dp(DetailActivity.this, 12));
         genres.setVisibility(View.GONE);
         card.addView(genres);
 
@@ -243,7 +235,7 @@ public class DetailActivity extends Activity {
         overview.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
         overview.setTextColor(0xFFD4DBE5);
         overview.setGravity(T.isArabic() ? Gravity.END : Gravity.START);
-        overview.setLineSpacing(dp(5), 1f);
+        overview.setLineSpacing(Ui.dp(DetailActivity.this, 5), 1f);
 
         description = new ScrollView(this);
         description.setFocusable(true);
@@ -252,7 +244,7 @@ public class DetailActivity extends Activity {
         description.setClipToPadding(true);
         description.setVerticalScrollBarEnabled(true);
         description.setScrollbarFadingEnabled(false);
-        description.setPadding(dp(14), dp(10), dp(14), dp(10));
+        description.setPadding(Ui.dp(DetailActivity.this, 14), Ui.dp(DetailActivity.this, 10), Ui.dp(DetailActivity.this, 14), Ui.dp(DetailActivity.this, 10));
         description.setBackground(descriptionFace(false));
         description.setOnFocusChangeListener(new View.OnFocusChangeListener() {
             @Override public void onFocusChange(View v, boolean focused) {
@@ -262,7 +254,7 @@ public class DetailActivity extends Activity {
         description.setOnKeyListener(new View.OnKeyListener() {
             @Override public boolean onKey(View v, int code, KeyEvent e) {
                 if (e.getAction() != KeyEvent.ACTION_DOWN) return false;
-                int step = dp(140);
+                int step = Ui.dp(DetailActivity.this, 140);
                 if (code == KeyEvent.KEYCODE_DPAD_DOWN) {
                     if (description.canScrollVertically(1)) {
                         description.smoothScrollBy(0, step);
@@ -282,8 +274,8 @@ public class DetailActivity extends Activity {
         });
         LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f);
-        dlp.topMargin = dp(12);
-        dlp.bottomMargin = dp(12);
+        dlp.topMargin = Ui.dp(DetailActivity.this, 12);
+        dlp.bottomMargin = Ui.dp(DetailActivity.this, 12);
         description.setLayoutParams(dlp);
         description.addView(overview, new ScrollView.LayoutParams(
                 ScrollView.LayoutParams.MATCH_PARENT, ScrollView.LayoutParams.WRAP_CONTENT));
@@ -294,7 +286,7 @@ public class DetailActivity extends Activity {
         appSearchRow = new LinearLayout(this);
         appSearchRow.setOrientation(LinearLayout.VERTICAL);
         appSearchRow.setGravity(Gravity.START);
-        appSearchRow.setPadding(0, dp(14), 0, 0);
+        appSearchRow.setPadding(0, Ui.dp(DetailActivity.this, 14), 0, 0);
         appSearchRow.setClipChildren(false);
         appSearchRow.setClipToPadding(false);
         card.addView(appSearchRow);
@@ -312,7 +304,7 @@ public class DetailActivity extends Activity {
 
     private void addProgressBlock(LinearLayout card) {
         if (duration <= 0 || position <= 0) return;
-        card.addView(dividerLine(0x1AFFFFFF, 0, dp(10)));
+        card.addView(dividerLine(0x1AFFFFFF, 0, Ui.dp(DetailActivity.this, 10)));
 
         long leftMin = Math.max(1, (duration - position) / 60_000L);
         TextView status = new TextView(this);
@@ -321,23 +313,17 @@ public class DetailActivity extends Activity {
         status.setTextColor(0xFFC4CCD6);
         status.setSingleLine(true);
         status.setEllipsize(TextUtils.TruncateAt.END);
-        status.setPadding(0, 0, 0, dp(8));
+        status.setPadding(0, 0, 0, Ui.dp(DetailActivity.this, 8));
         card.addView(status);
 
         final FrameLayout track = new FrameLayout(this);
-        GradientDrawable trackBg = new GradientDrawable();
-        trackBg.setColor(0x33FFFFFF);
-        trackBg.setCornerRadius(dp(2));
-        track.setBackground(trackBg);
+        track.setBackground(Ui.round(0x33FFFFFF, Ui.dp(DetailActivity.this, 2)));
         LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, dp(4));
+                LinearLayout.LayoutParams.MATCH_PARENT, Ui.dp(DetailActivity.this, 4));
         track.setLayoutParams(tlp);
 
         final View bar = new View(this);
-        GradientDrawable fillBg = new GradientDrawable();
-        fillBg.setColor(Ui.accent(prefs));
-        fillBg.setCornerRadius(dp(2));
-        bar.setBackground(fillBg);
+        bar.setBackground(Ui.round(Ui.accent(prefs), Ui.dp(DetailActivity.this, 2)));
         track.addView(bar, new FrameLayout.LayoutParams(0, FrameLayout.LayoutParams.MATCH_PARENT));
         card.addView(track);
 
@@ -354,18 +340,18 @@ public class DetailActivity extends Activity {
     }
 
     private GradientDrawable descriptionFace(boolean focused) {
-        GradientDrawable bg = new GradientDrawable();
-        bg.setCornerRadius(dp(10));
-        bg.setColor(focused ? 0x451E2936 : 0x00000000);
-        bg.setStroke(dp(focused ? 2 : 1), focused ? Ui.accent(prefs) : 0x14FFFFFF);
-        return bg;
+        return Ui.roundStroke(
+                focused ? 0x451E2936 : 0x00000000,
+                Ui.dp(DetailActivity.this, 10),
+                Ui.dp(DetailActivity.this, focused ? 2 : 1),
+                focused ? Ui.accent(prefs) : 0x14FFFFFF);
     }
 
     private View dividerLine(int color, int topMargin, int bottomMargin) {
         View line = new View(this);
         line.setBackgroundColor(color);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, dp(1));
+                LinearLayout.LayoutParams.MATCH_PARENT, Ui.dp(DetailActivity.this, 1));
         lp.topMargin = topMargin;
         lp.bottomMargin = bottomMargin;
         line.setLayoutParams(lp);
@@ -552,7 +538,7 @@ public class DetailActivity extends Activity {
         b.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15.5f);
         b.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         b.setGravity(Gravity.CENTER);
-        b.setPadding(dp(24), dp(12), dp(24), dp(12));
+        b.setPadding(Ui.dp(DetailActivity.this, 24), Ui.dp(DetailActivity.this, 12), Ui.dp(DetailActivity.this, 24), Ui.dp(DetailActivity.this, 12));
         b.setFocusable(true);
         b.setClickable(true);
         b.setTextColor(0xFFE6E1E6);
@@ -588,16 +574,16 @@ public class DetailActivity extends Activity {
         int w = b.getMeasuredWidth();
         int maxW = appSearchRow.getWidth();
         if (maxW <= 0) {
-            maxW = Math.max(dp(320), getResources().getDisplayMetrics().widthPixels - dp(48 * 2 + 300 + 32 + 28 * 2));
+            maxW = Math.max(Ui.dp(DetailActivity.this, 320), getResources().getDisplayMetrics().widthPixels - Ui.dp(DetailActivity.this, 48 * 2 + 300 + 32 + 28 * 2));
         }
-        int margin = buttonLine != null && buttonLine.getChildCount() > 0 ? dp(12) : 0;
+        int margin = buttonLine != null && buttonLine.getChildCount() > 0 ? Ui.dp(DetailActivity.this, 12) : 0;
         if (buttonLine == null || buttonLineWidth + margin + w > maxW) {
             buttonLine = new LinearLayout(this);
             buttonLine.setOrientation(LinearLayout.HORIZONTAL);
             buttonLine.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
             LinearLayout.LayoutParams lineLp = new LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-            if (appSearchRow.getChildCount() > 0) lineLp.topMargin = dp(10);
+            if (appSearchRow.getChildCount() > 0) lineLp.topMargin = Ui.dp(DetailActivity.this, 10);
             appSearchRow.addView(buttonLine, lineLp);
             buttonLineWidth = 0;
             margin = 0;
@@ -621,16 +607,11 @@ public class DetailActivity extends Activity {
     }
 
     private GradientDrawable buttonFace(boolean focused) {
-        GradientDrawable d = new GradientDrawable();
-        d.setCornerRadius(dp(12));
-        if (focused) {
-            d.setColor(0xCC223344);
-            d.setStroke(dp(2), Ui.accent(prefs));
-        } else {
-            d.setColor(0x99232934);
-            d.setStroke(dp(1), 0x33FFFFFF);
-        }
-        return d;
+        return Ui.roundStroke(
+                focused ? 0xCC223344 : 0x99232934,
+                Ui.dp(DetailActivity.this, 12),
+                Ui.dp(DetailActivity.this, focused ? 2 : 1),
+                focused ? Ui.accent(prefs) : 0x33FFFFFF);
     }
 
     private CharSequence metaLine(String year, String kind, double rating, String ratings) {
@@ -668,7 +649,8 @@ public class DetailActivity extends Activity {
         try {
             intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             startActivity(intent);
-        } catch (Throwable ignored) {
+        } catch (Throwable e) {
+            android.util.Log.w("TVHISTORY", "launch external failed: " + pkg, e);
         }
     }
 
@@ -918,9 +900,5 @@ public class DetailActivity extends Activity {
             }
         }
         return parsed;
-    }
-
-    private int dp(int v) {
-        return (int) (v * getResources().getDisplayMetrics().density + 0.5f);
     }
 }

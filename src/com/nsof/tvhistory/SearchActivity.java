@@ -8,7 +8,6 @@ import android.database.Cursor;
 import android.graphics.Bitmap;
 import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
-import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
 import android.os.Bundle;
 import android.speech.RecognitionListener;
@@ -97,7 +96,7 @@ public class SearchActivity extends Activity {
 
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setPadding(dp(48), dp(20), dp(48), dp(20));
+        root.setPadding(Ui.dp(SearchActivity.this, 48), Ui.dp(SearchActivity.this, 20), Ui.dp(SearchActivity.this, 48), Ui.dp(SearchActivity.this, 20));
 
         TextView title = new TextView(this);
         title.setText(T.of("Поиск"));
@@ -114,7 +113,7 @@ public class SearchActivity extends Activity {
         resultsScroller.setFillViewport(true);
         LinearLayout.LayoutParams rslp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f);
-        rslp.topMargin = dp(12);
+        rslp.topMargin = Ui.dp(SearchActivity.this, 12);
         root.addView(resultsScroller, rslp);
 
         results = new LinearLayout(this);
@@ -127,7 +126,7 @@ public class SearchActivity extends Activity {
         keyboard.setOrientation(LinearLayout.VERTICAL);
         LinearLayout.LayoutParams klp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        klp.topMargin = dp(12);
+        klp.topMargin = Ui.dp(SearchActivity.this, 12);
         root.addView(keyboard, klp);
         tvKeyboard = new TvKeyboard(this, prefs, keyboard, initialLayout, new TvKeyboard.Listener() {
             @Override public void onChar(String s) { append(s); }
@@ -143,7 +142,7 @@ public class SearchActivity extends Activity {
         });
         panel.placeAbove(root);
         boolean showPanel = prefs.showDetailsPanel();
-        results.setPaddingRelative(0, 0, showPanel ? panel.width(prefs) + dp(28) : 0, dp(96));
+        results.setPaddingRelative(0, 0, showPanel ? panel.width(prefs) + Ui.dp(SearchActivity.this, 28) : 0, Ui.dp(SearchActivity.this, 96));
 
         Ui.rtl(screen);
         setContentView(screen);
@@ -224,14 +223,14 @@ public class SearchActivity extends Activity {
         row.setGravity(Gravity.CENTER_VERTICAL);
         LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        rlp.topMargin = dp(12);
+        rlp.topMargin = Ui.dp(SearchActivity.this, 12);
         row.setLayoutParams(rlp);
 
         micView = key("🎤", new Runnable() {
             @Override public void run() { startVoice(); }
         });
-        LinearLayout.LayoutParams mlp = new LinearLayout.LayoutParams(dp(60), dp(52));
-        mlp.setMarginEnd(dp(8));
+        LinearLayout.LayoutParams mlp = new LinearLayout.LayoutParams(Ui.dp(SearchActivity.this, 60), Ui.dp(SearchActivity.this, 52));
+        mlp.setMarginEnd(Ui.dp(SearchActivity.this, 8));
         row.addView(micView, mlp);
         if (!SpeechRecognizer.isRecognitionAvailable(this)) {
             micView.setVisibility(View.GONE);
@@ -240,8 +239,8 @@ public class SearchActivity extends Activity {
         View search = key("🔍", new Runnable() {
             @Override public void run() { search(); }
         });
-        LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(dp(60), dp(52));
-        slp.setMarginEnd(dp(8));
+        LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(Ui.dp(SearchActivity.this, 60), Ui.dp(SearchActivity.this, 52));
+        slp.setMarginEnd(Ui.dp(SearchActivity.this, 8));
         row.addView(search, slp);
 
         queryView = new TextView(this);
@@ -250,7 +249,7 @@ public class SearchActivity extends Activity {
         queryView.setFocusable(true);
         queryView.setClickable(true);
         queryView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18);
-        queryView.setPadding(dp(20), dp(14), dp(20), dp(14));
+        queryView.setPadding(Ui.dp(SearchActivity.this, 20), Ui.dp(SearchActivity.this, 14), Ui.dp(SearchActivity.this, 20), Ui.dp(SearchActivity.this, 14));
         queryView.setBackground(face(false));
         queryView.setOnFocusChangeListener(new View.OnFocusChangeListener() {
             @Override public void onFocusChange(View v, boolean focused) {
@@ -267,8 +266,8 @@ public class SearchActivity extends Activity {
         View clear = key("✕", new Runnable() {
             @Override public void run() { clear(); }
         });
-        LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(dp(60), dp(52));
-        clp.setMarginStart(dp(8));
+        LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(Ui.dp(SearchActivity.this, 60), Ui.dp(SearchActivity.this, 52));
+        clp.setMarginStart(Ui.dp(SearchActivity.this, 8));
         row.addView(clear, clp);
 
         return row;
@@ -339,7 +338,8 @@ public class SearchActivity extends Activity {
             Intent i = new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
                     Uri.parse("package:" + getPackageName()));
             startActivity(i);
-        } catch (Throwable ignored) {
+        } catch (Throwable e) {
+            android.util.Log.w("TVHISTORY", "open app details failed", e);
         }
     }
 
@@ -518,7 +518,7 @@ public class SearchActivity extends Activity {
         h.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         h.setSingleLine(true);
         h.setEllipsize(TextUtils.TruncateAt.END);
-        h.setPadding(0, dp(12), 0, dp(8));
+        h.setPadding(0, Ui.dp(SearchActivity.this, 12), 0, Ui.dp(SearchActivity.this, 8));
         return h;
     }
 
@@ -593,12 +593,12 @@ public class SearchActivity extends Activity {
             }
         }
         boolean showPanel = prefs.showDetailsPanel();
-        int panelReserve = showPanel ? panel.width(prefs) + dp(28) : 0;
-        int margin = dp(14);
+        int panelReserve = showPanel ? panel.width(prefs) + Ui.dp(SearchActivity.this, 28) : 0;
+        int margin = Ui.dp(SearchActivity.this, 14);
         int screenW = getResources().getDisplayMetrics().widthPixels;
-        int avail = Math.max(dp(260), screenW - dp(48) - dp(48) - panelReserve);
+        int avail = Math.max(Ui.dp(SearchActivity.this, 260), screenW - Ui.dp(SearchActivity.this, 48) - Ui.dp(SearchActivity.this, 48) - panelReserve);
         int count = hasPortrait ? 3 : 2;
-        int cardW = Math.max(dp(106), (avail - (count - 1) * margin) / count);
+        int cardW = Math.max(Ui.dp(SearchActivity.this, 106), (avail - (count - 1) * margin) / count);
 
         Row scroll = new Row(this);
         scroll.setStep(cardW + margin);
@@ -612,7 +612,7 @@ public class SearchActivity extends Activity {
         line.setGravity(Gravity.TOP);
         line.setClipChildren(false);
         line.setClipToPadding(false);
-        line.setPadding(0, dp(4), 0, dp(4));
+        line.setPadding(0, Ui.dp(SearchActivity.this, 4), 0, Ui.dp(SearchActivity.this, 4));
 
         for (final Card.Item item : items) {
             final Card card = new Card(this, item, new View.OnClickListener() {
@@ -659,8 +659,8 @@ public class SearchActivity extends Activity {
 
     private Row appsShelf(List<AppList.App> items) {
         Row scroll = new Row(this);
-        int margin = dp(12);
-        int tileW = dp(140);
+        int margin = Ui.dp(SearchActivity.this, 12);
+        int tileW = Ui.dp(SearchActivity.this, 140);
         scroll.setStep(tileW + margin);
         scroll.setHorizontalScrollBarEnabled(false);
         scroll.setClipChildren(false);
@@ -671,7 +671,7 @@ public class SearchActivity extends Activity {
         line.setGravity(Gravity.TOP);
         line.setClipChildren(false);
         line.setClipToPadding(false);
-        line.setPadding(0, dp(4), 0, dp(4));
+        line.setPadding(0, Ui.dp(SearchActivity.this, 4), 0, Ui.dp(SearchActivity.this, 4));
 
         for (final AppList.App app : items) {
             View tile = appTile(app);
@@ -694,7 +694,7 @@ public class SearchActivity extends Activity {
         box.setGravity(Gravity.CENTER);
         box.setFocusable(true);
         box.setClickable(true);
-        box.setPadding(dp(10), dp(12), dp(10), dp(12));
+        box.setPadding(Ui.dp(SearchActivity.this, 10), Ui.dp(SearchActivity.this, 12), Ui.dp(SearchActivity.this, 10), Ui.dp(SearchActivity.this, 12));
         box.setBackground(face(false));
         box.setOnFocusChangeListener(new View.OnFocusChangeListener() {
             @Override public void onFocusChange(View v, boolean focused) {
@@ -706,12 +706,12 @@ public class SearchActivity extends Activity {
             @Override public void onClick(View v) { openApp(app); }
         });
 
-        Bitmap bmp = toBitmap(app.icon, dp(52));
+        Bitmap bmp = toBitmap(app.icon, Ui.dp(SearchActivity.this, 52));
         if (bmp != null) {
             ImageView icon = new ImageView(this);
             icon.setImageBitmap(bmp);
-            LinearLayout.LayoutParams ilp = new LinearLayout.LayoutParams(dp(52), dp(52));
-            ilp.bottomMargin = dp(8);
+            LinearLayout.LayoutParams ilp = new LinearLayout.LayoutParams(Ui.dp(SearchActivity.this, 52), Ui.dp(SearchActivity.this, 52));
+            ilp.bottomMargin = Ui.dp(SearchActivity.this, 8);
             box.addView(icon, ilp);
         }
         TextView label = new TextView(this);
@@ -732,7 +732,7 @@ public class SearchActivity extends Activity {
         h.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
         h.setTextColor(0xFF9C9CA6);
         h.setGravity(Gravity.CENTER);
-        h.setPadding(0, dp(24), 0, 0);
+        h.setPadding(0, Ui.dp(SearchActivity.this, 24), 0, 0);
         return h;
     }
 
@@ -740,7 +740,8 @@ public class SearchActivity extends Activity {
         prefs.recordAppLaunch(app.pkg);
         try {
             startActivity(app.launch);
-        } catch (Throwable ignored) {
+        } catch (Throwable e) {
+            android.util.Log.w("TVHISTORY", "search launch app failed: " + app.pkg, e);
         }
     }
 
@@ -763,15 +764,11 @@ public class SearchActivity extends Activity {
         }
     }
 
-    private GradientDrawable face(boolean focused) {
-        GradientDrawable d = new GradientDrawable();
-        d.setCornerRadius(dp(14));
-        d.setColor(focused ? 0xFF263647 : 0xD91E2630);
-        d.setStroke(dp(focused ? 3 : 1), focused ? Ui.accent(prefs) : 0x26FFFFFF);
-        return d;
-    }
-
-    private int dp(int v) {
-        return (int) (v * getResources().getDisplayMetrics().density + 0.5f);
+    private android.graphics.drawable.Drawable face(boolean focused) {
+        return Ui.roundStroke(
+                focused ? 0xFF263647 : 0xD91E2630,
+                Ui.dp(SearchActivity.this, 14),
+                Ui.dp(SearchActivity.this, focused ? 3 : 1),
+                focused ? Ui.accent(prefs) : 0x26FFFFFF);
     }
 }

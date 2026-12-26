@@ -683,7 +683,8 @@ final class Weather {
         try {
             out = new FileOutputStream(f);
             out.write(text.getBytes("UTF-8"));
-        } catch (Exception ignored) {
+        } catch (Exception e) {
+            android.util.Log.w("TVHISTORY", "weather cache write failed", e);
         } finally {
             if (out != null) try { out.close(); } catch (Exception ignored) {}
         }

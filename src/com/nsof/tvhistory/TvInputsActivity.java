@@ -146,20 +146,16 @@ public class TvInputsActivity extends Activity {
         screen.setBackgroundColor(0x99090C11);
 
         int screenW = getResources().getDisplayMetrics().widthPixels;
-        int modalW = Math.min(dp(820), screenW - dp(96));
-        int modalInnerW = modalW - dp(56);
+        int modalW = Math.min(Ui.dp(TvInputsActivity.this, 820), screenW - Ui.dp(TvInputsActivity.this, 96));
+        int modalInnerW = modalW - Ui.dp(TvInputsActivity.this, 56);
 
         final LinearLayout modal = new LinearLayout(this);
         modal.setOrientation(LinearLayout.VERTICAL);
-        modal.setPadding(dp(28), dp(24), dp(28), dp(22));
+        modal.setPadding(Ui.dp(TvInputsActivity.this, 28), Ui.dp(TvInputsActivity.this, 24), Ui.dp(TvInputsActivity.this, 28), Ui.dp(TvInputsActivity.this, 22));
         modal.setClipChildren(false);
         modal.setClipToPadding(false);
-        GradientDrawable modalBg = new GradientDrawable();
-        modalBg.setColor(0xEE161A22);
-        modalBg.setCornerRadius(dp(20));
-        modalBg.setStroke(dp(1), 0x29FFFFFF);
-        modal.setBackground(modalBg);
-        modal.setElevation(dp(18));
+        modal.setBackground(Ui.roundStroke(0xEE161A22, Ui.dp(TvInputsActivity.this, 20), Ui.dp(TvInputsActivity.this, 1), 0x29FFFFFF));
+        modal.setElevation(Ui.dp(TvInputsActivity.this, 18));
 
         // Header: icon badge + title + subtitle
         LinearLayout header = new LinearLayout(this);
@@ -167,31 +163,27 @@ public class TvInputsActivity extends Activity {
         header.setGravity(Gravity.CENTER_VERTICAL);
 
         FrameLayout badge = new FrameLayout(this);
-        GradientDrawable badgeBg = new GradientDrawable();
-        badgeBg.setColor(0xFF212834);
-        badgeBg.setCornerRadius(dp(12));
-        badgeBg.setStroke(dp(1), 0x22FFFFFF);
-        badge.setBackground(badgeBg);
+        badge.setBackground(Ui.roundStroke(0xFF212834, Ui.dp(TvInputsActivity.this, 12), Ui.dp(TvInputsActivity.this, 1), 0x22FFFFFF));
         ImageView badgeIcon = new ImageView(this);
         badgeIcon.setImageResource(R.drawable.ic_source_tv);
         badgeIcon.setColorFilter(Ui.accent(prefs));
         FrameLayout.LayoutParams bilp = new FrameLayout.LayoutParams(
-                dp(24), dp(24), Gravity.CENTER);
+                Ui.dp(TvInputsActivity.this, 24), Ui.dp(TvInputsActivity.this, 24), Gravity.CENTER);
         badge.addView(badgeIcon, bilp);
-        header.addView(badge, new LinearLayout.LayoutParams(dp(44), dp(44)));
+        header.addView(badge, new LinearLayout.LayoutParams(Ui.dp(TvInputsActivity.this, 44), Ui.dp(TvInputsActivity.this, 44)));
 
         LinearLayout titles = new LinearLayout(this);
         titles.setOrientation(LinearLayout.VERTICAL);
         LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(
                 0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
-        tlp.setMarginStart(dp(14));
+        tlp.setMarginStart(Ui.dp(TvInputsActivity.this, 14));
         TextView title = text(T.of("Входы и сигналы ТВ"), 22, 0xFFFFFFFF);
         title.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         title.setSingleLine(true);
         title.setEllipsize(TextUtils.TruncateAt.END);
         titles.addView(title);
         TextView subtitle = text(T.of("Выберите источник сигнала или ТВ-каналы"), 13.5f, 0xFF94A3B8);
-        subtitle.setPadding(0, dp(2), 0, 0);
+        subtitle.setPadding(0, Ui.dp(TvInputsActivity.this, 2), 0, 0);
         subtitle.setSingleLine(true);
         subtitle.setEllipsize(TextUtils.TruncateAt.END);
         titles.addView(subtitle);
@@ -201,9 +193,9 @@ public class TvInputsActivity extends Activity {
         View divider = new View(this);
         divider.setBackgroundColor(0x1FFFFFFF);
         LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, dp(1));
-        dlp.topMargin = dp(16);
-        dlp.bottomMargin = dp(18);
+                LinearLayout.LayoutParams.MATCH_PARENT, Ui.dp(TvInputsActivity.this, 1));
+        dlp.topMargin = Ui.dp(TvInputsActivity.this, 16);
+        dlp.bottomMargin = Ui.dp(TvInputsActivity.this, 18);
         modal.addView(divider, dlp);
 
         // Cards grid
@@ -217,18 +209,18 @@ public class TvInputsActivity extends Activity {
         grid.setOrientation(LinearLayout.VERTICAL);
         grid.setClipChildren(false);
         grid.setClipToPadding(false);
-        grid.setPadding(dp(2), dp(2), dp(2), dp(2));
+        grid.setPadding(Ui.dp(TvInputsActivity.this, 2), Ui.dp(TvInputsActivity.this, 2), Ui.dp(TvInputsActivity.this, 2), Ui.dp(TvInputsActivity.this, 2));
 
         View first = null;
         if (inputs.isEmpty()) {
             TextView none = text(T.of("Телевизор не сообщил ни одного доступного входа"), 16, 0xFFCBD5E1);
-            none.setPadding(0, dp(16), 0, dp(16));
+            none.setPadding(0, Ui.dp(TvInputsActivity.this, 16), 0, Ui.dp(TvInputsActivity.this, 16));
             grid.addView(none);
         } else {
             int cols = Math.min(4, Math.max(1, inputs.size()));
             if (inputs.size() > 4 && inputs.size() <= 6) cols = 3;
-            int gap = dp(14);
-            int cardW = (modalInnerW - dp(4) - (cols - 1) * gap) / cols;
+            int gap = Ui.dp(TvInputsActivity.this, 14);
+            int cardW = (modalInnerW - Ui.dp(TvInputsActivity.this, 4) - (cols - 1) * gap) / cols;
             int rowCount = (inputs.size() + cols - 1) / cols;
             LinearLayout row = null;
             for (int i = 0; i < inputs.size(); i++) {
@@ -243,7 +235,7 @@ public class TvInputsActivity extends Activity {
                     grid.addView(row, rlp);
                 }
                 View tile = inputTile(inputs.get(i));
-                LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(cardW, dp(136));
+                LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(cardW, Ui.dp(TvInputsActivity.this, 136));
                 if (i % cols != cols - 1) clp.setMarginEnd(gap);
                 row.addView(tile, clp);
                 if (first == null) first = tile;
@@ -261,7 +253,7 @@ public class TvInputsActivity extends Activity {
         Ui.rtl(screen);
 
         modal.setAlpha(0f);
-        modal.setTranslationY(dp(10));
+        modal.setTranslationY(Ui.dp(TvInputsActivity.this, 10));
         modal.animate().alpha(1f).translationY(0f).setDuration(170).start();
 
         if (first != null) {
@@ -283,7 +275,7 @@ public class TvInputsActivity extends Activity {
         tile.setOrientation(LinearLayout.VERTICAL);
         tile.setFocusable(true);
         tile.setClickable(true);
-        tile.setPadding(dp(16), dp(14), dp(16), dp(14));
+        tile.setPadding(Ui.dp(TvInputsActivity.this, 16), Ui.dp(TvInputsActivity.this, 14), Ui.dp(TvInputsActivity.this, 16), Ui.dp(TvInputsActivity.this, 14));
         tile.setBackground(face(false));
 
         LinearLayout topRow = new LinearLayout(this);
@@ -291,18 +283,15 @@ public class TvInputsActivity extends Activity {
         topRow.setGravity(Gravity.CENTER_VERTICAL);
 
         FrameLayout iconBox = new FrameLayout(this);
-        GradientDrawable iconBg = new GradientDrawable();
-        iconBg.setColor(0xFF262E3C);
-        iconBg.setCornerRadius(dp(10));
-        iconBox.setBackground(iconBg);
+        iconBox.setBackground(Ui.round(0xFF262E3C, Ui.dp(TvInputsActivity.this, 10)));
 
         final ImageView icon = new ImageView(this);
         icon.setImageResource(input.getType() == TvInputInfo.TYPE_TUNER ? R.drawable.ic_source_tv
                 : input.getType() == TvInputInfo.TYPE_HDMI ? R.drawable.ic_source_hdmi
                 : R.drawable.ic_source_av);
         icon.setColorFilter(0xFFDCE4EC);
-        iconBox.addView(icon, new FrameLayout.LayoutParams(dp(22), dp(22), Gravity.CENTER));
-        topRow.addView(iconBox, new LinearLayout.LayoutParams(dp(40), dp(40)));
+        iconBox.addView(icon, new FrameLayout.LayoutParams(Ui.dp(TvInputsActivity.this, 22), Ui.dp(TvInputsActivity.this, 22), Gravity.CENTER));
+        topRow.addView(iconBox, new LinearLayout.LayoutParams(Ui.dp(TvInputsActivity.this, 40), Ui.dp(TvInputsActivity.this, 40)));
 
         View spacer = new View(this);
         topRow.addView(spacer, new LinearLayout.LayoutParams(0, 0, 1f));
@@ -313,7 +302,7 @@ public class TvInputsActivity extends Activity {
         dotBg.setColor(connected || input.getType() == TvInputInfo.TYPE_TUNER ? accent
                 : isStandbyCec(input) ? 0x88F59E0B : 0x4494A3B8);
         dot.setBackground(dotBg);
-        topRow.addView(dot, new LinearLayout.LayoutParams(dp(8), dp(8)));
+        topRow.addView(dot, new LinearLayout.LayoutParams(Ui.dp(TvInputsActivity.this, 8), Ui.dp(TvInputsActivity.this, 8)));
 
         tile.addView(topRow, new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
@@ -322,11 +311,11 @@ public class TvInputsActivity extends Activity {
         name.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         name.setSingleLine(true);
         name.setEllipsize(TextUtils.TruncateAt.END);
-        name.setPadding(0, dp(14), 0, 0);
+        name.setPadding(0, Ui.dp(TvInputsActivity.this, 14), 0, 0);
         tile.addView(name);
 
         TextView subtitle = text(subtitleOf(input), 12.5f, connected ? accent : 0xFF8F98A6);
-        subtitle.setPadding(0, dp(4), 0, 0);
+        subtitle.setPadding(0, Ui.dp(TvInputsActivity.this, 4), 0, 0);
         subtitle.setMaxLines(2);
         subtitle.setEllipsize(TextUtils.TruncateAt.END);
         tile.addView(subtitle);
@@ -334,7 +323,7 @@ public class TvInputsActivity extends Activity {
         tile.setOnFocusChangeListener(new View.OnFocusChangeListener() {
             @Override public void onFocusChange(View v, boolean focused) {
                 v.setBackground(face(focused));
-                v.setElevation(focused ? dp(8) : 0);
+                v.setElevation(focused ? Ui.dp(TvInputsActivity.this, 8) : 0);
                 icon.setColorFilter(focused ? accent : 0xFFDCE4EC);
                 name.setTextColor(focused ? 0xFFFFFFFF : 0xFFF2F5F8);
             }
@@ -360,7 +349,9 @@ public class TvInputsActivity extends Activity {
                 startActivity(intent);
                 finish();
                 return;
-            } catch (Throwable ignored) {}
+            } catch (Throwable e) {
+                android.util.Log.w("TVHISTORY", "open passthrough input failed: " + input.getId(), e);
+            }
         }
         watchInApp(input, passthrough);
     }
@@ -375,16 +366,12 @@ public class TvInputsActivity extends Activity {
 
         status = text(T.of("Подключение к ") + labelOf(input) + "…", 20, 0xFFF2F5F8);
         status.setGravity(Gravity.CENTER);
-        status.setPadding(dp(28), dp(20), dp(28), dp(20));
-        GradientDrawable statusBg = new GradientDrawable();
-        statusBg.setColor(0xE6161A22);
-        statusBg.setCornerRadius(dp(16));
-        statusBg.setStroke(dp(1), 0x29FFFFFF);
-        status.setBackground(statusBg);
+        status.setPadding(Ui.dp(TvInputsActivity.this, 28), Ui.dp(TvInputsActivity.this, 20), Ui.dp(TvInputsActivity.this, 28), Ui.dp(TvInputsActivity.this, 20));
+        status.setBackground(Ui.roundStroke(0xE6161A22, Ui.dp(TvInputsActivity.this, 16), Ui.dp(TvInputsActivity.this, 1), 0x29FFFFFF));
         FrameLayout.LayoutParams slp = new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.CENTER);
-        slp.leftMargin = dp(48);
-        slp.rightMargin = dp(48);
+        slp.leftMargin = Ui.dp(TvInputsActivity.this, 48);
+        slp.rightMargin = Ui.dp(TvInputsActivity.this, 48);
         screen.addView(status, slp);
 
         live.setCallback(new TvView.TvInputCallback() {
@@ -562,11 +549,11 @@ public class TvInputsActivity extends Activity {
     }
 
     private GradientDrawable face(boolean focused) {
-        GradientDrawable shape = new GradientDrawable();
-        shape.setCornerRadius(dp(14));
-        shape.setColor(focused ? 0xF224303D : 0xCC1E2430);
-        shape.setStroke(dp(focused ? 2 : 1), focused ? Ui.accent(prefs) : 0x22FFFFFF);
-        return shape;
+        return Ui.roundStroke(
+                focused ? 0xF224303D : 0xCC1E2430,
+                Ui.dp(TvInputsActivity.this, 14),
+                Ui.dp(TvInputsActivity.this, focused ? 2 : 1),
+                focused ? Ui.accent(prefs) : 0x22FFFFFF);
     }
 
     @Override public boolean dispatchKeyEvent(KeyEvent event) {
@@ -592,9 +579,5 @@ public class TvInputsActivity extends Activity {
             old.reset();
         }
         super.onDestroy();
-    }
-
-    private int dp(int v) {
-        return (int) (v * getResources().getDisplayMetrics().density + 0.5f);
     }
 }

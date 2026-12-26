@@ -3,7 +3,6 @@ package com.nsof.tvhistory;
 import android.app.Activity;
 import android.app.Dialog;
 import android.graphics.Typeface;
-import android.graphics.drawable.GradientDrawable;
 import android.util.DisplayMetrics;
 import android.util.TypedValue;
 import android.view.Gravity;
@@ -37,15 +36,15 @@ final class UpdateUi {
         LinearLayout box = new LinearLayout(host);
         box.setOrientation(LinearLayout.VERTICAL);
         box.setBackground(glassFace(host, 0xF2161A22, 16, 0x29FFFFFF));
-        box.setElevation(dp(host, 16));
-        box.setPadding(dp(host, 32), dp(host, 26), dp(host, 32), dp(host, 24));
+        box.setElevation(Ui.dp(host, 16));
+        box.setPadding(Ui.dp(host, 32), Ui.dp(host, 26), Ui.dp(host, 32), Ui.dp(host, 24));
 
         TextView title = new TextView(host);
         title.setText(T.of("Доступно обновление ") + release.version);
         title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 22);
         title.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         title.setTextColor(0xFFFFFFFF);
-        title.setPadding(0, 0, 0, dp(host, 18));
+        title.setPadding(0, 0, 0, Ui.dp(host, 18));
         box.addView(title);
 
         LinearLayout body = new LinearLayout(host);
@@ -55,14 +54,14 @@ final class UpdateUi {
         left.setOrientation(LinearLayout.VERTICAL);
         LinearLayout.LayoutParams llp = new LinearLayout.LayoutParams(0,
                 LinearLayout.LayoutParams.MATCH_PARENT, 0.85f);
-        llp.setMarginEnd(dp(host, 28));
+        llp.setMarginEnd(Ui.dp(host, 28));
         body.addView(left, llp);
 
         TextView installed = new TextView(host);
         installed.setText(T.of("Установленная версия: ") + Updater.installedVersion(host));
         installed.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15.5f);
         installed.setTextColor(0xFF9EA8B8);
-        installed.setLineSpacing(dp(host, 3), 1f);
+        installed.setLineSpacing(Ui.dp(host, 3), 1f);
         left.addView(installed);
 
         TextView found = new TextView(host);
@@ -70,8 +69,8 @@ final class UpdateUi {
         found.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
         found.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         found.setTextColor(0xFFFFFFFF);
-        found.setLineSpacing(dp(host, 3), 1f);
-        found.setPadding(0, dp(host, 8), 0, 0);
+        found.setLineSpacing(Ui.dp(host, 3), 1f);
+        found.setPadding(0, Ui.dp(host, 8), 0, 0);
         left.addView(found);
 
         final ScrollView scroll = new ScrollView(host);
@@ -81,7 +80,7 @@ final class UpdateUi {
         scroll.setClipToPadding(true);
         scroll.setVerticalScrollBarEnabled(true);
         scroll.setScrollbarFadingEnabled(false);
-        scroll.setPadding(dp(host, 18), dp(host, 14), dp(host, 18), dp(host, 14));
+        scroll.setPadding(Ui.dp(host, 18), Ui.dp(host, 14), Ui.dp(host, 18), Ui.dp(host, 14));
         scroll.setBackground(scrollFace(host, prefs, false));
         scroll.setOnFocusChangeListener(new View.OnFocusChangeListener() {
             @Override public void onFocusChange(View v, boolean focused) {
@@ -93,7 +92,7 @@ final class UpdateUi {
         changes.setText(notes.isEmpty() ? T.of("Список изменений пуст") : notes);
         changes.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14.5f);
         changes.setTextColor(0xFFD4DBE5);
-        changes.setLineSpacing(dp(host, 4), 1f);
+        changes.setLineSpacing(Ui.dp(host, 4), 1f);
         scroll.addView(changes, new ScrollView.LayoutParams(
                 ScrollView.LayoutParams.MATCH_PARENT, ScrollView.LayoutParams.WRAP_CONTENT));
         scroll.post(new Runnable() {
@@ -110,7 +109,7 @@ final class UpdateUi {
         row.setGravity(Gravity.END);
         row.setClipChildren(false);
         row.setClipToPadding(false);
-        row.setPadding(0, dp(host, 20), 0, 0);
+        row.setPadding(0, Ui.dp(host, 20), 0, 0);
 
         final View cancel = button(host, prefs, T.of("Отмена"));
         cancel.setOnClickListener(new View.OnClickListener() {
@@ -124,7 +123,7 @@ final class UpdateUi {
 
         LinearLayout.LayoutParams ulp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        ulp.setMarginStart(dp(host, 14));
+        ulp.setMarginStart(Ui.dp(host, 14));
         final View update = button(host, prefs, T.of("Установить"));
         update.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
@@ -140,7 +139,7 @@ final class UpdateUi {
         scroll.setOnKeyListener(new View.OnKeyListener() {
             @Override public boolean onKey(View v, int code, KeyEvent e) {
                 if (e.getAction() != KeyEvent.ACTION_DOWN) return false;
-                int step = dp(host, 140);
+                int step = Ui.dp(host, 140);
                 if (code == KeyEvent.KEYCODE_DPAD_DOWN) {
                     if (scroll.canScrollVertically(1)) {
                         scroll.smoothScrollBy(0, step);
@@ -193,7 +192,7 @@ final class UpdateUi {
         final Dialog progress = new Dialog(host);
         LinearLayout box = new LinearLayout(host);
         box.setOrientation(LinearLayout.VERTICAL);
-        box.setPadding(dp(host, 28), dp(host, 24), dp(host, 28), dp(host, 24));
+        box.setPadding(Ui.dp(host, 28), Ui.dp(host, 24), Ui.dp(host, 28), Ui.dp(host, 24));
         box.setBackground(glassFace(host, 0xF5161A22, 14, 0x29FFFFFF));
         final TextView text = new TextView(host);
         text.setText(T.of("Скачиваю обновление…"));
@@ -236,7 +235,7 @@ final class UpdateUi {
         final Dialog dialog = new Dialog(host);
         LinearLayout box = new LinearLayout(host);
         box.setOrientation(LinearLayout.VERTICAL);
-        box.setPadding(dp(host, 28), dp(host, 24), dp(host, 28), dp(host, 22));
+        box.setPadding(Ui.dp(host, 28), Ui.dp(host, 24), Ui.dp(host, 28), Ui.dp(host, 22));
         box.setBackground(glassFace(host, 0xF5161A22, 14, 0x29FFFFFF));
 
         TextView title = new TextView(host);
@@ -251,8 +250,8 @@ final class UpdateUi {
                 + "Включите переключатель и вернитесь сюда."));
         text.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14.5f);
         text.setTextColor(0xFFD4DBE5);
-        text.setLineSpacing(dp(host, 3), 1f);
-        text.setPadding(0, dp(host, 8), 0, dp(host, 18));
+        text.setLineSpacing(Ui.dp(host, 3), 1f);
+        text.setPadding(0, Ui.dp(host, 8), 0, Ui.dp(host, 18));
         box.addView(text);
 
         LinearLayout row = new LinearLayout(host);
@@ -272,7 +271,7 @@ final class UpdateUi {
         View cancel = button(host, prefs, T.of("Отмена"));
         LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        clp.setMarginStart(dp(host, 14));
+        clp.setMarginStart(Ui.dp(host, 14));
         cancel.setLayoutParams(clp);
         cancel.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { dialog.dismiss(); }
@@ -286,7 +285,7 @@ final class UpdateUi {
         if (dialog.getWindow() != null) {
             dialog.getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(0));
             dialog.getWindow().setGravity(Gravity.CENTER);
-            dialog.getWindow().setLayout(dp(host, 700), LinearLayout.LayoutParams.WRAP_CONTENT);
+            dialog.getWindow().setLayout(Ui.dp(host, 700), LinearLayout.LayoutParams.WRAP_CONTENT);
         }
         allow.requestFocus();
     }
@@ -297,8 +296,8 @@ final class UpdateUi {
         b.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15.5f);
         b.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         b.setGravity(Gravity.CENTER);
-        b.setMinWidth(dp(host, 180));
-        b.setPadding(dp(host, 24), dp(host, 12), dp(host, 24), dp(host, 12));
+        b.setMinWidth(Ui.dp(host, 180));
+        b.setPadding(Ui.dp(host, 24), Ui.dp(host, 12), Ui.dp(host, 24), Ui.dp(host, 12));
         b.setFocusable(true);
         b.setClickable(true);
         b.setTextColor(0xFFCBD5E1);
@@ -312,41 +311,23 @@ final class UpdateUi {
         return b;
     }
 
-    private static GradientDrawable face(Activity host, Prefs prefs, boolean focused) {
-        GradientDrawable d = new GradientDrawable();
-        d.setCornerRadius(dp(host, 12));
-        if (focused) {
-            d.setColor(0xCC223344);
-            d.setStroke(dp(host, 2), Ui.accent(prefs));
-        } else {
-            d.setColor(0x99232934);
-            d.setStroke(dp(host, 1), 0x33FFFFFF);
-        }
-        return d;
+    private static android.graphics.drawable.Drawable face(Activity host, Prefs prefs, boolean focused) {
+        return Ui.roundStroke(
+                focused ? 0xCC223344 : 0x99232934,
+                Ui.dp(host, 12),
+                Ui.dp(host, focused ? 2 : 1),
+                focused ? Ui.accent(prefs) : 0x33FFFFFF);
     }
 
-    private static GradientDrawable scrollFace(Activity host, Prefs prefs, boolean focused) {
-        GradientDrawable d = new GradientDrawable();
-        d.setCornerRadius(dp(host, 12));
-        if (focused) {
-            d.setColor(0x661E2936);
-            d.setStroke(dp(host, 2), Ui.accent(prefs));
-        } else {
-            d.setColor(0x4D10141C);
-            d.setStroke(dp(host, 1), 0x22FFFFFF);
-        }
-        return d;
+    private static android.graphics.drawable.Drawable scrollFace(Activity host, Prefs prefs, boolean focused) {
+        return Ui.roundStroke(
+                focused ? 0x661E2936 : 0x4D10141C,
+                Ui.dp(host, 12),
+                Ui.dp(host, focused ? 2 : 1),
+                focused ? Ui.accent(prefs) : 0x22FFFFFF);
     }
 
-    private static GradientDrawable glassFace(Activity host, int color, int radiusDp, int strokeColor) {
-        GradientDrawable d = new GradientDrawable();
-        d.setColor(color);
-        d.setCornerRadius(dp(host, radiusDp));
-        d.setStroke(dp(host, 1), strokeColor);
-        return d;
-    }
-
-    private static int dp(Activity host, int value) {
-        return Math.round(value * host.getResources().getDisplayMetrics().density);
+    private static android.graphics.drawable.Drawable glassFace(Activity host, int color, int radiusDp, int strokeColor) {
+        return Ui.roundStroke(color, Ui.dp(host, radiusDp), Ui.dp(host, 1), strokeColor);
     }
 }

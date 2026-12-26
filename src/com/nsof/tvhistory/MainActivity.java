@@ -261,7 +261,7 @@ public class MainActivity extends Activity {
 
         root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setPadding(dp(48), 0, dp(48), getResources().getDisplayMetrics().heightPixels / 2);
+        root.setPadding(Ui.dp(MainActivity.this, 48), 0, Ui.dp(MainActivity.this, 48), getResources().getDisplayMetrics().heightPixels / 2);
         root.setClipChildren(false);       // a focused card grows, the frame must not be cut
         root.setClipToPadding(false);
 
@@ -285,7 +285,7 @@ public class MainActivity extends Activity {
         // under it instead of showing through, and the list starts below it.
         final FrameLayout.LayoutParams scrollerLp = new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT);
-        scrollerLp.topMargin = dp(150);
+        scrollerLp.topMargin = Ui.dp(MainActivity.this, 150);
         frame.addView(scroller, scrollerLp);
         // The wallpaper sits under everything; the detail backdrop covers it while a card is in focus.
         wallpaperView = new ImageView(this);
@@ -366,12 +366,16 @@ public class MainActivity extends Activity {
             if (tvInputManager != null) {
                 tvInputManager.registerCallback(tvInputCallback, clockHandler);
             }
-        } catch (Throwable ignored) {}
+        } catch (Throwable e) {
+            android.util.Log.w("TVHISTORY", "register tv input callback failed", e);
+        }
         try {
             ContentResolver cr = getContentResolver();
             cr.registerContentObserver(Uri.parse(ProgramStore.WATCH_NEXT), true, listingsObserver);
             cr.registerContentObserver(Uri.parse(ProgramStore.PREVIEW), true, listingsObserver);
-        } catch (Throwable ignored) {}
+        } catch (Throwable e) {
+            android.util.Log.w("TVHISTORY", "register listings observer failed", e);
+        }
     }
 
     @Override protected void onDestroy() {
@@ -380,13 +384,19 @@ public class MainActivity extends Activity {
         clockHandler.removeCallbacks(livePrefsApply);
         try {
             prefs.unregister(prefListener);
-        } catch (Throwable ignored) {}
+        } catch (Throwable e) {
+            android.util.Log.w("TVHISTORY", "unregister pref listener failed", e);
+        }
         try {
             if (tvInputManager != null) tvInputManager.unregisterCallback(tvInputCallback);
-        } catch (Throwable ignored) {}
+        } catch (Throwable e) {
+            android.util.Log.w("TVHISTORY", "unregister tv input callback failed", e);
+        }
         try {
             getContentResolver().unregisterContentObserver(listingsObserver);
-        } catch (Throwable ignored) {}
+        } catch (Throwable e) {
+            android.util.Log.w("TVHISTORY", "unregister listings observer failed", e);
+        }
         super.onDestroy();
     }
 
@@ -605,7 +615,7 @@ public class MainActivity extends Activity {
             box.setOrientation(LinearLayout.VERTICAL);
             box.setGravity(Gravity.CENTER);
             box.setBackgroundColor(0xFF0D1015);
-            box.setPadding(dp(60), dp(60), dp(60), dp(60));
+            box.setPadding(Ui.dp(MainActivity.this, 60), Ui.dp(MainActivity.this, 60), Ui.dp(MainActivity.this, 60), Ui.dp(MainActivity.this, 60));
 
             TextView text = new TextView(this);
             text.setText(T.of("Не удалось загрузить историю просмотра"));
@@ -621,7 +631,7 @@ public class MainActivity extends Activity {
             }, false);
             LinearLayout.LayoutParams al = new LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-            al.topMargin = dp(24);
+            al.topMargin = Ui.dp(MainActivity.this, 24);
             apps.setLayoutParams(al);
             box.addView(apps);
 
@@ -630,7 +640,7 @@ public class MainActivity extends Activity {
             }, false);
             LinearLayout.LayoutParams sl = new LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-            sl.topMargin = dp(12);
+            sl.topMargin = Ui.dp(MainActivity.this, 12);
             settings.setLayoutParams(sl);
             box.addView(settings);
 
@@ -639,7 +649,8 @@ public class MainActivity extends Activity {
             frame.addView(box, new FrameLayout.LayoutParams(
                     FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
             apps.requestFocus();
-        } catch (Throwable ignored) {
+        } catch (Throwable e) {
+            android.util.Log.w("TVHISTORY", "fallback screen failed", e);
         }
     }
 
@@ -816,8 +827,8 @@ public class MainActivity extends Activity {
                     + T.of("просмотр появится здесь, а приложения добавят своё в избранное."));
             none.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18);
             none.setTextColor(0xFF9C9CA6);
-            none.setLineSpacing(dp(6), 1f);
-            none.setPadding(dp(8), dp(40), dp(40), 0);
+            none.setLineSpacing(Ui.dp(MainActivity.this, 6), 1f);
+            none.setPadding(Ui.dp(MainActivity.this, 8), Ui.dp(MainActivity.this, 40), Ui.dp(MainActivity.this, 40), 0);
             root.addView(none);
             View target = focusAfterRebuild != null ? focusAfterRebuild : firstCard;
             focusAfterRebuild = null;
@@ -872,7 +883,7 @@ public class MainActivity extends Activity {
             undo.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
             undo.setTextColor(0xFFE6E1E6);
             undo.setGravity(Gravity.CENTER);
-            undo.setPadding(dp(26), dp(13), dp(26), dp(13));
+            undo.setPadding(Ui.dp(MainActivity.this, 26), Ui.dp(MainActivity.this, 13), Ui.dp(MainActivity.this, 26), Ui.dp(MainActivity.this, 13));
             undo.setBackground(face(false));
             undo.setFocusable(true);
             undo.setClickable(true);
@@ -889,7 +900,7 @@ public class MainActivity extends Activity {
             });
             LinearLayout.LayoutParams ulp = new LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-            ulp.setMargins(dp(8), dp(22), 0, dp(8));
+            ulp.setMargins(Ui.dp(MainActivity.this, 8), Ui.dp(MainActivity.this, 22), 0, Ui.dp(MainActivity.this, 8));
             undo.setLayoutParams(ulp);
             root.addView(undo);
         }
@@ -1048,7 +1059,7 @@ public class MainActivity extends Activity {
                 int viewport = scroller.getHeight();
                 int maxScroll = Math.max(0, content.getHeight() - viewport);
                 int y = Math.max(0, Math.min(target, maxScroll));
-                if (Math.abs(y - scroller.getScrollY()) > dp(2)) scroller.smoothScrollTo(0, y);
+                if (Math.abs(y - scroller.getScrollY()) > Ui.dp(MainActivity.this, 2)) scroller.smoothScrollTo(0, y);
             }
         });
     }
@@ -1068,7 +1079,7 @@ public class MainActivity extends Activity {
                 View content = strip.getChildCount() > 0 ? strip.getChildAt(0) : null;
                 int width = strip.getWidth();
                 int max = content == null ? 0 : Math.max(0, content.getWidth() - width);
-                int step = dp(196) + dp(10);
+                int step = Ui.dp(MainActivity.this, 196) + Ui.dp(MainActivity.this, 10);
                 int ideal = tile.getLeft() + tile.getWidth() / 2 - width / 2;
                 int lo = Math.max(0, tile.getRight() - width);
                 int hi = Math.min(max, Math.max(0, tile.getLeft()));
@@ -1076,7 +1087,7 @@ public class MainActivity extends Activity {
                 if (snapped < lo) snapped = ((lo + step - 1) / step) * step;
                 if (snapped > hi) snapped = hi;
                 int x = Math.max(0, Math.min(snapped, max));
-                if (Math.abs(x - strip.getScrollX()) > dp(2)) strip.smoothScrollTo(x, 0);
+                if (Math.abs(x - strip.getScrollX()) > Ui.dp(MainActivity.this, 2)) strip.smoothScrollTo(x, 0);
             }
         });
     }
@@ -1099,10 +1110,10 @@ public class MainActivity extends Activity {
         block.setClipChildren(false);
         block.setClipToPadding(false);
         boolean showPanel = prefs.showDetailsPanel();
-        int panelGap = showPanel ? dp(28) : 0;
-        int panelReserve = showPanel ? ((details != null ? details.width(prefs) : dp(336)) + panelGap) : 0;
+        int panelGap = showPanel ? Ui.dp(MainActivity.this, 28) : 0;
+        int panelReserve = showPanel ? ((details != null ? details.width(prefs) : Ui.dp(MainActivity.this, 336)) + panelGap) : 0;
         // Fixed right inset for the detail panel when enabled: neither titles nor posters ever enter its zone.
-        block.setPadding(0, 0, panelReserve, dp(10));
+        block.setPadding(0, 0, panelReserve, Ui.dp(MainActivity.this, 10));
 
         LinearLayout header = new LinearLayout(this);
         header.setOrientation(LinearLayout.HORIZONTAL);
@@ -1115,8 +1126,8 @@ public class MainActivity extends Activity {
         if (shelfIcon != null) {
             ImageView icon = new ImageView(this);
             icon.setImageDrawable(shelfIcon);
-            LinearLayout.LayoutParams ilp = new LinearLayout.LayoutParams(dp(22), dp(22));
-            ilp.rightMargin = dp(8);
+            LinearLayout.LayoutParams ilp = new LinearLayout.LayoutParams(Ui.dp(MainActivity.this, 22), Ui.dp(MainActivity.this, 22));
+            ilp.rightMargin = Ui.dp(MainActivity.this, 8);
             header.addView(icon, ilp);
         }
 
@@ -1131,7 +1142,7 @@ public class MainActivity extends Activity {
 
         LinearLayout.LayoutParams hlp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        hlp.setMargins(dp(6), dp(12), 0, dp(8));
+        hlp.setMargins(Ui.dp(MainActivity.this, 6), Ui.dp(MainActivity.this, 12), 0, Ui.dp(MainActivity.this, 8));
         header.setLayoutParams(hlp);
         block.addView(header);
 
@@ -1140,7 +1151,7 @@ public class MainActivity extends Activity {
             none.setText(T.of("Пока пусто. Запустите фильм — он появится здесь."));
             none.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
             none.setTextColor(0xFF7C7C85);
-            none.setPadding(dp(8), 0, 0, dp(12));
+            none.setPadding(Ui.dp(MainActivity.this, 8), 0, 0, Ui.dp(MainActivity.this, 12));
             block.addView(none);
         } else {
             boolean hasPortrait = false;
@@ -1151,9 +1162,9 @@ public class MainActivity extends Activity {
                 }
             }
             // Fit whole cards strictly inside the left zone (or full width when panel is hidden).
-            int margin = dp(14);
+            int margin = Ui.dp(MainActivity.this, 14);
             int screenW = getResources().getDisplayMetrics().widthPixels;
-            int avail = Math.max(dp(260), screenW - dp(48) - dp(48) - panelReserve);
+            int avail = Math.max(Ui.dp(MainActivity.this, 260), screenW - Ui.dp(MainActivity.this, 48) - Ui.dp(MainActivity.this, 48) - panelReserve);
             String sizePref = prefs.posterSize();
             int count;
             if (!showPanel) {
@@ -1167,8 +1178,8 @@ public class MainActivity extends Activity {
             } else {
                 count = Prefs.SMALL.equals(sizePref) ? 3 : 2;
             }
-            int computedW = Math.max(dp(106), (avail - (count - 1) * margin) / count);
-            if (showPanel && hasPortrait && count == 2) computedW = Math.min(computedW, dp(192));
+            int computedW = Math.max(Ui.dp(MainActivity.this, 106), (avail - (count - 1) * margin) / count);
+            if (showPanel && hasPortrait && count == 2) computedW = Math.min(computedW, Ui.dp(MainActivity.this, 192));
             final int cardW = computedW;
 
             Row scroll = new Row(this);
@@ -1182,7 +1193,7 @@ public class MainActivity extends Activity {
             line.setGravity(Gravity.TOP);
             line.setClipChildren(false);
             line.setClipToPadding(false);
-            line.setPadding(0, dp(4), 0, dp(4));
+            line.setPadding(0, Ui.dp(MainActivity.this, 4), 0, Ui.dp(MainActivity.this, 4));
             List<View> cardsOfShelf = new ArrayList<>();
             shelfCards.put(shelf.id, cardsOfShelf);
 
@@ -1268,7 +1279,7 @@ public class MainActivity extends Activity {
                     int step = cardW + margin;
                     int rest = (width - view) % step;
                     if (rest == 0) return;
-                    content.setPadding(0, dp(4), step - rest, dp(4));
+                    content.setPadding(0, Ui.dp(MainActivity.this, 4), step - rest, Ui.dp(MainActivity.this, 4));
                 }
             });
         }
@@ -1348,10 +1359,10 @@ public class MainActivity extends Activity {
                 int bottom = top + block.getHeight();
                 int viewTop = scroller.getScrollY();
                 int viewBottom = viewTop + scroller.getHeight();
-                if (top < viewTop + dp(10)) {
-                    scroller.smoothScrollTo(0, Math.max(0, top - dp(10)));
-                } else if (bottom > viewBottom - dp(10)) {
-                    scroller.smoothScrollTo(0, bottom - scroller.getHeight() + dp(10));
+                if (top < viewTop + Ui.dp(MainActivity.this, 10)) {
+                    scroller.smoothScrollTo(0, Math.max(0, top - Ui.dp(MainActivity.this, 10)));
+                } else if (bottom > viewBottom - Ui.dp(MainActivity.this, 10)) {
+                    scroller.smoothScrollTo(0, bottom - scroller.getHeight() + Ui.dp(MainActivity.this, 10));
                 }
             }
         });
@@ -1377,7 +1388,8 @@ public class MainActivity extends Activity {
                 CharSequence name = ctx.getPackageManager().getApplicationLabel(ai);
                 apps.put(pkg, name == null ? pkg : name.toString());
             }
-        } catch (Exception ignored) {
+        } catch (Exception e) {
+            android.util.Log.w("TVHISTORY", "shelf inventory query failed", e);
         } finally {
             if (c != null) c.close();
         }
@@ -1419,7 +1431,7 @@ public class MainActivity extends Activity {
         // Apps use the full screen width; the three-card limit belongs only to the movie shelves.
         LinearLayout.LayoutParams blockLp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        blockLp.topMargin = dp(18);
+        blockLp.topMargin = Ui.dp(MainActivity.this, 18);
         block.setLayoutParams(blockLp);
         root.addView(block);
 
@@ -1432,20 +1444,20 @@ public class MainActivity extends Activity {
         title.setTypeface(android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL));
         LinearLayout.LayoutParams hlp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        hlp.setMargins(dp(6), dp(10), 0, dp(8));
+        hlp.setMargins(Ui.dp(MainActivity.this, 6), Ui.dp(MainActivity.this, 10), 0, Ui.dp(MainActivity.this, 8));
         title.setLayoutParams(hlp);
         block.addView(title);
 
         Row row = new Row(this);
         allAppsRow = row;
         // or align() snaps the row to the wrong boundaries and the tiles jump.
-        row.setStep(dp(196) + dp(10));
+        row.setStep(Ui.dp(MainActivity.this, 196) + Ui.dp(MainActivity.this, 10));
         row.setHorizontalScrollBarEnabled(false);
         row.setClipChildren(false);
         row.setClipToPadding(false);
         LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        rlp.bottomMargin = dp(14);
+        rlp.bottomMargin = Ui.dp(MainActivity.this, 14);
         row.setLayoutParams(rlp);
         LinearLayout line = new LinearLayout(this);
         line.setOrientation(LinearLayout.HORIZONTAL);
@@ -1460,7 +1472,11 @@ public class MainActivity extends Activity {
                     new Runnable() {
                         @Override public void run() {
                             prefs.recordAppLaunch(app.pkg);
-                            try { startActivity(app.launch); } catch (Throwable ignored) {}
+                            try {
+                                startActivity(app.launch);
+                            } catch (Throwable e) {
+                                android.util.Log.w("TVHISTORY", "launch app tile failed: " + app.pkg, e);
+                            }
                         }
                     }));
         }
@@ -1471,12 +1487,12 @@ public class MainActivity extends Activity {
             }
         }));
         allAppsView = line.getChildAt(line.getChildCount() - 1);
-        row.setPadding(0, 0, dp(2), 0);
+        row.setPadding(0, 0, Ui.dp(MainActivity.this, 2), 0);
 
         appBadge = new TextView(this);
         appBadge.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
         appBadge.setTextColor(0xFF7FD8C9);
-        appBadge.setPadding(dp(6), dp(10), 0, dp(18));
+        appBadge.setPadding(Ui.dp(MainActivity.this, 6), Ui.dp(MainActivity.this, 10), 0, Ui.dp(MainActivity.this, 18));
         appBadge.setVisibility(View.GONE);
         block.addView(appBadge);
     }
@@ -1489,18 +1505,14 @@ public class MainActivity extends Activity {
         try {
             LinearLayout box = new LinearLayout(this);
             box.setOrientation(LinearLayout.VERTICAL);
-            box.setPadding(dp(8), dp(8), dp(8), dp(8));
-            GradientDrawable glass = new GradientDrawable();
-            glass.setColor(0xF5181C24);   // 96%: nothing shows through the menu
-            glass.setCornerRadius(dp(14));
-            glass.setStroke(dp(1), 0x33FFFFFF);
-            box.setBackground(glass);
-            box.setElevation(dp(16));
+            box.setPadding(Ui.dp(MainActivity.this, 8), Ui.dp(MainActivity.this, 8), Ui.dp(MainActivity.this, 8), Ui.dp(MainActivity.this, 8));
+            box.setBackground(Ui.roundStroke(0xF5181C24, Ui.dp(MainActivity.this, 14), Ui.dp(MainActivity.this, 1), 0x33FFFFFF));   // 96%: nothing shows through the menu
+            box.setElevation(Ui.dp(MainActivity.this, 16));
 
             String[] items = {T.of("Переместить"), T.of("Скрыть с полки"),
                     T.of("О приложении"), T.of("Удалить")};
             final android.widget.PopupWindow window = new android.widget.PopupWindow(
-                    box, dp(210), android.view.ViewGroup.LayoutParams.WRAP_CONTENT, true);
+                    box, Ui.dp(MainActivity.this, 210), android.view.ViewGroup.LayoutParams.WRAP_CONTENT, true);
             appMenuWindow = window;
             window.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(0x00000000));
             window.setOutsideTouchable(true);
@@ -1513,17 +1525,17 @@ public class MainActivity extends Activity {
                 row.setTextColor(0xFFEDF1F6);
                 row.setFocusable(true);
                 row.setClickable(true);
-                row.setPadding(dp(16), dp(12), dp(16), dp(12));
+                row.setPadding(Ui.dp(MainActivity.this, 16), Ui.dp(MainActivity.this, 12), Ui.dp(MainActivity.this, 16), Ui.dp(MainActivity.this, 12));
                 row.setBackgroundColor(0x00000000);
                 row.setLayoutParams(new LinearLayout.LayoutParams(
                         LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
                 row.setOnFocusChangeListener(new View.OnFocusChangeListener() {
                     @Override public void onFocusChange(View v, boolean focused) {
-                        GradientDrawable shape = new GradientDrawable();
-                        shape.setCornerRadius(dp(10));
-                        shape.setColor(focused ? 0x552E8B9E : 0x00000000);
-                        shape.setStroke(dp(focused ? 2 : 1), focused ? 0xFF4CC9F0 : 0x00000000);
-                        v.setBackground(shape);
+                        v.setBackground(Ui.roundStroke(
+                                focused ? 0x552E8B9E : 0x00000000,
+                                Ui.dp(MainActivity.this, 10),
+                                Ui.dp(MainActivity.this, focused ? 2 : 1),
+                                focused ? 0xFF4CC9F0 : 0x00000000));
                     }
                 });
                 row.setOnClickListener(new View.OnClickListener() {
@@ -1554,7 +1566,7 @@ public class MainActivity extends Activity {
                     appMenuGuardUntil = android.os.SystemClock.elapsedRealtime() + 350;
                 }
             });
-            window.showAsDropDown(anchor, 0, dp(6));
+            window.showAsDropDown(anchor, 0, Ui.dp(MainActivity.this, 6));
             if (first != null) first.requestFocus();
         } catch (Throwable e) {
             android.util.Log.w("TVHISTORY", "app menu failed", e);
@@ -1659,15 +1671,15 @@ public class MainActivity extends Activity {
         box.setFocusable(true);
         box.setClickable(true);
         box.setLongClickable(true);
-        box.setPadding(dp(14), dp(10), dp(14), dp(10));
+        box.setPadding(Ui.dp(MainActivity.this, 14), Ui.dp(MainActivity.this, 10), Ui.dp(MainActivity.this, 14), Ui.dp(MainActivity.this, 10));
         box.setBackground(face(false));
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(196), dp(96));
-        lp.rightMargin = dp(10);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(Ui.dp(MainActivity.this, 196), Ui.dp(MainActivity.this, 96));
+        lp.rightMargin = Ui.dp(MainActivity.this, 10);
         box.setLayoutParams(lp);
 
         ImageView art = new ImageView(this);
         if (icon != null) {
-            Bitmap bmp = drawableToBitmap(icon, dp(46));
+            Bitmap bmp = drawableToBitmap(icon, Ui.dp(MainActivity.this, 46));
             if (bmp != null) art.setImageBitmap(bmp);
         } else {
             art.setImageResource(R.drawable.icon);
@@ -1677,10 +1689,10 @@ public class MainActivity extends Activity {
         leftEdge.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18);
         leftEdge.setTextColor(0xFF4CC9F0);
         leftEdge.setVisibility(View.GONE);
-        leftEdge.setPadding(0, 0, dp(8), 0);
+        leftEdge.setPadding(0, 0, Ui.dp(MainActivity.this, 8), 0);
         box.addView(leftEdge, 0);
 
-        box.addView(art, new LinearLayout.LayoutParams(dp(46), dp(46)));
+        box.addView(art, new LinearLayout.LayoutParams(Ui.dp(MainActivity.this, 46), Ui.dp(MainActivity.this, 46)));
 
         TextView name = new TextView(this);
         name.setText(label);
@@ -1691,7 +1703,7 @@ public class MainActivity extends Activity {
         name.setGravity(Gravity.CENTER_VERTICAL);
         LinearLayout.LayoutParams nlp = new LinearLayout.LayoutParams(0,
                 LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
-        nlp.leftMargin = dp(12);
+        nlp.leftMargin = Ui.dp(MainActivity.this, 12);
         box.addView(name, nlp);
 
         // Arrows that appear while the tile is picked up for moving.
@@ -1700,7 +1712,7 @@ public class MainActivity extends Activity {
         left.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18);
         left.setTextColor(0xFF4CC9F0);
         left.setVisibility(View.GONE);
-        left.setPadding(0, 0, dp(8), 0);
+        left.setPadding(0, 0, Ui.dp(MainActivity.this, 8), 0);
         box.addView(left);
 
         TextView right = new TextView(this);
@@ -1708,7 +1720,7 @@ public class MainActivity extends Activity {
         right.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18);
         right.setTextColor(0xFF4CC9F0);
         right.setVisibility(View.GONE);
-        right.setPadding(dp(8), 0, 0, 0);
+        right.setPadding(Ui.dp(MainActivity.this, 8), 0, 0, 0);
         box.addView(right);
 
         box.setOnFocusChangeListener(new View.OnFocusChangeListener() {
@@ -1858,7 +1870,8 @@ public class MainActivity extends Activity {
         } catch (Throwable e) {
             try {
                 startActivity(new Intent("com.android.tv.settings.MainSettings"));
-            } catch (Throwable ignored) {
+            } catch (Throwable e2) {
+                android.util.Log.w("TVHISTORY", "open system settings fallback failed", e2);
             }
         }
     }
@@ -1871,11 +1884,8 @@ public class MainActivity extends Activity {
         final android.app.Dialog dialog = new android.app.Dialog(this);
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
-        box.setPadding(dp(28), dp(24), dp(28), dp(22));
-        GradientDrawable bg = new GradientDrawable();
-        bg.setColor(0x00000000);
-        bg.setCornerRadius(dp(14));
-        box.setBackground(bg);
+        box.setPadding(Ui.dp(MainActivity.this, 28), Ui.dp(MainActivity.this, 24), Ui.dp(MainActivity.this, 28), Ui.dp(MainActivity.this, 22));
+        box.setBackground(Ui.round(0x00000000, Ui.dp(MainActivity.this, 14)));
 
         // The dialog names the title the viewer saw on the card, not the service's own spelling.
         String knownTitle = posterStore.getTitle(HideStore.keyOf(item) + "|" + prefs.tmdbLangCode());
@@ -1892,14 +1902,14 @@ public class MainActivity extends Activity {
         sub.setText(shelf.title);
         sub.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
         sub.setTextColor(0xFF9C9CA6);
-        sub.setPadding(0, dp(6), 0, dp(16));
+        sub.setPadding(0, Ui.dp(MainActivity.this, 6), 0, Ui.dp(MainActivity.this, 16));
         box.addView(sub);
 
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setClipChildren(false);
         row.setClipToPadding(false);
-        row.setPadding(dp(2), dp(2), dp(2), dp(2));
+        row.setPadding(Ui.dp(MainActivity.this, 2), Ui.dp(MainActivity.this, 2), Ui.dp(MainActivity.this, 2), Ui.dp(MainActivity.this, 2));
 
         View hide = dialogButton(T.of("Скрыть"));
         hide.setOnClickListener(new View.OnClickListener() {
@@ -1923,7 +1933,7 @@ public class MainActivity extends Activity {
         View cancel = dialogButton(T.of("Отмена"));
         LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        clp.leftMargin = dp(12);
+        clp.leftMargin = Ui.dp(MainActivity.this, 12);
         cancel.setLayoutParams(clp);
         cancel.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { dialog.dismiss(); }
@@ -1935,7 +1945,7 @@ public class MainActivity extends Activity {
         dialog.setContentView(box);
         if (dialog.getWindow() != null) {
             dialog.getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(0));
-            dialog.getWindow().setLayout(dp(760), LinearLayout.LayoutParams.WRAP_CONTENT);
+            dialog.getWindow().setLayout(Ui.dp(MainActivity.this, 760), LinearLayout.LayoutParams.WRAP_CONTENT);
         }
         dialog.show();
         hide.requestFocus();
@@ -1946,7 +1956,7 @@ public class MainActivity extends Activity {
         b.setText(label);
         b.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
         b.setGravity(Gravity.CENTER);
-        b.setPadding(dp(24), dp(13), dp(24), dp(13));
+        b.setPadding(Ui.dp(MainActivity.this, 24), Ui.dp(MainActivity.this, 13), Ui.dp(MainActivity.this, 24), Ui.dp(MainActivity.this, 13));
         b.setFocusable(true);
         b.setClickable(true);
         b.setTextColor(0xFFE6E1E6);
@@ -1962,19 +1972,10 @@ public class MainActivity extends Activity {
 
     /** Frosted dark glass roles: focus is an accent-outlined glass surface, text stays bright. */
     private GradientDrawable face(boolean focused) {
-        GradientDrawable d = new GradientDrawable();
-        d.setCornerRadius(dp(12));
-        if (focused) {
-            d.setColor(0xEB222A36);
-            d.setStroke(dp(2), Ui.accent(prefs));
-        } else {
-            d.setColor(0xBA181C24);
-            d.setStroke(dp(1), 0x24FFFFFF);
-        }
-        return d;
-    }
-
-    private int dp(int v) {
-        return (int) (v * getResources().getDisplayMetrics().density + 0.5f);
+        return Ui.roundStroke(
+                focused ? 0xEB222A36 : 0xBA181C24,
+                Ui.dp(MainActivity.this, 12),
+                Ui.dp(MainActivity.this, focused ? 2 : 1),
+                focused ? Ui.accent(prefs) : 0x24FFFFFF);
     }
 }

@@ -81,7 +81,8 @@ final class JustWatch {
                 }
                 if (r.okko != null || r.kinopoisk != null) return r;
             }
-        } catch (Throwable ignored) {
+        } catch (Throwable e) {
+            android.util.Log.w("TVHISTORY", "justwatch lookup failed", e);
         }
         return null;
     }

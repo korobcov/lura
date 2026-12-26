@@ -121,13 +121,9 @@ final class Panel {
 
         panel = new LinearLayout(host);
         panel.setOrientation(LinearLayout.VERTICAL);
-        panel.setPadding(dp(22), dp(18), dp(22), dp(18));
-        GradientDrawable bg = new GradientDrawable();
-        bg.setColor(0xDE161A22);   // ~87% dark frosted glass, as on the reference
-        bg.setCornerRadius(dp(16));
-        bg.setStroke(dp(1), 0x29FFFFFF);
-        panel.setBackground(bg);
-        panel.setElevation(dp(10));
+        panel.setPadding(Ui.dp(host, 22), Ui.dp(host, 18), Ui.dp(host, 22), Ui.dp(host, 18));
+        panel.setBackground(Ui.roundStroke(0xDE161A22, Ui.dp(host, 16), Ui.dp(host, 1), 0x29FFFFFF));   // ~87% dark frosted glass, as on the reference
+        panel.setElevation(Ui.dp(host, 10));
         panel.setAlpha(0f);
 
         title = new TextView(host);
@@ -136,7 +132,7 @@ final class Panel {
         title.setTextColor(0xFFFFFFFF);
         title.setSingleLine(false);
         title.setMaxLines(2);
-        title.setLineSpacing(dp(1), 1f);
+        title.setLineSpacing(Ui.dp(host, 1), 1f);
         title.setEllipsize(android.text.TextUtils.TruncateAt.END);
         panel.addView(title);
 
@@ -145,7 +141,7 @@ final class Panel {
         meta.setTextColor(0xFF94A3B8);
         meta.setMaxLines(2);
         meta.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        meta.setPadding(0, dp(6), 0, dp(10));
+        meta.setPadding(0, Ui.dp(host, 6), 0, Ui.dp(host, 10));
         panel.addView(meta);
 
         genres = new TextView(host);
@@ -153,26 +149,24 @@ final class Panel {
         genres.setTextColor(0xFFA5B4C8);
         genres.setSingleLine(true);
         genres.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        genres.setPadding(0, 0, 0, dp(8));
+        genres.setPadding(0, 0, 0, Ui.dp(host, 8));
         genres.setVisibility(View.GONE);
         panel.addView(genres);
 
         overview = new TextView(host);
         overview.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
         overview.setTextColor(0xFFCBD5E1);
-        overview.setLineSpacing(dp(2), 1f);
+        overview.setLineSpacing(Ui.dp(host, 2), 1f);
         overview.setMaxLines(4);
         overview.setEllipsize(android.text.TextUtils.TruncateAt.END);
         panel.addView(overview, new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
 
         divider = new View(host);
-        GradientDrawable line = new GradientDrawable();
-        line.setColor(0x26FFFFFF);
-        divider.setBackground(line);
+        divider.setBackground(Ui.round(0x26FFFFFF, 0));
         LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, dp(1));
-        dlp.topMargin = dp(12);
+                LinearLayout.LayoutParams.MATCH_PARENT, Ui.dp(host, 1));
+        dlp.topMargin = Ui.dp(host, 12);
         panel.addView(divider, dlp);
 
         progress = new TextView(host);
@@ -180,32 +174,26 @@ final class Panel {
         progress.setTextColor(0xFFCBD5E1);
         progress.setSingleLine(true);
         progress.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        progress.setPadding(0, dp(10), 0, dp(6));
+        progress.setPadding(0, Ui.dp(host, 10), 0, Ui.dp(host, 6));
         panel.addView(progress);
 
         barTrack = new FrameLayout(host);
-        GradientDrawable track = new GradientDrawable();
-        track.setCornerRadius(dp(2));
-        track.setColor(0x38FFFFFF);
-        barTrack.setBackground(track);
+        barTrack.setBackground(Ui.round(0x38FFFFFF, Ui.dp(host, 2)));
         bar = new View(host);
-        GradientDrawable fill = new GradientDrawable();
-        fill.setCornerRadius(dp(2));
-        fill.setColor(0xFF5CE1E6);
-        bar.setBackground(fill);
+        bar.setBackground(Ui.round(0xFF5CE1E6, Ui.dp(host, 2)));
         barTrack.addView(bar, new FrameLayout.LayoutParams(0, FrameLayout.LayoutParams.MATCH_PARENT));
         panel.addView(barTrack, new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, dp(4)));
+                LinearLayout.LayoutParams.MATCH_PARENT, Ui.dp(host, 4)));
 
         // Responsive ~35% width on 1080p TVs, with safe overscan margins so it never crowds the
         // bottom screen edge or rises into the apps row above.
         int screenW = host.getResources().getDisplayMetrics().widthPixels;
-        panelWidth = Math.max(dp(316), Math.min(dp(356), (int) (screenW * 0.35f)));
+        panelWidth = Math.max(Ui.dp(host, 316), Math.min(Ui.dp(host, 356), (int) (screenW * 0.35f)));
         FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
                 panelWidth, FrameLayout.LayoutParams.WRAP_CONTENT);
         lp.gravity = Gravity.END | Gravity.BOTTOM;
-        lp.rightMargin = dp(48);
-        lp.bottomMargin = dp(36);
+        lp.rightMargin = Ui.dp(host, 48);
+        lp.bottomMargin = Ui.dp(host, 36);
         frame.addView(panel, lp);
         applyPrefs(new Prefs(host));
         panel.setVisibility(View.GONE);
@@ -218,17 +206,10 @@ final class Panel {
 
     void applyPrefs(Prefs prefs) {
         if (prefs == null) return;
-        GradientDrawable fill = new GradientDrawable();
-        fill.setCornerRadius(dp(2));
-        fill.setColor(Ui.accent(prefs));
-        bar.setBackground(fill);
+        bar.setBackground(Ui.round(Ui.accent(prefs), Ui.dp(host, 2)));
 
         String dim = prefs.backdropDim();
-        GradientDrawable panelBg = new GradientDrawable();
-        panelBg.setColor(glassColor(dim));
-        panelBg.setCornerRadius(dp(16));
-        panelBg.setStroke(dp(1), 0x29FFFFFF);
-        panel.setBackground(panelBg);
+        panel.setBackground(Ui.roundStroke(glassColor(dim), Ui.dp(host, 16), Ui.dp(host, 1), 0x29FFFFFF));
 
         if (Prefs.DIM_LOW.equals(dim)) {
             scrim.setBackgroundColor(0x140D1015);
@@ -606,7 +587,7 @@ final class Panel {
             panel.animate().alpha(0f).setDuration(140).withEndAction(new Runnable() {
                 @Override public void run() { panel.setVisibility(View.GONE); }
             }).start();
-            panel.setTranslationX(dp(24));
+            panel.setTranslationX(Ui.dp(host, 24));
         }
     }
 
@@ -621,9 +602,5 @@ final class Panel {
         int done = (int) (item.position / 60000L);
         int total = (int) (item.duration / 60000L);
         return T.of("Продолжить просмотр · осталось ") + Math.max(0, total - done) + T.of(" мин");
-    }
-
-    private int dp(int v) {
-        return (int) (v * host.getResources().getDisplayMetrics().density + 0.5f);
     }
 }

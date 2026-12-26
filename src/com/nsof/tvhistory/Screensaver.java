@@ -62,7 +62,7 @@ public class Screensaver extends DreamService {
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
         box.setGravity(rtl ? Gravity.END | Gravity.CENTER_VERTICAL : Gravity.START | Gravity.CENTER_VERTICAL);
-        box.setPadding(dp(72), 0, dp(72), 0);
+        box.setPadding(Ui.dp(this, 72), 0, Ui.dp(this, 72), 0);
 
         clock = new TextView(this);
         clock.setTextSize(TypedValue.COMPLEX_UNIT_SP, 96);
@@ -73,13 +73,13 @@ public class Screensaver extends DreamService {
         date = new TextView(this);
         date.setTextSize(TypedValue.COMPLEX_UNIT_SP, 24);
         date.setTextColor(0xFFCAC4CE);
-        date.setPadding(0, dp(10), 0, 0);
+        date.setPadding(0, Ui.dp(this, 10), 0, 0);
         box.addView(date);
 
         weather = new TextView(this);
         weather.setTextSize(TypedValue.COMPLEX_UNIT_SP, 22);
         weather.setTextColor(0xFF7FD8C9);
-        weather.setPadding(0, dp(8), 0, 0);
+        weather.setPadding(0, Ui.dp(this, 8), 0, 0);
         box.addView(weather);
 
         screen.addView(box, new FrameLayout.LayoutParams(
@@ -112,9 +112,5 @@ public class Screensaver extends DreamService {
             if (text.length() > 0) text = text.substring(0, 1).toUpperCase(locale) + text.substring(1);
             date.setText(text);
         }
-    }
-
-    private int dp(int v) {
-        return (int) (v * getResources().getDisplayMetrics().density + 0.5f);
     }
 }

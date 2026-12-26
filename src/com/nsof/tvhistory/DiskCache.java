@@ -157,7 +157,8 @@ final class DiskCache {
         try {
             out = new FileOutputStream(new File(d, name(key) + ".json"));
             out.write(json.getBytes("UTF-8"));
-        } catch (Exception ignored) {
+        } catch (Exception e) {
+            android.util.Log.w("TVHISTORY", "disk cache meta write failed", e);
         } finally {
             closeQuietly(out);
         }

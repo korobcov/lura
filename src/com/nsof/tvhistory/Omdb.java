@@ -145,7 +145,8 @@ final class Omdb {
         try {
             out = new FileOutputStream(file);
             out.write(text.getBytes("UTF-8"));
-        } catch (Exception ignored) {
+        } catch (Exception e) {
+            android.util.Log.w("TVHISTORY", "omdb cache write failed", e);
         } finally {
             if (out != null) try { out.close(); } catch (Exception ignored) {}
         }

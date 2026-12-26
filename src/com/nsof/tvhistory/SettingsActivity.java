@@ -8,7 +8,6 @@ import android.content.pm.ResolveInfo;
 import android.content.res.ColorStateList;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Drawable;
-import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.LayerDrawable;
 import android.net.Uri;
 import android.os.Build;
@@ -102,16 +101,15 @@ public class SettingsActivity extends Activity {
 
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
-        GradientDrawable panelBg = new GradientDrawable();
-        panelBg.setColor(0xF2161A22);
-        GradientDrawable edgeLine = new GradientDrawable();
-        edgeLine.setColor(0x26FFFFFF);
-        LayerDrawable panelDrawable = new LayerDrawable(new Drawable[]{panelBg, edgeLine});
+        LayerDrawable panelDrawable = new LayerDrawable(new Drawable[]{
+                Ui.round(0xF2161A22, 0),
+                Ui.round(0x26FFFFFF, 0)
+        });
         panelDrawable.setLayerGravity(1, Gravity.START);
-        panelDrawable.setLayerWidth(1, dp(1));
+        panelDrawable.setLayerWidth(1, Ui.dp(SettingsActivity.this, 1));
         box.setBackground(panelDrawable);
-        box.setElevation(dp(16));
-        box.setPadding(0, dp(26), 0, 0);
+        box.setElevation(Ui.dp(SettingsActivity.this, 16));
+        box.setPadding(0, Ui.dp(SettingsActivity.this, 26), 0, 0);
 
         title = new TextView(this);
         title.setText(T.of("Настройки"));
@@ -120,17 +118,17 @@ public class SettingsActivity extends Activity {
         title.setTextColor(0xFFF2F2F5);
         title.setSingleLine(true);
         title.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        title.setPadding(dp(28), 0, dp(28), dp(14));
+        title.setPadding(Ui.dp(SettingsActivity.this, 28), 0, Ui.dp(SettingsActivity.this, 28), Ui.dp(SettingsActivity.this, 14));
         box.addView(title);
 
         View titleDivider = new View(this);
         titleDivider.setBackgroundColor(0x1FFFFFFF);
         box.addView(titleDivider, new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, dp(1)));
+                LinearLayout.LayoutParams.MATCH_PARENT, Ui.dp(SettingsActivity.this, 1)));
 
         rows = new LinearLayout(this);
         rows.setOrientation(LinearLayout.VERTICAL);
-        rows.setPadding(0, dp(6), 0, dp(36));
+        rows.setPadding(0, Ui.dp(SettingsActivity.this, 6), 0, Ui.dp(SettingsActivity.this, 36));
         scroller = new ScrollView(this);
         scroller.setFocusable(false);
         scroller.setVerticalScrollBarEnabled(false);
@@ -145,7 +143,7 @@ public class SettingsActivity extends Activity {
         host.setBackgroundColor(0x66000000);
         host.setFocusable(false);
         host.addView(box, new android.widget.FrameLayout.LayoutParams(
-                dp(PANEL_DP), android.widget.FrameLayout.LayoutParams.MATCH_PARENT, Gravity.END));
+                Ui.dp(SettingsActivity.this, PANEL_DP), android.widget.FrameLayout.LayoutParams.MATCH_PARENT, Gravity.END));
         setContentView(host);
 
         android.view.Window w = getWindow();
@@ -154,10 +152,10 @@ public class SettingsActivity extends Activity {
             w.setLayout(android.widget.FrameLayout.LayoutParams.MATCH_PARENT,
                     android.widget.FrameLayout.LayoutParams.MATCH_PARENT);
         }
-        box.setTranslationX(dp(PANEL_DP));
+        box.setTranslationX(Ui.dp(SettingsActivity.this, PANEL_DP));
         box.post(new Runnable() {
             @Override public void run() {
-                box.setTranslationX(dp(PANEL_DP));
+                box.setTranslationX(Ui.dp(SettingsActivity.this, PANEL_DP));
                 box.animate().translationX(0f).setDuration(220).start();
             }
         });
@@ -265,7 +263,7 @@ public class SettingsActivity extends Activity {
             return;
         }
         View v = panel;
-        v.animate().translationX(dp(PANEL_DP))
+        v.animate().translationX(Ui.dp(SettingsActivity.this, PANEL_DP))
                 .setDuration(180).start();
         v.postDelayed(new Runnable() {
             @Override public void run() { finish(); }
@@ -758,7 +756,8 @@ public class SettingsActivity extends Activity {
                 try {
                     startActivity(new android.content.Intent(android.content.Intent.ACTION_VIEW,
                             android.net.Uri.parse("https://github.com/korobcov/lura")));
-                } catch (Exception ignored) {
+                } catch (Exception e) {
+                    android.util.Log.w("TVHISTORY", "open github url failed", e);
                 }
             }
         });
@@ -777,13 +776,13 @@ public class SettingsActivity extends Activity {
             line.setFocusable(true);
             line.setClickable(true);
             line.setBackground(face(false));
-            line.setPaddingRelative(dp(28), dp(11), dp(28), dp(11));
+            line.setPaddingRelative(Ui.dp(SettingsActivity.this, 28), Ui.dp(SettingsActivity.this, 11), Ui.dp(SettingsActivity.this, 28), Ui.dp(SettingsActivity.this, 11));
 
             if (app.icon != null) {
                 ImageView icon = new ImageView(this);
                 icon.setImageDrawable(app.icon);
-                LinearLayout.LayoutParams ilp = new LinearLayout.LayoutParams(dp(26), dp(26));
-                ilp.setMarginEnd(dp(12));
+                LinearLayout.LayoutParams ilp = new LinearLayout.LayoutParams(Ui.dp(SettingsActivity.this, 26), Ui.dp(SettingsActivity.this, 26));
+                ilp.setMarginEnd(Ui.dp(SettingsActivity.this, 12));
                 line.addView(icon, ilp);
             }
 
@@ -800,7 +799,7 @@ public class SettingsActivity extends Activity {
             final Switch sw = styledSwitch(shown);
             LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-            slp.setMarginStart(dp(10));
+            slp.setMarginStart(Ui.dp(SettingsActivity.this, 10));
             sw.setLayoutParams(slp);
             line.addView(sw);
 
@@ -838,14 +837,14 @@ public class SettingsActivity extends Activity {
             line.setGravity(Gravity.CENTER_VERTICAL);
             line.setFocusable(true);
             line.setClickable(true);
-            line.setPaddingRelative(dp(28), dp(12), dp(28), dp(12));
+            line.setPaddingRelative(Ui.dp(SettingsActivity.this, 28), Ui.dp(SettingsActivity.this, 12), Ui.dp(SettingsActivity.this, 28), Ui.dp(SettingsActivity.this, 12));
             line.setBackground(face(false));
 
             if (app.icon != null) {
                 ImageView icon = new ImageView(this);
                 icon.setImageDrawable(app.icon);
-                LinearLayout.LayoutParams ilp = new LinearLayout.LayoutParams(dp(26), dp(26));
-                ilp.setMarginEnd(dp(12));
+                LinearLayout.LayoutParams ilp = new LinearLayout.LayoutParams(Ui.dp(SettingsActivity.this, 26), Ui.dp(SettingsActivity.this, 26));
+                ilp.setMarginEnd(Ui.dp(SettingsActivity.this, 12));
                 line.addView(icon, ilp);
             }
 
@@ -863,7 +862,7 @@ public class SettingsActivity extends Activity {
             marks.setText("▲▼");
             marks.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
             marks.setTextColor(Ui.accent(prefs));
-            marks.setPadding(dp(10), 0, 0, 0);
+            marks.setPadding(Ui.dp(SettingsActivity.this, 10), 0, 0, 0);
             marks.setVisibility(pkg.equals(appMovingPkg) ? View.VISIBLE : View.GONE);
             line.addView(marks);
             appOrderMarks.put(pkg, marks);
@@ -890,7 +889,7 @@ public class SettingsActivity extends Activity {
 
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-            lp.bottomMargin = dp(2);
+            lp.bottomMargin = Ui.dp(SettingsActivity.this, 2);
             line.setLayoutParams(lp);
             appOrderBox.addView(line);
             appOrderRows.put(pkg, line);
@@ -926,7 +925,7 @@ public class SettingsActivity extends Activity {
         line.setGravity(Gravity.CENTER_VERTICAL);
         line.setFocusable(true);
         line.setClickable(true);
-        line.setPaddingRelative(dp(28), dp(11), dp(28), dp(11));
+        line.setPaddingRelative(Ui.dp(SettingsActivity.this, 28), Ui.dp(SettingsActivity.this, 11), Ui.dp(SettingsActivity.this, 28), Ui.dp(SettingsActivity.this, 11));
         line.setBackground(face(false));
 
         final TextView name = new TextView(this);
@@ -942,7 +941,7 @@ public class SettingsActivity extends Activity {
         final Switch sw = styledSwitch(value);
         LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        slp.setMarginStart(dp(10));
+        slp.setMarginStart(Ui.dp(SettingsActivity.this, 10));
         sw.setLayoutParams(slp);
         line.addView(sw);
 
@@ -1005,7 +1004,7 @@ public class SettingsActivity extends Activity {
         line.setGravity(Gravity.CENTER_VERTICAL);
         line.setFocusable(true);
         line.setClickable(true);
-        line.setPaddingRelative(dp(28), dp(14), dp(28), dp(14));
+        line.setPaddingRelative(Ui.dp(SettingsActivity.this, 28), Ui.dp(SettingsActivity.this, 14), Ui.dp(SettingsActivity.this, 28), Ui.dp(SettingsActivity.this, 14));
         line.setBackground(face(false));
 
         TextView name = new TextView(this);
@@ -1059,7 +1058,7 @@ public class SettingsActivity extends Activity {
         outer.setGravity(Gravity.CENTER_VERTICAL);
         outer.setFocusable(action != null);
         outer.setClickable(action != null);
-        outer.setPaddingRelative(dp(28), dp(12), dp(28), dp(12));
+        outer.setPaddingRelative(Ui.dp(SettingsActivity.this, 28), Ui.dp(SettingsActivity.this, 12), Ui.dp(SettingsActivity.this, 28), Ui.dp(SettingsActivity.this, 12));
         outer.setBackground(face(false));
 
         LinearLayout textCol = new LinearLayout(this);
@@ -1080,7 +1079,7 @@ public class SettingsActivity extends Activity {
             val.setText(value);
             val.setSingleLine(true);
             val.setEllipsize(android.text.TextUtils.TruncateAt.END);
-            val.setPadding(0, dp(2), 0, 0);
+            val.setPadding(0, Ui.dp(SettingsActivity.this, 2), 0, 0);
             val.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f);
             val.setTextColor(0xFF8F98A6);
             textCol.addView(val);
@@ -1093,7 +1092,7 @@ public class SettingsActivity extends Activity {
             arrow.setText(T.isArabic() ? "‹" : "›");
             arrow.setTextSize(TypedValue.COMPLEX_UNIT_SP, 20);
             arrow.setTextColor(0xFF7C8594);
-            arrow.setPaddingRelative(dp(12), 0, 0, 0);
+            arrow.setPaddingRelative(Ui.dp(SettingsActivity.this, 12), 0, 0, 0);
             outer.addView(arrow);
         } else {
             arrow = null;
@@ -1125,8 +1124,8 @@ public class SettingsActivity extends Activity {
         h.setText(text);
         h.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
         h.setTextColor(0xFF7C8594);
-        h.setPadding(dp(28), dp(14), dp(28), dp(4));
-        h.setLineSpacing(dp(3), 1f);
+        h.setPadding(Ui.dp(SettingsActivity.this, 28), Ui.dp(SettingsActivity.this, 14), Ui.dp(SettingsActivity.this, 28), Ui.dp(SettingsActivity.this, 4));
+        h.setLineSpacing(Ui.dp(SettingsActivity.this, 3), 1f);
         rows.addView(h);
     }
 
@@ -1137,7 +1136,7 @@ public class SettingsActivity extends Activity {
         g.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
         g.setTextColor(0xFF838C9B);
         g.setLetterSpacing(0.08f);
-        g.setPadding(dp(28), dp(18), dp(28), dp(6));
+        g.setPadding(Ui.dp(SettingsActivity.this, 28), Ui.dp(SettingsActivity.this, 18), Ui.dp(SettingsActivity.this, 28), Ui.dp(SettingsActivity.this, 6));
         rows.addView(g);
     }
 
@@ -1242,7 +1241,8 @@ public class SettingsActivity extends Activity {
                 try {
                     startActivity(homeSettings);
                     return;
-                } catch (Throwable ignored) {
+                } catch (Throwable e) {
+                    android.util.Log.w("TVHISTORY", "open home settings failed", e);
                 }
             }
             Toast.makeText(this, T.of("Уже установлен главным экраном"), Toast.LENGTH_SHORT).show();
@@ -1257,7 +1257,8 @@ public class SettingsActivity extends Activity {
                         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
                 startActivity(home);
                 return;
-            } catch (Throwable ignored) {
+            } catch (Throwable e) {
+                android.util.Log.w("TVHISTORY", "open home intent failed", e);
             }
         }
 
@@ -1274,7 +1275,8 @@ public class SettingsActivity extends Activity {
                         return;
                     }
                 }
-            } catch (Throwable ignored) {
+            } catch (Throwable e) {
+                android.util.Log.w("TVHISTORY", "request home role failed", e);
             }
         }
 
@@ -1284,7 +1286,8 @@ public class SettingsActivity extends Activity {
             try {
                 startActivity(homeSettings);
                 return;
-            } catch (Throwable ignored) {
+            } catch (Throwable e) {
+                android.util.Log.w("TVHISTORY", "open home settings fallback failed", e);
             }
         }
 
@@ -1297,7 +1300,8 @@ public class SettingsActivity extends Activity {
                 startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
                         Uri.parse("package:" + cur)));
                 return;
-            } catch (Throwable ignored) {
+            } catch (Throwable e) {
+                android.util.Log.w("TVHISTORY", "open current home details failed", e);
             }
         }
 
@@ -1493,30 +1497,24 @@ public class SettingsActivity extends Activity {
     }
 
     private Drawable movingFace() {
-        GradientDrawable bg = new GradientDrawable();
-        bg.setColor(0xFF2D3948);
-        GradientDrawable bar = new GradientDrawable();
-        bar.setColor(Ui.accent(prefs));
-        LayerDrawable ld = new LayerDrawable(new Drawable[]{bg, bar});
+        LayerDrawable ld = new LayerDrawable(new Drawable[]{
+                Ui.round(0xFF2D3948, 0),
+                Ui.round(Ui.accent(prefs), 0)
+        });
         ld.setLayerGravity(1, T.isArabic() ? Gravity.END : Gravity.START);
-        ld.setLayerWidth(1, dp(4));
+        ld.setLayerWidth(1, Ui.dp(SettingsActivity.this, 4));
         return ld;
     }
 
     private Drawable face(boolean focused) {
         if (!focused) return new ColorDrawable(0x00000000);
-        GradientDrawable bg = new GradientDrawable();
-        bg.setColor(0xFF232F3D);
-        GradientDrawable bar = new GradientDrawable();
-        bar.setColor(Ui.accent(prefs));
-        LayerDrawable ld = new LayerDrawable(new Drawable[]{bg, bar});
+        LayerDrawable ld = new LayerDrawable(new Drawable[]{
+                Ui.round(0xFF232F3D, 0),
+                Ui.round(Ui.accent(prefs), 0)
+        });
         ld.setLayerGravity(1, T.isArabic() ? Gravity.END : Gravity.START);
-        ld.setLayerWidth(1, dp(4));
+        ld.setLayerWidth(1, Ui.dp(SettingsActivity.this, 4));
         return ld;
-    }
-
-    private int dp(int v) {
-        return (int) (v * getResources().getDisplayMetrics().density + 0.5f);
     }
 
     interface Setter { void set(boolean value); }

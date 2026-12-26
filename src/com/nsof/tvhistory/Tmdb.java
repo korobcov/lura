@@ -83,7 +83,8 @@ final class Tmdb {
                     try {
                         cachedHit = new JSONObject(cached);
                         CACHE.put(cacheKey, cachedHit);
-                    } catch (Exception ignored) {
+                    } catch (Exception e) {
+                        android.util.Log.w("TVHISTORY", "tmdb cache parse failed", e);
                     }
                 }
                 if (cachedHit != null) {
@@ -173,7 +174,8 @@ final class Tmdb {
                     try {
                         cachedHit = new JSONObject(cached);
                         CACHE.put(cacheKey, cachedHit);
-                    } catch (Exception ignored) {
+                    } catch (Exception e) {
+                        android.util.Log.w("TVHISTORY", "tmdb cache parse failed", e);
                     }
                 }
                 if (cachedHit != null) {

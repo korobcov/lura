@@ -86,7 +86,8 @@ final class Anixart {
                 if (full != null && !full.isEmpty()) return full;
             }
             if (fallbackDesc != null && !fallbackDesc.isEmpty()) return fallbackDesc;
-        } catch (Throwable ignored) {
+        } catch (Throwable e) {
+            android.util.Log.w("TVHISTORY", "anixart overview lookup failed", e);
         }
         return null;
     }
@@ -119,7 +120,8 @@ final class Anixart {
                 int id = picked.optInt("id", 0);
                 if (id > 0) return "https://anixart.tv/release/" + id;
             }
-        } catch (Throwable ignored) {
+        } catch (Throwable e) {
+            android.util.Log.w("TVHISTORY", "anixart release lookup failed", e);
         }
         return null;
     }

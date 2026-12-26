@@ -56,7 +56,7 @@ final class RatingLine {
             sb.append(value);
             return;
         }
-        int size = dp(context, 22);
+        int size = Ui.dp(context, 22);
         Bitmap bmp = toBitmap(logo, size);
         if (bmp == null) {
             sb.append(value);
@@ -91,9 +91,5 @@ final class RatingLine {
         } catch (Exception e) {
             return null;
         }
-    }
-
-    private static int dp(Context context, int value) {
-        return (int) (value * context.getResources().getDisplayMetrics().density + 0.5f);
     }
 }
