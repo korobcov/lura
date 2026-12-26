@@ -350,7 +350,10 @@ final class Panel {
             @Override public void onResult(JSONObject json) {
                 if (mine != token || host.isFinishing()) return;
                 if (json == null) {
-                    if (wantPanel) loadYoutubeOverview(item, mine);
+                    if (wantPanel) {
+                        loadYoutubeOverview(item, mine);
+                        loadAnixartOverview(item, item.year, currentHasProgress ? 4 : 5, mine);
+                    }
                     return;
                 }
                 if (wantPanel) {
@@ -383,9 +386,13 @@ final class Panel {
                     }
                     String ov = (item.year != null && item.overview != null)
                             ? item.overview : Tmdb.text(json, "overview");
-                    setOverviewText(ov,
-                            showGenres ? (currentHasProgress ? 3 : 4) : (currentHasProgress ? 4 : 5));
+                    int ovLines = showGenres ? (currentHasProgress ? 3 : 4) : (currentHasProgress ? 4 : 5);
+                    if (title.getMaxLines() > 2 && ovLines > 3) ovLines--;
+                    setOverviewText(ov, ovLines);
                     loadYoutubeOverview(item, mine);
+                    if (ov == null || ov.trim().isEmpty()) {
+                        loadAnixartOverview(item, item.year != null ? item.year : Tmdb.year(json), ovLines, mine);
+                    }
                 }
                 if (wantBackdrop) {
                     String bg = (item.year != null && item.backdrop != null)
@@ -398,7 +405,20 @@ final class Panel {
 
     private void setTitleText(String raw) {
         final String clean = raw == null ? "" : raw.replaceAll("\\s+", " ").trim();
-        title.setMaxLines(2);
+        final int maxLines;
+        final float sp;
+        if (clean.length() > 72) {
+            sp = 15f;
+            maxLines = 4;
+        } else if (clean.length() > 38) {
+            sp = 17f;
+            maxLines = 3;
+        } else {
+            sp = 20f;
+            maxLines = 2;
+        }
+        title.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp);
+        title.setMaxLines(maxLines);
         title.setText(clean);
         final int mine = token;
         title.post(new Runnable() {
@@ -406,7 +426,6 @@ final class Panel {
                 if (mine != token || host.isFinishing()) return;
                 android.text.Layout layout = title.getLayout();
                 if (layout == null || layout.getLineCount() == 0) return;
-                int maxLines = 2;
                 int lines = layout.getLineCount();
                 int last = Math.min(maxLines, lines) - 1;
                 if (lines <= maxLines && layout.getEllipsisCount(last) == 0) return;
@@ -415,11 +434,23 @@ final class Panel {
                         : layout.getLineVisibleEnd(last);
                 cut = Math.max(0, Math.min(cut, clean.length()));
                 if (cut < clean.length()) {
-                    int sp = clean.lastIndexOf(' ', Math.max(0, cut - 1));
-                    if (sp > 0) cut = sp;
+                    int spIdx = clean.lastIndexOf(' ', Math.max(0, cut - 1));
+                    if (spIdx > 0) cut = spIdx;
                 }
                 String trimmed = clean.substring(0, cut).replaceAll("[,;:\\-—–(\\[\\s]+$", "");
                 if (!trimmed.isEmpty()) title.setText(trimmed + "…");
+            }
+        });
+    }
+
+    private void loadAnixartOverview(final Card.Item item, final String year,
+                                     final int maxLines, final int mine) {
+        if (!SearchApps.PKG_ANIXART.equals(item.pkg)) return;
+        Anixart.overview(host, item.title, item.intentUri, year, new Anixart.Callback() {
+            @Override public void onResult(String text) {
+                if (mine == token && !host.isFinishing() && text != null && !text.trim().isEmpty()) {
+                    setOverviewText(text, maxLines);
+                }
             }
         });
     }

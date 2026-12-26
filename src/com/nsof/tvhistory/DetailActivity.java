@@ -215,13 +215,11 @@ public class DetailActivity extends Activity {
 
         TextView name = new TextView(this);
         name.setId(android.R.id.text1);
-        name.setText(title == null ? "" : title);
         if (T.isArabic()) name.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
-        name.setTextSize(TypedValue.COMPLEX_UNIT_SP, 28);
         name.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         name.setTextColor(0xFFFFFFFF);
-        name.setMaxLines(2);
         name.setEllipsize(TextUtils.TruncateAt.END);
+        setDetailTitle(name, title);
         card.addView(name);
 
         meta = new TextView(this);
@@ -395,16 +393,17 @@ public class DetailActivity extends Activity {
                     }
                     setOverview(T.of("Описание не найдено."));
                     loadYoutubeOverview();
+                    loadAnixartOverview(title, yearOverride);
                     return;
                 }
                 String localized = Tmdb.localizedTitle(item);
-                if (localized != null) name.setText(localized);
+                if (localized != null) setDetailTitle(name, localized);
                 if (T.isArabic() && localized != null && !Tmdb.hasArabic(localized)) {
                     Tmdb.findIn(DetailActivity.this, title, seriesExtra,
                             "en-US", new android.os.Handler(getMainLooper()), new Tmdb.Callback() {
                                 @Override public void onResult(JSONObject en) {
                                     String english = Tmdb.localizedTitle(en);
-                                    if (english != null) name.setText(english);
+                                    if (english != null) setDetailTitle(name, english);
                                 }
                             });
                 }
@@ -469,9 +468,11 @@ public class DetailActivity extends Activity {
                 }
                 String text = (yearOverride != null && overviewOverride != null)
                         ? overviewOverride : Tmdb.text(item, "overview");
-                setOverview(text == null || text.trim().isEmpty() ? T.of("Описание не найдено.") : text);
+                boolean noText = text == null || text.trim().isEmpty();
+                setOverview(noText ? T.of("Описание не найдено.") : text);
                 loadYoutubeOverview();
                 loadYoutubeChannel();
+                if (noText) loadAnixartOverview(localized != null ? localized : title, year);
             }
         };
         if (tmdbId != null && !tmdbId.isEmpty()) {
@@ -488,6 +489,30 @@ public class DetailActivity extends Activity {
         description.setFocusable(hasOverview);
         description.post(new Runnable() {
             @Override public void run() { description.scrollTo(0, 0); }
+        });
+    }
+
+    private void setDetailTitle(TextView name, String raw) {
+        String clean = raw == null ? "" : raw.replaceAll("\\s+", " ").trim();
+        if (clean.length() > 75) {
+            name.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18.5f);
+            name.setMaxLines(4);
+        } else if (clean.length() > 40) {
+            name.setTextSize(TypedValue.COMPLEX_UNIT_SP, 22f);
+            name.setMaxLines(3);
+        } else {
+            name.setTextSize(TypedValue.COMPLEX_UNIT_SP, 28f);
+            name.setMaxLines(2);
+        }
+        name.setText(clean);
+    }
+
+    private void loadAnixartOverview(final String title, final String year) {
+        if (!SearchApps.PKG_ANIXART.equals(appPackage)) return;
+        Anixart.overview(this, title, intentUri, year, new Anixart.Callback() {
+            @Override public void onResult(String text) {
+                if (text != null && !text.trim().isEmpty() && !isFinishing()) setOverview(text);
+            }
         });
     }
 
