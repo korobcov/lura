@@ -1,25 +1,16 @@
 package com.nsof.tvhistory;
 
 import android.app.Activity;
-import android.app.Dialog;
 import android.content.Intent;
-import android.content.pm.PackageManager;
-import android.content.pm.ResolveInfo;
 import android.content.res.ColorStateList;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.LayerDrawable;
-import android.net.Uri;
-import android.os.Build;
 import android.os.Bundle;
-import android.provider.Settings;
-import android.text.InputType;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.KeyEvent;
 import android.view.View;
-import android.widget.EditText;
-import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.Switch;
@@ -66,10 +57,7 @@ public class SettingsActivity extends Activity {
     private Picker choicePicker;
     private final List<View> optionViews = new ArrayList<>();
 
-    private String appMovingPkg;
-    private final Map<String, View> appOrderRows = new HashMap<>();
-    private final Map<String, View> appOrderMarks = new HashMap<>();
-    private LinearLayout appOrderBox;
+    private SettingsLists lists;
 
     private final Map<String, View> rowViews = new HashMap<>();
     private boolean refreshOnResume;
@@ -159,21 +147,43 @@ public class SettingsActivity extends Activity {
                 box.animate().translationX(0f).setDuration(220).start();
             }
         });
+        lists = new SettingsLists(new SettingsLists.Host() {
+            @Override public Activity activity() { return SettingsActivity.this; }
+            @Override public Prefs prefs() { return prefs; }
+            @Override public LinearLayout rows() { return rows; }
+            @Override public void registerRow(String key, View row) {
+                if (key != null) rowViews.put(key, row);
+                if (firstRow == null) firstRow = row;
+            }
+            @Override public void addSwitchRow(String label, boolean value, final SettingsLists.BoolSetter setter) {
+                switchRow(label, value, new Setter() {
+                    @Override public void set(boolean v) { setter.set(v); }
+                });
+            }
+            @Override public void addHint(String text) { hint(text); }
+            @Override public Switch newStyledSwitch(boolean checked) { return styledSwitch(checked); }
+            @Override public Drawable rowFace(boolean focused) { return face(focused); }
+            @Override public Drawable movingFace() { return SettingsActivity.this.movingFace(); }
+            @Override public boolean isLevelActive(int expectedLevel) { return level == expectedLevel; }
+            @Override public void clearForAsyncReload() {
+                rows.removeAllViews();
+                rowViews.clear();
+                firstRow = null;
+            }
+            @Override public void focusFirstRow() {
+                if (firstRow != null) {
+                    final View f = firstRow;
+                    f.post(new Runnable() {
+                        @Override public void run() { f.requestFocus(); }
+                    });
+                }
+            }
+        });
         rebuild();
     }
 
     @Override public boolean dispatchKeyEvent(KeyEvent e) {
-        if (level == 5 && appMovingPkg != null && e.getAction() == KeyEvent.ACTION_DOWN) {
-            int code = e.getKeyCode();
-            if (code == KeyEvent.KEYCODE_DPAD_UP) {
-                moveAppOrderRow(appMovingPkg, -1);
-                return true;
-            }
-            if (code == KeyEvent.KEYCODE_DPAD_DOWN) {
-                moveAppOrderRow(appMovingPkg, 1);
-                return true;
-            }
-        }
+        if (lists != null && lists.handleKey(level, e)) return true;
         return super.dispatchKeyEvent(e);
     }
 
@@ -225,14 +235,7 @@ public class SettingsActivity extends Activity {
             return;
         }
         if (level == 5) {
-            if (appMovingPkg != null) {
-                View line = appOrderRows.get(appMovingPkg);
-                View marks = appOrderMarks.get(appMovingPkg);
-                appMovingPkg = null;
-                if (marks != null) marks.setVisibility(View.GONE);
-                if (line != null) line.setBackground(face(line.isFocused()));
-                return;
-            }
+            if (lists.cancelMoveIfActive()) return;
             level = 1;
             focusRow = T.of("Порядок приложений");
             rebuild();
@@ -289,16 +292,16 @@ public class SettingsActivity extends Activity {
             for (int i = 0; i < choiceOptions.length; i++) optionRow(i);
         } else if (level == 4) {
             title.setText(T.of("Приложения на полке"));
-            buildAppsRows();
+            lists.buildAppsRows();
         } else if (level == 5) {
             title.setText(T.of("Порядок приложений"));
-            buildAppOrderRows();
+            lists.buildAppOrderRows();
         } else if (level == 6) {
             title.setText(T.of("Поля погоды"));
-            buildWeatherFieldsRows();
+            lists.buildWeatherFieldsRows();
         } else if (level == 8) {
             title.setText(T.of("Приложения в поиске"));
-            buildBlockedAppsRows();
+            lists.buildBlockedAppsRows();
         } else {
             title.setText(secs[section]);
             buildSectionRows();
@@ -763,160 +766,6 @@ public class SettingsActivity extends Activity {
         });
     }
 
-    // — sub-screens —
-
-    private void buildAppsRows() {
-        final List<AppList.App> apps = AppList.launchers(this, true, prefs.appOrder(), prefs.appHidden());
-        for (final AppList.App app : apps) {
-            final boolean shown = !prefs.appHidden().contains(app.pkg);
-
-            final LinearLayout line = new LinearLayout(this);
-            line.setOrientation(LinearLayout.HORIZONTAL);
-            line.setGravity(Gravity.CENTER_VERTICAL);
-            line.setFocusable(true);
-            line.setClickable(true);
-            line.setBackground(face(false));
-            line.setPaddingRelative(Ui.dp(SettingsActivity.this, 28), Ui.dp(SettingsActivity.this, 11), Ui.dp(SettingsActivity.this, 28), Ui.dp(SettingsActivity.this, 11));
-
-            if (app.icon != null) {
-                ImageView icon = new ImageView(this);
-                icon.setImageDrawable(app.icon);
-                LinearLayout.LayoutParams ilp = new LinearLayout.LayoutParams(Ui.dp(SettingsActivity.this, 26), Ui.dp(SettingsActivity.this, 26));
-                ilp.setMarginEnd(Ui.dp(SettingsActivity.this, 12));
-                line.addView(icon, ilp);
-            }
-
-            TextView name = new TextView(this);
-            name.setText(app.label);
-            name.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16.5f);
-            name.setTextColor(0xFFEDEDF0);
-            name.setSingleLine(true);
-            name.setEllipsize(android.text.TextUtils.TruncateAt.END);
-            name.setLayoutParams(new LinearLayout.LayoutParams(0,
-                    LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
-            line.addView(name);
-
-            final Switch sw = styledSwitch(shown);
-            LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-            slp.setMarginStart(Ui.dp(SettingsActivity.this, 10));
-            sw.setLayoutParams(slp);
-            line.addView(sw);
-
-            line.setOnFocusChangeListener(new View.OnFocusChangeListener() {
-                @Override public void onFocusChange(View v, boolean focused) {
-                    line.setBackground(face(focused));
-                }
-            });
-            line.setOnClickListener(new View.OnClickListener() {
-                @Override public void onClick(View v) {
-                    boolean next = !sw.isChecked();
-                    sw.setChecked(next);
-                    prefs.appHide(app.pkg, !next);
-                }
-            });
-
-            rows.addView(line, new LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
-            rowViews.put(app.pkg, line);
-            if (firstRow == null) firstRow = line;
-        }
-    }
-
-    private void buildAppOrderRows() {
-        appOrderRows.clear();
-        appOrderMarks.clear();
-        appOrderBox = new LinearLayout(this);
-        appOrderBox.setOrientation(LinearLayout.VERTICAL);
-        rows.addView(appOrderBox);
-        final List<AppList.App> apps = AppList.launchers(this, true, prefs.appOrder(), prefs.appHidden());
-        for (final AppList.App app : apps) {
-            final String pkg = app.pkg;
-            final LinearLayout line = new LinearLayout(this);
-            line.setOrientation(LinearLayout.HORIZONTAL);
-            line.setGravity(Gravity.CENTER_VERTICAL);
-            line.setFocusable(true);
-            line.setClickable(true);
-            line.setPaddingRelative(Ui.dp(SettingsActivity.this, 28), Ui.dp(SettingsActivity.this, 12), Ui.dp(SettingsActivity.this, 28), Ui.dp(SettingsActivity.this, 12));
-            line.setBackground(face(false));
-
-            if (app.icon != null) {
-                ImageView icon = new ImageView(this);
-                icon.setImageDrawable(app.icon);
-                LinearLayout.LayoutParams ilp = new LinearLayout.LayoutParams(Ui.dp(SettingsActivity.this, 26), Ui.dp(SettingsActivity.this, 26));
-                ilp.setMarginEnd(Ui.dp(SettingsActivity.this, 12));
-                line.addView(icon, ilp);
-            }
-
-            TextView name = new TextView(this);
-            name.setText(app.label);
-            name.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16.5f);
-            name.setTextColor(0xFFEDEDF0);
-            name.setSingleLine(true);
-            name.setEllipsize(android.text.TextUtils.TruncateAt.END);
-            name.setLayoutParams(new LinearLayout.LayoutParams(0,
-                    LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
-            line.addView(name);
-
-            final TextView marks = new TextView(this);
-            marks.setText("▲▼");
-            marks.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
-            marks.setTextColor(Ui.accent(prefs));
-            marks.setPadding(Ui.dp(SettingsActivity.this, 10), 0, 0, 0);
-            marks.setVisibility(pkg.equals(appMovingPkg) ? View.VISIBLE : View.GONE);
-            line.addView(marks);
-            appOrderMarks.put(pkg, marks);
-
-            line.setOnFocusChangeListener(new View.OnFocusChangeListener() {
-                @Override public void onFocusChange(View v, boolean focused) {
-                    boolean moving = pkg.equals(appMovingPkg);
-                    line.setBackground(moving ? movingFace() : face(focused));
-                }
-            });
-            line.setOnClickListener(new View.OnClickListener() {
-                @Override public void onClick(View v) {
-                    if (appMovingPkg != null && !pkg.equals(appMovingPkg)) {
-                        View prevLine = appOrderRows.get(appMovingPkg);
-                        View prevMarks = appOrderMarks.get(appMovingPkg);
-                        if (prevMarks != null) prevMarks.setVisibility(View.GONE);
-                        if (prevLine != null) prevLine.setBackground(face(false));
-                    }
-                    appMovingPkg = pkg.equals(appMovingPkg) ? null : pkg;
-                    marks.setVisibility(pkg.equals(appMovingPkg) ? View.VISIBLE : View.GONE);
-                    line.setBackground(pkg.equals(appMovingPkg) ? movingFace() : face(true));
-                }
-            });
-
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-            lp.bottomMargin = Ui.dp(SettingsActivity.this, 2);
-            line.setLayoutParams(lp);
-            appOrderBox.addView(line);
-            appOrderRows.put(pkg, line);
-            if (firstRow == null) firstRow = line;
-        }
-    }
-
-    private void moveAppOrderRow(String pkg, int delta) {
-        List<AppList.App> all = AppList.launchers(this, true, prefs.appOrder(), prefs.appHidden());
-        List<String> order = new ArrayList<>();
-        for (AppList.App app : all) order.add(app.pkg);
-        int from = order.indexOf(pkg);
-        int to = from + delta;
-        if (from < 0 || to < 0 || to >= order.size()) return;
-        java.util.Collections.swap(order, from, to);
-        prefs.appOrder(order);
-
-        View line = appOrderRows.get(pkg);
-        if (line == null || appOrderBox == null) return;
-        int childIndex = appOrderBox.indexOfChild(line);
-        if (childIndex < 0) return;
-        appOrderBox.removeView(line);
-        int target = Math.max(0, Math.min(to, appOrderBox.getChildCount()));
-        appOrderBox.addView(line, target);
-        line.requestFocus();
-    }
-
     // — row builders —
 
     private void switchRow(String label, boolean value, final Setter setter) {
@@ -1208,111 +1057,13 @@ public class SettingsActivity extends Activity {
 
     // — helpers —
 
-    private String currentHomePackage() {
-        Intent home = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME);
-        ResolveInfo ri = getPackageManager().resolveActivity(home, PackageManager.MATCH_DEFAULT_ONLY);
-        return ri == null || ri.activityInfo == null ? null : ri.activityInfo.packageName;
-    }
-
     private String homeStatus() {
-        String pkg = currentHomePackage();
-        if (getPackageName().equals(pkg)) return T.of("уже выбран");
-        if (pkg == null || "android".equals(pkg)) return T.of("не выбран");
-        try {
-            CharSequence label = getPackageManager().getApplicationLabel(
-                    getPackageManager().getApplicationInfo(pkg, 0));
-            return T.of("сейчас: ") + (label == null ? pkg : label.toString());
-        } catch (Exception e) {
-            return T.of("сейчас: ") + pkg;
-        }
-    }
-
-    private boolean hasRealHandler(Intent intent) {
-        ResolveInfo ri = getPackageManager().resolveActivity(intent, PackageManager.MATCH_DEFAULT_ONLY);
-        return ri != null && ri.activityInfo != null && !ri.activityInfo.name.contains("EmptyStub");
+        return HomeChooser.status(this);
     }
 
     private void openHomeChooser() {
-        String cur = currentHomePackage();
-        if (getPackageName().equals(cur)) {
-            Intent homeSettings = new Intent(Settings.ACTION_HOME_SETTINGS);
-            if (hasRealHandler(homeSettings)) {
-                refreshOnResume = true;
-                try {
-                    startActivity(homeSettings);
-                    return;
-                } catch (Throwable e) {
-                    android.util.Log.w("TVHISTORY", "open home settings failed", e);
-                }
-            }
-            Toast.makeText(this, T.of("Уже установлен главным экраном"), Toast.LENGTH_SHORT).show();
-            return;
-        }
-
-        if (cur == null || "android".equals(cur)) {
+        if (HomeChooser.open(this, REQ_HOME_ROLE)) {
             refreshOnResume = true;
-            try {
-                Intent home = new Intent(Intent.ACTION_MAIN)
-                        .addCategory(Intent.CATEGORY_HOME)
-                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                startActivity(home);
-                return;
-            } catch (Throwable e) {
-                android.util.Log.w("TVHISTORY", "open home intent failed", e);
-            }
-        }
-
-        if (Build.VERSION.SDK_INT >= 29) {
-            try {
-                Object rm = getSystemService("role");
-                if (rm != null) {
-                    Intent roleIntent = (Intent) rm.getClass()
-                            .getMethod("createRequestRoleIntent", String.class)
-                            .invoke(rm, "android.app.role.HOME");
-                    if (roleIntent != null) {
-                        refreshOnResume = true;
-                        startActivityForResult(roleIntent, REQ_HOME_ROLE);
-                        return;
-                    }
-                }
-            } catch (Throwable e) {
-                android.util.Log.w("TVHISTORY", "request home role failed", e);
-            }
-        }
-
-        Intent homeSettings = new Intent(Settings.ACTION_HOME_SETTINGS);
-        if (hasRealHandler(homeSettings)) {
-            refreshOnResume = true;
-            try {
-                startActivity(homeSettings);
-                return;
-            } catch (Throwable e) {
-                android.util.Log.w("TVHISTORY", "open home settings fallback failed", e);
-            }
-        }
-
-        if (cur != null && !cur.isEmpty()) {
-            Toast.makeText(this,
-                    T.of("Нажмите «Удалить настройки по умолчанию», затем кнопку «Домой»"),
-                    Toast.LENGTH_LONG).show();
-            refreshOnResume = true;
-            try {
-                startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                        Uri.parse("package:" + cur)));
-                return;
-            } catch (Throwable e) {
-                android.util.Log.w("TVHISTORY", "open current home details failed", e);
-            }
-        }
-
-        try {
-            refreshOnResume = true;
-            startActivity(new Intent(Settings.ACTION_APPLICATION_SETTINGS));
-        } catch (Throwable e) {
-            refreshOnResume = false;
-            Toast.makeText(this,
-                    T.of("Откройте «Настройки ТВ → Приложения → Главный экран»"),
-                    Toast.LENGTH_LONG).show();
         }
     }
 
@@ -1333,74 +1084,8 @@ public class SettingsActivity extends Activity {
         }
     }
 
-    private void buildWeatherFieldsRows() {
-        switchRow(T.of("Город"), prefs.weatherShowCity(), new Setter() {
-            @Override public void set(boolean v) { prefs.weatherShowCity(v); }
-        });
-        switchRow(T.of("Условия и осадки"), prefs.weatherShowCondition(), new Setter() {
-            @Override public void set(boolean v) { prefs.weatherShowCondition(v); }
-        });
-        switchRow(T.of("Ощущается как"), prefs.weatherShowFeels(), new Setter() {
-            @Override public void set(boolean v) { prefs.weatherShowFeels(v); }
-        });
-        switchRow(T.of("Ветер"), prefs.weatherShowWind(), new Setter() {
-            @Override public void set(boolean v) { prefs.weatherShowWind(v); }
-        });
-        switchRow(T.of("Влажность"), prefs.weatherShowHumidity(), new Setter() {
-            @Override public void set(boolean v) { prefs.weatherShowHumidity(v); }
-        });
-        switchRow(T.of("Давление"), prefs.weatherShowPressure(), new Setter() {
-            @Override public void set(boolean v) { prefs.weatherShowPressure(v); }
-        });
-    }
-
     private String weatherFieldsSummary() {
-        int count = 0;
-        if (prefs.weatherShowCity()) count++;
-        if (prefs.weatherShowCondition()) count++;
-        if (prefs.weatherShowFeels()) count++;
-        if (prefs.weatherShowWind()) count++;
-        if (prefs.weatherShowHumidity()) count++;
-        if (prefs.weatherShowPressure()) count++;
-        if (count == 6) return T.of("все");
-        if (count == 0) return T.of("только температура");
-        return count + " / 6";
-    }
-
-    private void buildBlockedAppsRows() {
-        hint(T.of("Загрузка…"));
-        Io.net(new Runnable() {
-            @Override public void run() {
-                final List<SearchApps.Candidate> list = SearchApps.candidates(SettingsActivity.this);
-                runOnUiThread(new Runnable() {
-                    @Override public void run() {
-                        if (isFinishing() || level != 8) return;
-                        rows.removeAllViews();
-                        rowViews.clear();
-                        firstRow = null;
-                        if (list.isEmpty()) {
-                            hint(T.of("Ничего не найдено"));
-                            return;
-                        }
-                        for (SearchApps.Candidate cand : list) {
-                            final String pkg = cand.app.pkg;
-                            boolean on = SearchApps.isEnabled(SettingsActivity.this, prefs, pkg);
-                            switchRow(cand.app.label, on, new Setter() {
-                                @Override public void set(boolean v) {
-                                    SearchApps.setEnabled(prefs, pkg, v);
-                                }
-                            });
-                        }
-                        if (firstRow != null) {
-                            final View f = firstRow;
-                            f.post(new Runnable() {
-                                @Override public void run() { f.requestFocus(); }
-                            });
-                        }
-                    }
-                });
-            }
-        });
+        return SettingsLists.weatherFieldsSummary(prefs);
     }
 
     private String citySummary() {
