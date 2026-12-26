@@ -132,7 +132,7 @@ final class Card extends LinearLayout {
         title.setTextColor(0xFFE6E1E6);
         title.setLineSpacing(dp(1), 1f);
         // Two lines keep the row compact; long titles are ellipsized at a word boundary.
-        title.setMaxLines(2);
+        title.setMaxLines(3);
         title.setEllipsize(TextUtils.TruncateAt.END);
         title.setPadding(0, dp(7), 0, 0);
         setCardTitle(item.title);
@@ -241,10 +241,13 @@ final class Card extends LinearLayout {
         if (name != null && !name.isEmpty() && titleView != null) setCardTitle(name);
     }
 
-    /** Trims a card title strictly at a word boundary once TextView lays out its two lines. */
+    /** Trims a card title strictly at a word boundary once TextView lays out its lines. */
     private void setCardTitle(String raw) {
         if (titleView == null) return;
         final String clean = raw == null ? "" : raw.replaceAll("\\s+", " ").trim();
+        final int maxLines = clean.length() > 30 ? 3 : 2;
+        titleView.setTextSize(TypedValue.COMPLEX_UNIT_SP, clean.length() > 30 ? 13f : 14f);
+        titleView.setMaxLines(maxLines);
         final int mine = ++titleToken;
         titleView.setText(clean);
         titleView.post(new Runnable() {
@@ -252,7 +255,6 @@ final class Card extends LinearLayout {
                 if (mine != titleToken || titleView == null) return;
                 android.text.Layout layout = titleView.getLayout();
                 if (layout == null || layout.getLineCount() == 0) return;
-                int maxLines = 2;
                 int lines = layout.getLineCount();
                 int last = Math.min(maxLines, lines) - 1;
                 if (lines <= maxLines && layout.getEllipsisCount(last) == 0) return;
