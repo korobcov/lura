@@ -512,13 +512,18 @@ public class DetailActivity extends Activity {
             Toast.makeText(this, T.of("Этот сервис не дал ссылку на запуск"), Toast.LENGTH_SHORT).show();
             return;
         }
+        String uri = FreeZona.normalizeLink(intentUri);
         Intent intent;
         try {
-            intent = pageSupported() ? pageIntent(intentUri)
-                    : Intent.parseUri(intentUri, Intent.URI_INTENT_SCHEME);
+            intent = pageSupported() ? pageIntent(uri)
+                    : Intent.parseUri(uri, Intent.URI_INTENT_SCHEME);
         } catch (Exception e) {
             Toast.makeText(this, T.of("Не удалось открыть: ") + e.getMessage(), Toast.LENGTH_LONG).show();
             return;
+        }
+        if (SearchApps.PKG_FREEZONA.equals(appPackage)
+                && intent.getPackage() == null && intent.getComponent() == null) {
+            intent.setPackage(SearchApps.PKG_FREEZONA);
         }
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         prefs.recordAppLaunch(appPackage);

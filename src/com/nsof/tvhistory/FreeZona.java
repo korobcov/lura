@@ -117,6 +117,13 @@ final class FreeZona {
         }
     }
 
+    /** Strip /home_screen/ from FreeZona card links so FreeZona opens the exact title card instead of Home. */
+    static String normalizeLink(String uri) {
+        if (uri == null) return null;
+        return uri.replace("://mobi.zona/home_screen/movie/", "://mobi.zona/movie/")
+                .replace("://mobi.zona/home_screen/serial/", "://mobi.zona/serial/");
+    }
+
     private static String buildLink(String data, String dataId) {
         if (data == null) return null;
         String base = data.trim();
@@ -129,7 +136,7 @@ final class FreeZona {
         }
         // On cold launch FreeZona opens the home screen for /home_screen/(movie|serial)/<id>,
         // whereas /(movie|serial)/<id> reliably opens the exact title card.
-        String normalized = base.replace("://mobi.zona/home_screen/", "://mobi.zona/");
+        String normalized = normalizeLink(base);
         if (!normalized.contains("://mobi.zona/movie/") && !normalized.contains("://mobi.zona/serial/")) {
             return null;
         }

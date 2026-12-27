@@ -66,7 +66,7 @@ final class ProgramStore {
                     channel = Youtube.channelFromTitle(title);
                     title = Youtube.stripChannel(title);
                 }
-                String intent = str(c, "intent_uri");
+                String intent = FreeZona.normalizeLink(str(c, "intent_uri"));
                 if (title == null && intent == null) continue;
                 if (seen != null) {
                     String key = title == null ? "id:" + intent : title.trim().toLowerCase(Locale.ROOT);
