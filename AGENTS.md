@@ -5,6 +5,7 @@
 
 ## 1. О проекте и стеке
 
+- **О проекте:** быстрый и чистый лаунчер (главный экран) для Android TV / Google TV с полками «Продолжить просмотр» и «Избранное», поиском и блоком «Где смотреть» (`LAMPA`, `NUM`, `FreeZona`, `Кинопоиск`, `Okko`, `Plex`, `AniXart`), погодой, переключением HDMI-CEC входов и автообновлением из GitHub Releases.
 - **Репозиторий:** https://github.com/korobcov/lura (публичный, лицензия MIT).
 - **Единственная активная ветка:** `main` (ветка `launcher` объединена в `main` и удалена).
 - **Стек:** чистый Java (классические Android Views / Canvas), **без Gradle** и тяжёлых сторонних UI-фреймворков.
@@ -52,7 +53,7 @@
 
 | Скил | Когда читать |
 |---|---|
-| [tvhistory-launcher-ui](.agents/skills/tvhistory-launcher-ui/SKILL.md) | Дизайн, геометрия, стеклянный стиль, полки, погода, входы HDMI-CEC, `DetailActivity`, `UpdateUi`, настройки |
+| [lura-launcher-ui](.agents/skills/lura-launcher-ui/SKILL.md) | Дизайн, геометрия, стеклянный стиль, полки, поиск, «Где смотреть», погода, входы HDMI-CEC, `DetailActivity`, `UpdateUi`, настройки |
 | [android-tv-ui](.agents/skills/android-tv-ui/SKILL.md) | Общие правила 10-foot UI: фокус и D-pad, края рядов, пропорции, палитра, локализация, производительность |
 | [android-tv-tester](.agents/skills/android-tv-tester/SKILL.md) | Сборка, установка по `adb`, скриншоты, проверка перезагрузки, скролла и HDMI-CEC на телевизоре |
 

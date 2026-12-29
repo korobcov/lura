@@ -1,5 +1,5 @@
 ---
-name: tvhistory-launcher-ui
+name: lura-launcher-ui
 description: Правила проектирования, визуального стиля, вёрстки и логики работы главного экрана и экранов Android TV лаунчера Lura (бывший tvhistory, пакет com.nsof.tvhistory, 10-foot UI).
 ---
 

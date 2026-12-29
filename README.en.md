@@ -8,7 +8,7 @@
 
 **Lura** is a fast, clean home screen (launcher) for Android TV and Google TV boxes.
 
-No ads, banners, or clutter — just your apps, **Continue Watching**, **Favourites**, a clock with detailed weather, and easy TV / HDMI-CEC input switching.
+No ads, banners, or clutter — just your apps, **Continue Watching**, **Favourites**, **Search & “Where to watch”**, a clock with detailed weather, and easy TV / HDMI-CEC input switching.
 
 ![Launcher home screen](docs/screenshots/launcher.png)
 
@@ -47,7 +47,9 @@ Select an app in the top row to immediately see its **Continue Watching** and **
 
 ![YouTube 16:9 shelf](docs/screenshots/launcher-youtube.png)
 
-Press **`OK`** on any poster to open a full-screen title page with a scrollable overview, progress bar, and **Open in …** button.
+- Long titles (such as anime) show up to 3 lines under the poster and scroll vertically on focus; missing Russian descriptions fall back to AniXart.
+
+Press **`OK`** on any poster to open a full-screen title page with a scrollable overview, progress bar, and **Watch in …** buttons.
 
 ![Title page](docs/screenshots/title-page.png)
 
@@ -68,13 +70,15 @@ The **Search** button in the header opens a film/TV search:
 On the film page the **“Where to watch”** block offers buttons that open the film straight in the right app:
 
 - **“Watch in LAMPA”** — opens the title directly in LAMPA;
+- **“Watch in NUM”** — opens the exact title card by TMDB ID;
+- **“Watch in FreeZona”** — finds the title via FreeZona's search provider and opens its card directly;
 - **“Watch in Kinopoisk”** — when the film is on Kinopoisk;
 - **“Watch in Okko”** — when the film is on Okko (needs the RuStore build of Okko);
 - **“Watch in Plex”** — when the film is in your Plex library (sign in with a `plex.tv/link` code under Settings → Search → Plex);
 - **“Watch in AniXart”** — when the anime is on AniXart;
 - **“Search in …”** — search in other installed apps.
 
-Which apps appear in “Where to watch” is set under Settings → Search → Apps in search.
+Which apps appear in “Where to watch” (and whether the Search button is shown in the header) is set under Settings → Search.
 
 ### TV & HDMI-CEC inputs
 
@@ -101,10 +105,11 @@ Switching goes through the system TV player, so sleeping devices **wake up autom
 
 ### Settings & updates
 
-Open **`◆ Lura`** in the top-right corner for 4 clear sections:
+Open **`◆ Lura`** in the top-right corner for 5 clear sections:
 
-- **Home screen** — **themed online default background** (Bing Photo of the Day, Cinema backdrops, Nature, Space, Night city, Mountains, Ocean, Minimalism, or dark), custom wallpaper, backdrop dimming, weather & city, weather provider, "TV & inputs" button mode, language (Russian / English / Arabic with RTL), 6 colour themes, poster size.
-- **Apps & shelves** — app order and visibility, Continue Watching / Favourites toggles, sorting, Kinopoisk ad filter.
+- **Home screen** — **themed online default background** (Bing Photo of the Day, Cinema backdrops, Nature, Space, Night city, Mountains, Ocean, Minimalism, or dark), custom wallpaper, backdrop dimming, weather & city, weather provider, "TV & inputs" button mode, genres (details panel and title page), language (Russian / English / Arabic with RTL), 6 colour themes, poster size.
+- **Search** — Search button toggle in header, search scope & background, add year to query, Apps in search, Plex sign-in.
+- **Apps & shelves** — **app sorting** (by name / most used / manual), app order and visibility, Continue Watching / Favourites toggles, sorting, Kinopoisk ad filter.
 - **Metadata & network** — TMDB language, mirrors/proxies, custom TMDB & OMDb keys, rating toggles, real disk cache size/limit and clear buttons.
 - **System** — set as default home screen, update check, startup check toggle, About info.
 
@@ -143,7 +148,7 @@ The app works **out of the box with no keys**. Optionally you can add:
 ## FAQ
 
 - **Why do some apps show rows and others don't?**
-  Lura reads what apps publish to Android TV (Kinopoisk, Lampa, Plex, YouTube, TorrServe, etc.). Other apps still appear in the top app shelf for quick launching.
+  Lura reads what apps publish to Android TV (Kinopoisk, Lampa, FreeZona, Plex, YouTube, TorrServe, etc.). Other apps still appear in the top app shelf for quick launching.
 - **How do I switch back to the stock TV launcher?**
   Open TV Settings → *Apps* → *Lura* → *Open by default* → *Clear defaults*, then press **Home**.
 - **Does it work if TMDB is blocked by my ISP?**
